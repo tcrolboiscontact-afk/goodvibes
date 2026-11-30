@@ -23,7 +23,7 @@ export function RoomHome() {
   if (!state) return <Notice>Chargement…</Notice>;
   if (state.game) return <GameView room={room} />;
 
-  const playerCount = state.players.length;
+  const playerCount = state.players.filter((p) => p.isPlaying).length;
   const canClose = isHost && state.registrationOpen && playerCount >= state.minPlayers;
 
   async function onClose() {
@@ -63,7 +63,7 @@ export function RoomHome() {
         ROOM <span className="font-mono tracking-widest">{code}</span>
       </Title>
 
-      {me && !me.photoUrl && (
+      {me && me.isPlaying && !me.photoUrl && (
         <Notice tone="error">
           La photo est obligatoire.{' '}
           <Link to="profil" className="underline">
@@ -103,7 +103,7 @@ export function RoomHome() {
         </Card>
       )}
 
-      {state.status === 'SELECTION' && privateState && (
+      {state.status === 'SELECTION' && privateState && privateState.requiredSongCount > 0 && (
         <SelectionPanel code={code} session={session} privateState={privateState} onChange={room.setPrivateState} />
       )}
 
@@ -115,7 +115,7 @@ export function RoomHome() {
         <div className="flex flex-col gap-2">
           {actionError && <Notice tone="error">{actionError}</Notice>}
           <p className="text-center text-sm text-muted">
-            {state.players.every((p) => p.selectionComplete && p.photoUrl)
+            {state.players.filter((p) => p.isPlaying).every((p) => p.selectionComplete && p.photoUrl)
               ? 'Tout le monde est prêt.'
               : 'Le lancement est possible quand chaque joueur a sa photo et une sélection complète.'}
           </p>

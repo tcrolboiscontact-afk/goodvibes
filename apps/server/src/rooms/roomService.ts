@@ -3,6 +3,7 @@ import {
   DEFAULT_ROOM_SETTINGS,
   MIN_PLAYERS,
   generateRoomCode,
+  hostIsPlayer,
   maliciousDrawCount,
   nicknameKey,
   parseStoredSettings,
@@ -276,6 +277,10 @@ export function createRoomService(db: Db, opts: RoomServiceOptions) {
       if (patch.malicious !== undefined && patch.malicious !== current.malicious && room.status !== 'LOBBY') {
         throw new DomainError('INVALID_STATE', 'Le mode Malicieux se règle avant la fermeture des inscriptions.');
       }
+      // L'affichage décide si le MDJ joue : il se choisit avant la fermeture des inscriptions.
+      if (patch.display !== undefined && patch.display !== current.display && room.status !== 'LOBBY') {
+        throw new DomainError('INVALID_STATE', 'L’affichage se choisit avant la fermeture des inscriptions.');
+      }
       const next = roomSettingsSchema.parse({ ...current, ...patch });
       await tx.update(rooms).set({ settings: next }).where(eq(rooms.id, roomId));
       if (room.status === 'SELECTION' && next.songsPerPlayer !== current.songsPerPlayer) {
@@ -284,7 +289,7 @@ export function createRoomService(db: Db, opts: RoomServiceOptions) {
           .set({
             requiredSongCount: sql`${next.songsPerPlayer} + CASE WHEN ${players.isMaliciousBonusSelected} THEN 1 ELSE 0 END`,
           })
-          .where(and(eq(players.roomId, roomId), ne(players.status, 'EXCLUDED')));
+          .where(and(eq(players.roomId, roomId), ne(players.status, 'EXCLUDED'), sql`${players.requiredSongCount} > 0`));
       }
       await tx.insert(roomEvents).values({
         roomId,
@@ -308,23 +313,27 @@ export function createRoomService(db: Db, opts: RoomServiceOptions) {
         throw new DomainError('FORBIDDEN', 'Seul le MDJ peut fermer les inscriptions.');
       }
       if (room.status !== 'LOBBY') throw new DomainError('INVALID_STATE', 'Les inscriptions sont déjà fermées.');
-      const list = (await tx.select().from(players).where(eq(players.roomId, roomId))).filter(isActivePlayer);
+      const settings = parseStoredSettings(room.settings);
+      // Double affichage : l'appareil du MDJ est l'écran principal, le MDJ ne joue pas (VALIDÉ 30/11).
+      const hostPlays = hostIsPlayer(settings);
+      const all = (await tx.select().from(players).where(eq(players.roomId, roomId))).filter(isActivePlayer);
+      const list = all.filter((p) => hostPlays || !p.isHost);
       if (list.length < MIN_PLAYERS) {
         throw new DomainError(
           'NOT_ENOUGH_PLAYERS',
           `Il faut au moins ${MIN_PLAYERS} joueurs (actuellement ${list.length}).`,
         );
       }
-      const settings = parseStoredSettings(room.settings);
       const drawn = new Set(
         settings.malicious ? sample(list.map((p) => p.id), maliciousDrawCount(list.length), rand) : [],
       );
-      for (const p of list) {
+      for (const p of all) {
+        const plays = list.includes(p);
         await tx
           .update(players)
           .set({
             isMaliciousBonusSelected: drawn.has(p.id),
-            requiredSongCount: settings.songsPerPlayer + (drawn.has(p.id) ? 1 : 0),
+            requiredSongCount: plays ? settings.songsPerPlayer + (drawn.has(p.id) ? 1 : 0) : 0,
           })
           .where(eq(players.id, p.id));
       }

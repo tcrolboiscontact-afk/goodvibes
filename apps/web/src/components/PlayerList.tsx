@@ -17,15 +17,17 @@ export function PlayerList({ players, meId, showSelection }: Props) {
           <span className="flex min-w-0 flex-1 items-center gap-2">
             <span className="truncate">{p.nickname}</span>
             {p.id === meId && <span className="text-xs text-muted">(toi)</span>}
-            {p.isHost && <span className="rounded-md border border-line px-1.5 text-xs">MDJ</span>}
+            {p.isHost && (
+              <span className="rounded-md border border-line px-1.5 text-xs">{p.isPlaying ? 'MDJ' : 'MDJ · écran principal'}</span>
+            )}
           </span>
           <span className="flex flex-col items-end gap-0.5 text-xs text-muted">
             <span className="flex items-center gap-1.5">
               <span aria-hidden className={`size-2 rounded-full ${p.connected ? 'bg-success' : 'bg-line'}`} />
               {p.connected ? 'connecté' : 'déconnecté'}
             </span>
-            {!p.photoUrl && <span>sans photo</span>}
-            {showSelection && <span>{p.selectionComplete ? 'sélection prête ✓' : 'choisit…'}</span>}
+            {p.isPlaying && !p.photoUrl && <span>sans photo</span>}
+            {showSelection && p.isPlaying && <span>{p.selectionComplete ? 'sélection prête ✓' : 'choisit…'}</span>}
           </span>
         </li>
       ))}

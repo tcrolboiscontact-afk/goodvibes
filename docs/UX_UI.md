@@ -94,6 +94,16 @@ Les animations doivent rester rapides et ne pas ralentir la partie.
     l'action principale.
 -   Sur écran principal : panneau latéral si l'espace le permet.
 
+## 8 bis. Écran principal (double affichage)
+
+**VALIDÉ (Tim, 30/11/2026)** : l'appareil du MDJ est l'écran principal, sans profil, sans
+sélection ni vote. Format paysage 16/9, sans défilement : au centre en
+grand la pochette, le titre, l'artiste et le compte à rebours ; à gauche
+une colonne fine d'icônes discrètes pour les commandes MDJ (infobulle,
+confirmation des actions destructrices) ; à droite le classement en grand
+avec hiérarchie (podium or, argent, bronze). Dans le lobby : code de salle
+et QR code bien visibles. C'est lui qui diffuse la musique.
+
 ## 9. Interface MDJ
 
 Panneau de contrôle permanent, sans quitter l'écran de jeu : - Pause /

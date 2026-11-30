@@ -102,8 +102,9 @@ score.
 -   Activable ou désactivable par le MDJ.
 -   Tirage après fermeture des inscriptions et juste avant la sélection
     musicale.
--   Tirer aléatoirement `floor(N / 3)` joueurs parmi tous les joueurs,
-    MDJ inclus.
+-   Tirer aléatoirement `floor(N / 3)` joueurs parmi tous les joueurs
+    qui jouent : MDJ inclus en mode téléphones seuls ; MDJ exclu en double
+    affichage (VALIDÉ (Tim, 30/11/2026)).
 -   Chaque joueur tiré doit choisir exactement une musique
     supplémentaire.
 -   Le joueur sait qu'il a une musique supplémentaire.
@@ -135,7 +136,8 @@ Ces statistiques ne remplacent pas le classement officiel.
 
 ## 7. Gestion des joueurs et votes
 
--   Minimum 3 joueurs.
+-   Minimum 3 joueurs (sans compter le MDJ en double affichage, où il ne
+    joue pas : VALIDÉ (Tim, 30/11/2026)).
 -   Aucun maximum fonctionnel fixe ; limite technique configurable.
 -   Tous les joueurs présents au lancement votent à chaque manche, y
     compris le propriétaire.

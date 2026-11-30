@@ -50,3 +50,11 @@ export function parseStoredSettings(raw: unknown): RoomSettings {
 export function maliciousDrawCount(playerCount: number): number {
   return Math.floor(playerCount / 3);
 }
+
+/**
+ * VALIDÉ (Tim, 30/11/2026) : en double affichage (écran principal), l'appareil du MDJ est
+ * seulement l'écran principal ; le MDJ ne joue pas. En mode téléphones seuls, il joue.
+ */
+export function hostIsPlayer(settings: Pick<RoomSettings, 'display'>): boolean {
+  return settings.display === 'PHONES';
+}

@@ -6,8 +6,13 @@
 
 -   Crée la ROOM.
 -   Configure les règles avant le lancement.
--   Participe comme joueur normal : pseudo, photo, sélection musicale,
-    votes et score.
+-   En mode « téléphones seuls » : participe comme joueur normal
+    (pseudo, photo, sélection musicale, votes et score).
+-   En double affichage (écran principal) — **VALIDÉ (Tim, 30/11/2026)** : son appareil
+    devient uniquement l'écran principal ; le MDJ ne joue pas (ni photo,
+    ni sélection, ni vote, ni place au classement) et n'est compté ni dans
+    le minimum de 3 joueurs ni dans le tirage Malicieux. Il garde toutes
+    les commandes et c'est son appareil qui diffuse la musique.
 -   Dispose des commandes de gestion de la partie.
 
 ### Joueur
@@ -168,3 +173,8 @@ et téléphones.
 
 Les configurations 2 et 3 sont prioritaires. Le jeu doit rester jouable
 sur les téléphones sans écran principal.
+
+**VALIDÉ (Tim, 30/11/2026)** : la configuration se choisit avant la fermeture des
+inscriptions. Avec un écran principal (configurations 1 et 3), l'appareil
+du MDJ est l'écran principal et le MDJ ne joue pas ; avec les téléphones
+seuls, le MDJ joue comme les autres.

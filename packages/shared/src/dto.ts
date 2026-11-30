@@ -36,6 +36,8 @@ export interface PublicPlayer {
   composition: CompositionItem[];
   /** Sélection complète (aucun nombre exposé : il révélerait le bonus Malicieux). */
   selectionComplete: boolean;
+  /** Joue la partie (faux pour le MDJ en double affichage : écran principal). */
+  isPlaying: boolean;
 }
 
 export interface PublicRoomState {

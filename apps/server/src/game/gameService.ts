@@ -12,6 +12,7 @@ import {
   canBuildValidQueue,
   computeRound,
   computeSips,
+  hostIsPlayer,
   parseStoredSettings,
   rankPlayers,
   type CurrentVote,
@@ -53,8 +54,14 @@ export interface GameServiceOptions {
 const TIMED_PHASES: readonly RoomStatus[] = ['PLAYING', 'VOTING', 'REVEAL', 'INTERMISSION'];
 const IN_GAME: readonly RoomStatus[] = [...TIMED_PHASES, 'PAUSED'];
 
-/** Participants : joueurs présents au lancement (les exclus avant lancement n'en font pas partie). */
-const isParticipant = (p: PlayerRow) => p.status !== 'EXCLUDED';
+/**
+ * Participants : joueurs présents au lancement (les exclus avant lancement n'en font pas partie).
+ * En double affichage, le MDJ (écran principal) ne joue pas.
+ */
+const isParticipantIn = (room: RoomRow) => {
+  const hostPlays = hostIsPlayer(parseStoredSettings(room.settings));
+  return (p: PlayerRow) => p.status !== 'EXCLUDED' && (hostPlays || !p.isHost);
+};
 /** Un joueur parti (ou exclu après lancement) reste dans les calculs mais ne peut plus agir. */
 const canInteract = (p: PlayerRow) => p.status === 'CONNECTED' || p.status === 'DISCONNECTED';
 
@@ -178,7 +185,7 @@ export function createGameService(db: Db, opts: GameServiceOptions) {
   /** Fin du vote : calcul des points à partir des seuls votes confirmés. */
   async function reveal(tx: Tx, room: RoomRow, round: GameRoundRow) {
     const list = await tx.select().from(players).where(eq(players.roomId, room.id));
-    const participantIds = list.filter(isParticipant).map((p) => p.id);
+    const participantIds = list.filter(isParticipantIn(room)).map((p) => p.id);
     const roundVotes = await tx
       .select()
       .from(votes)
@@ -266,7 +273,7 @@ export function createGameService(db: Db, opts: GameServiceOptions) {
       if (room.status !== 'SELECTION') {
         throw new DomainError('INVALID_STATE', 'La partie ne peut être lancée que pendant la sélection.');
       }
-      const list = (await tx.select().from(players).where(eq(players.roomId, roomId))).filter(isParticipant);
+      const list = (await tx.select().from(players).where(eq(players.roomId, roomId))).filter(isParticipantIn(room));
       if (list.length < MIN_PLAYERS) {
         throw new DomainError('NOT_ENOUGH_PLAYERS', `Il faut au moins ${MIN_PLAYERS} joueurs.`);
       }
@@ -340,7 +347,8 @@ export function createGameService(db: Db, opts: GameServiceOptions) {
       .from(players)
       .where(and(eq(players.id, playerId), eq(players.roomId, roomId)))
       .limit(1);
-    if (!p || !isParticipant(p)) throw new DomainError('VOTE_REJECTED', 'Joueur inconnu.');
+    const [room] = await tx.select().from(rooms).where(eq(rooms.id, roomId)).limit(1);
+    if (!p || !room || !isParticipantIn(room)(p)) throw new DomainError('VOTE_REJECTED', 'Ce joueur ne participe pas.');
     return p;
   }
 
@@ -560,7 +568,8 @@ export function createGameService(db: Db, opts: GameServiceOptions) {
 
   // ---------- Lecture de l'état (DTO) ----------
 
-  async function leaderboard(roomId: string, list: PlayerRow[]): Promise<LeaderboardEntry[]> {
+  async function leaderboard(room: RoomRow, list: PlayerRow[]): Promise<LeaderboardEntry[]> {
+    const roomId = room.id;
     const correct = await db
       .select({ voter: votes.voterPlayerId, n: sql<number>`count(*)` })
       .from(votes)
@@ -577,12 +586,12 @@ export function createGameService(db: Db, opts: GameServiceOptions) {
       .groupBy(votes.voterPlayerId);
     const correctBy = new Map(correct.map((c) => [c.voter, Number(c.n)]));
     return rankPlayers(
-      list.filter(isParticipant).map((p) => ({ playerId: p.id, score: p.scoreTotal, correctAnswers: correctBy.get(p.id) ?? 0 })),
+      list.filter(isParticipantIn(room)).map((p) => ({ playerId: p.id, score: p.scoreTotal, correctAnswers: correctBy.get(p.id) ?? 0 })),
     );
   }
 
   async function revealData(room: RoomRow, round: GameRoundRow, list: PlayerRow[]): Promise<RevealData> {
-    const participantIds = list.filter(isParticipant).map((p) => p.id);
+    const participantIds = list.filter(isParticipantIn(room)).map((p) => p.id);
     const confirmed = await db
       .select()
       .from(votes)
@@ -648,7 +657,7 @@ export function createGameService(db: Db, opts: GameServiceOptions) {
       song,
       confirmedVoterIds,
       reveal: showReveal ? await revealData(room, round, list) : null,
-      leaderboard: await leaderboard(room.id, list),
+      leaderboard: await leaderboard(room, list),
     };
   }
 

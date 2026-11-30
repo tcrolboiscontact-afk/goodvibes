@@ -49,7 +49,7 @@ export function VotePanel({ code, session, players, roundNumber, currentVote, ca
     }
   }
 
-  const candidates = players.filter((p) => p.status !== 'EXCLUDED');
+  const candidates = players.filter((p) => p.status !== 'EXCLUDED' && p.isPlaying);
 
   return (
     <div className="flex flex-col gap-3">

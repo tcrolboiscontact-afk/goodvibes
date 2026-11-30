@@ -129,8 +129,14 @@ export function SettingsPanel({ code, session, settings, status, editable }: Pro
 
       <label className="flex flex-col gap-2 text-sm">
         Affichage
+        <span className="text-xs text-muted">
+          {settings.display === 'PHONES'
+            ? 'Le MDJ joue sur son téléphone comme les autres.'
+            : 'L’appareil du MDJ devient l’écran principal (musique, classement) : le MDJ ne joue pas.'}
+        </span>
         <select
           className="min-h-11 rounded-lg border border-line bg-surface px-3"
+          disabled={status !== 'LOBBY'}
           value={settings.display}
           onChange={(e) => patch({ display: e.target.value as RoomSettings['display'] })}
         >

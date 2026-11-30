@@ -47,6 +47,7 @@ describe('API ROOM', () => {
         photoUrl: null,
         composition: [],
         selectionComplete: false,
+        isPlaying: true,
       },
     ]);
     expect(s.room.settings).toEqual({

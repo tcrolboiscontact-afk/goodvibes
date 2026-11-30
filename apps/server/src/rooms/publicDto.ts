@@ -1,5 +1,6 @@
 import {
   MIN_PLAYERS,
+  hostIsPlayer,
   parseStoredSettings,
   type CompositionItem,
   type OwnSelection,
@@ -27,7 +28,12 @@ export function isSelectionComplete(player: PlayerRow, selectedCount: number): b
   return player.requiredSongCount > 0 && selectedCount === player.requiredSongCount;
 }
 
-export function toPublicPlayer(p: PlayerRow, composition: CompositionItemRow[], selectedCount: number): PublicPlayer {
+export function toPublicPlayer(
+  p: PlayerRow,
+  composition: CompositionItemRow[],
+  selectedCount: number,
+  hostPlays = true,
+): PublicPlayer {
   return {
     id: p.id,
     nickname: p.nickname,
@@ -37,6 +43,7 @@ export function toPublicPlayer(p: PlayerRow, composition: CompositionItemRow[], 
     photoUrl: photoUrl(p.photoAssetId),
     composition: toCompositionItems(composition),
     selectionComplete: isSelectionComplete(p, selectedCount),
+    isPlaying: hostPlays || !p.isHost,
   };
 }
 
@@ -63,6 +70,7 @@ export function toPublicRoomState(s: RoomSnapshot, maxPlayers: number): PublicRo
           p,
           s.compositions.filter((c) => c.playerId === p.id),
           s.selectionCounts.get(p.id) ?? 0,
+          hostIsPlayer(parseStoredSettings(s.room.settings)),
         ),
       ),
     game: null,

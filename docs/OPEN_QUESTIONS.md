@@ -122,7 +122,9 @@ pendant la phase de vote et la révélation.
 -   Pseudo et photo obligatoire.
 -   Photo importée ou prise au téléphone, recadrable et décorée.
 -   Pas de profils permanents.
--   MDJ participe comme joueur.
+-   MDJ participe comme joueur en mode téléphones seuls ; en double
+    affichage, son appareil est l'écran principal et il ne joue pas
+    (VALIDÉ (Tim, 30/11/2026)).
 -   Apple Music API retenue comme source musicale.
 -   Extraits diffusés uniquement depuis l'appareil du MDJ.
 -   Morceaux sans extrait masqués.

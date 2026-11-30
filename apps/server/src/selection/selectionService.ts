@@ -28,6 +28,9 @@ export function createSelectionService(db: Db, catalog: AppleMusicCatalog) {
       await lockSelectionRoom(tx, roomId);
       const [player] = await tx.select().from(players).where(eq(players.id, playerId)).limit(1);
       if (!player || player.status === 'EXCLUDED') throw new DomainError('FORBIDDEN', 'Joueur inactif.');
+      if (player.requiredSongCount === 0) {
+        throw new DomainError('FORBIDDEN', 'L’écran principal ne choisit pas de musique.');
+      }
       const own = await tx.select().from(songSelections).where(eq(songSelections.ownerPlayerId, playerId));
       if (own.some((s) => s.appleCatalogSongId === catalogId)) {
         throw new DomainError('DUPLICATE_SONG', 'Tu as déjà choisi ce morceau.');
