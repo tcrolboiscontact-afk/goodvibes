@@ -29,10 +29,9 @@ adresse. Les migrations de la base s'appliquent toutes seules au démarrage.
 Render récupère le code depuis GitHub.
 
 1. Crée un compte sur https://github.com si tu n'en as pas.
-2. **New repository** : nom `musicover`, **Private**, ne coche rien
-   (pas de README, pas de .gitignore, pas de licence).
-3. Copie l'adresse du dépôt (ex. `https://github.com/ton-pseudo/musicover.git`)
-   et donne-la à Claude : il ajoutera le dépôt et poussera le code.
+2. Dépôt privé déjà créé par Tim : **https://github.com/tcrolboiscontact-afk/goodvibes**
+   (le nom du dépôt diffère du nom du jeu, c'est voulu).
+3. Claude y a poussé la branche `main`.
    La première fois, Windows ouvre une fenêtre de connexion GitHub dans ton
    navigateur : valide-la.
 
@@ -42,7 +41,7 @@ jamais sur GitHub.
 ## Étape 3 — Le service (Render)
 
 1. Va sur https://render.com, crée un compte **avec GitHub** (plus simple).
-2. **New → Blueprint**, choisis le dépôt `musicover`. Render lit le fichier
+2. **New → Blueprint**, choisis le dépôt `goodvibes`. Render lit le fichier
    `render.yaml` du projet et propose un service web **musicover**
    (offre Free, région Frankfurt).
 3. Render demande les variables marquées secrètes :
