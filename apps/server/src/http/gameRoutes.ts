@@ -56,6 +56,7 @@ export async function registerGameRoutes(app: FastifyInstance, deps: GameRoutesD
   hostCommand('/resume', (roomId, actorId) => game.resume(roomId, actorId));
   hostCommand('/rounds/current/restart', (roomId, actorId) => game.restartRound(roomId, actorId));
   hostCommand('/rounds/current/skip', (roomId, actorId) => game.skipRound(roomId, actorId));
+  hostCommand('/new-game', (roomId, actorId) => game.newGame(roomId, actorId));
 
   app.post('/api/rooms/:code/players/:playerId/exclude', async (req) => {
     const { playerId: targetId } = z.object({ code: roomCodeSchema, playerId: uuidSchema }).parse(req.params);

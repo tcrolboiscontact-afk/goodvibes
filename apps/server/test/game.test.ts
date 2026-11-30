@@ -487,3 +487,31 @@ describe('ordre réellement joué = file générée', () => {
     }
   });
 });
+
+describe('nouvelle partie dans la même ROOM (VALIDÉ 30/11)', () => {
+  it('conserve ROOM, joueurs, photos et réglages ; remet à zéro sélections, scores et manches', async () => {
+    const t = await setup(3, 1);
+    await startGame(t);
+    await post(t, t.host, '/scores/adjust', { playerId: t.players[1]!.playerId, delta: 2, reason: 'test' });
+    for (let i = 0; i < 3; i++) await post(t, t.host, '/rounds/current/skip');
+    expect((await stateOf(t.host, t.code)).status).toBe('FINISHED');
+
+    expect((await post(t, t.players[1]!, '/new-game')).statusCode).toBe(403);
+    expect((await post(t, t.host, '/new-game')).statusCode).toBe(200);
+    const s = await stateOf(t.host, t.code);
+    expect(s.code).toBe(t.code);
+    expect(s.status).toBe('LOBBY');
+    expect(s.registrationOpen).toBe(true);
+    expect(s.game).toBeNull();
+    expect(s.players).toHaveLength(3);
+    expect(s.players.every((p) => p.photoUrl)).toBe(true);
+    expect(s.players.every((p) => !p.selectionComplete)).toBe(true);
+    expect(await rounds(t.roomId)).toHaveLength(0);
+    expect(await db.select().from(scoreEvents).where(eq(scoreEvents.roomId, t.roomId))).toHaveLength(0);
+    const me = (await app.inject({ method: 'GET', url: `/api/rooms/${t.code}/me`, headers: auth(t.players[1]!) })).json();
+    expect(me.selections).toEqual([]);
+    // Les inscriptions sont rouvertes et une nouvelle partie peut être jouée.
+    expect((await app.inject({ method: 'POST', url: `/api/rooms/${t.code}/players`, payload: { nickname: 'Nouveau' } })).statusCode).toBe(201);
+    expect((await post(t, t.host, '/new-game')).statusCode).toBe(409);
+  });
+});

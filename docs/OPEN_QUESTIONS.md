@@ -145,6 +145,10 @@ pendant la phase de vote et la révélation.
 -   Un joueur parti après lancement reste intégralement dans la partie,
     mais ne peut plus interagir.
 -   Fin automatique après toutes les musiques.
+-   Nouvelle partie dans la même ROOM : joueurs, photos, réglages
+    conservés ; sélections, scores, tirage Malicieux remis à zéro ;
+    inscriptions rouvertes ; données de la partie précédente supprimées
+    (VALIDÉ (Tim, 30/11/2026)).
 -   Cérémonie podium et récapitulatif sur téléphone.
 -   Égalité départagée par nombre de bonnes réponses ; si égalité
     persistante, plusieurs gagnants.

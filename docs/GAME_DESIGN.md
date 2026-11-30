@@ -146,6 +146,18 @@ statistiques finales.
 Chaque joueur peut ensuite consulter le récapitulatif complet sur son
 téléphone jusqu'à la fermeture de la ROOM.
 
+### Rejouer dans la même ROOM — **VALIDÉ (Tim, 30/11/2026)**
+
+En fin de partie, le MDJ peut lancer une **nouvelle partie** sans créer de
+ROOM. Conservés : la ROOM, son code, les joueurs, leurs photos et
+accessoires, les réglages (modifiables avant de relancer). Remis à zéro :
+sélections, file de lecture, manches, votes, scores et journal de score ;
+le tirage Malicieux est refait. Les inscriptions se rouvrent (le MDJ peut
+accueillir de nouveaux joueurs ou en exclure). Les données de la partie
+précédente sont supprimées à la relance : son récapitulatif n'est plus
+consultable. Les joueurs partis restent listés jusqu'à exclusion par le
+MDJ.
+
 ## 10. Déconnexion et départ
 
 ### Déconnexion temporaire

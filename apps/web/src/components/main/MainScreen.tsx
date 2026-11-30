@@ -88,6 +88,10 @@ export function MainScreen({ room }: { room: RoomContext }) {
             </RailButton>
           </>
         ) : game && phase === 'FINISHED' ? (
+          <>
+          <RailButton label="Nouvelle partie" onClick={() => run(() => api.newGame(code, session), 'Lancer une nouvelle partie dans cette ROOM ? Les joueurs et les photos sont conservés ; les musiques, les votes et les scores de cette partie seront effacés.')}>
+            <RestartIcon />
+          </RailButton>
           <RailButton
             label="Fermer la ROOM"
             onClick={() =>
@@ -99,6 +103,7 @@ export function MainScreen({ room }: { room: RoomContext }) {
           >
             <StopIcon />
           </RailButton>
+          </>
         ) : !game ? (
           <RailButton label="Règles de la partie" onClick={() => setPanel(panel === 'settings' ? null : 'settings')} active={panel === 'settings'}>
             <SettingsIcon />
@@ -123,6 +128,16 @@ export function MainScreen({ room }: { room: RoomContext }) {
           <SelectionCenter players={players} busy={busy} onStart={() => run(() => api.startGame(code, session))} />
         )}
         {game && <GameCenter game={game} players={players} clockOffset={socket.clockOffset} />}
+        {game?.phase === 'FINISHED' && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => run(() => api.newGame(code, session), 'Lancer une nouvelle partie dans cette ROOM ? Les joueurs et les photos sont conservés ; les musiques, les votes et les scores de cette partie seront effacés.')}
+            className="absolute right-6 bottom-6 min-h-12 rounded-2xl bg-fg px-6 text-lg font-medium text-bg disabled:opacity-40"
+          >
+            Nouvelle partie
+          </button>
+        )}
         {game && phase !== 'FINISHED' && (
           <div className="absolute inset-x-8 bottom-4">
             <HostAudio

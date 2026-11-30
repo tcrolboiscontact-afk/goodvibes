@@ -543,6 +543,37 @@ export function createGameService(db: Db, opts: GameServiceOptions) {
     });
   }
 
+  /**
+   * Commande MDJ : nouvelle partie dans la même ROOM (VALIDÉ par Tim le 30/11/2026).
+   * Conservés : ROOM, code, joueurs, photos, accessoires, réglages.
+   * Supprimés : sélections, file, manches, votes, journal de score ; scores et tirage Malicieux remis à zéro.
+   * Les inscriptions se rouvrent ; le récapitulatif précédent n'est plus consultable.
+   */
+  async function newGame(roomId: string, actorId: string): Promise<void> {
+    await db.transaction(async (tx) => {
+      const room = await lockRoom(tx, roomId);
+      assertHost(room, actorId);
+      if (room.status !== 'FINISHED') throw new DomainError('INVALID_STATE', 'La partie n’est pas terminée.');
+      await tx.delete(scoreEvents).where(eq(scoreEvents.roomId, roomId));
+      await tx.delete(gameRounds).where(eq(gameRounds.roomId, roomId)); // votes supprimés en cascade
+      await tx.delete(songSelections).where(eq(songSelections.roomId, roomId));
+      await tx
+        .update(players)
+        .set({ scoreTotal: 0, requiredSongCount: 0, isMaliciousBonusSelected: false })
+        .where(eq(players.roomId, roomId));
+      await setRoom(tx, roomId, {
+        status: 'LOBBY',
+        currentRoundNumber: 0,
+        phaseDeadlineAt: null,
+        pausedPhase: null,
+        pausedRemainingMs: null,
+        startedAt: null,
+        finishedAt: null,
+      });
+      await logEvent(tx, roomId, actorId, 'game.new_game');
+    });
+  }
+
   /** Commande MDJ : correction de score tracée. */
   async function adjustScore(roomId: string, actorId: string, playerId: string, delta: number, reason: string) {
     await db.transaction(async (tx) => {
@@ -775,6 +806,7 @@ export function createGameService(db: Db, opts: GameServiceOptions) {
     skipRound,
     excludePlayer,
     adjustScore,
+    newGame,
     getPublicGame,
     getPrivateGame,
     roomsWithDeadline,

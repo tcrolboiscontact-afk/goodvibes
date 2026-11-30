@@ -165,6 +165,11 @@ Seules les manches jouées comptent (les morceaux passés sont exclus). Un
 -   Après confirmation, vote définitif.
 -   Aucun vote après échéance.
 
+## 7 bis. Nouvelle partie dans la même ROOM
+
+**VALIDÉ (Tim, 30/11/2026)** : voir GAME_DESIGN.md §9. Scores, sélections et tirage Malicieux
+repartent de zéro ; joueurs, photos et réglages sont conservés.
+
 ## 8. Commandes MDJ
 
 -   Mettre en pause / reprendre à tout moment.

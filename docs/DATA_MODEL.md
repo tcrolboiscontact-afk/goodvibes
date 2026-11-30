@@ -157,6 +157,10 @@ corrections.
     ROOM.
 -   Prévoir une période de récupération après fermeture avant
     suppression définitive.
+-   Nouvelle partie dans la même ROOM (**VALIDÉ (Tim, 30/11/2026)**) : sélections, manches,
+    votes et journal de score de la partie précédente sont supprimés à la
+    relance ; joueurs, photos et accessoires sont conservés. Le délai de
+    fermeture automatique repart de la dernière activité.
 -   Durée exacte de rétention : À DÉCIDER. Comportement par défaut codé
     (PROPOSITION) : fermeture automatique 24 h après la fin de partie ou
     24 h d'inactivité, photos supprimées à la fermeture (ou à la fermeture

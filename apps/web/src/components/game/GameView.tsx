@@ -182,6 +182,17 @@ export function GameView({ room }: { room: RoomContext }) {
       {isHost && finished && (
         <button
           type="button"
+          className="min-h-12 rounded-xl bg-fg text-bg font-medium"
+          onClick={() => {
+            if (window.confirm('Lancer une nouvelle partie dans cette ROOM ? Les joueurs et les photos sont conservés ; les musiques, les votes et les scores de cette partie seront effacés.')) void api.newGame(code, session);
+          }}
+        >
+          Nouvelle partie
+        </button>
+      )}
+      {isHost && finished && (
+        <button
+          type="button"
           className="min-h-12 rounded-xl border border-line text-sm"
           onClick={() => {
             if (window.confirm('Fermer la ROOM ? Le récapitulatif ne sera plus consultable et les photos seront supprimées.')) {
