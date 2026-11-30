@@ -5,6 +5,9 @@ import type { StoredSession } from '../lib/session.js';
 import { Artwork } from './Artwork.js';
 import { Card, Notice } from './ui.js';
 
+/** Exemples de recherche proposés en mode démonstration (pas des suggestions de morceaux). */
+const DEMO_EXAMPLES = ['Stromae', 'Queen', 'Daft Punk'];
+
 interface Props {
   code: string;
   session: StoredSession;
@@ -19,6 +22,7 @@ export function SelectionPanel({ code, session, privateState, onChange }: Props)
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
+  const [mode, setMode] = useState<'simulated' | 'apple' | null>(null);
 
   const { selections, requiredSongCount, maliciousBonus } = privateState;
   const chosen = new Set(selections.map((s) => s.catalogId));
@@ -35,7 +39,11 @@ export function SelectionPanel({ code, session, privateState, onChange }: Props)
       setSearching(true);
       api
         .search(code, session, q)
-        .then((r) => !cancelled && setResults(r.results))
+        .then((r) => {
+          if (cancelled) return;
+          setResults(r.results);
+          setMode(r.mode);
+        })
         .catch((err: unknown) => !cancelled && setError(errorMessage(err)))
         .finally(() => !cancelled && setSearching(false));
     }, 300);
@@ -98,6 +106,12 @@ export function SelectionPanel({ code, session, privateState, onChange }: Props)
         )}
       </Card>
 
+      {mode === 'simulated' && (
+        <p className="rounded-lg border border-line px-3 py-2 text-xs text-muted">
+          Catalogue de démonstration en attendant Apple Music (quelques centaines de titres connus).
+        </p>
+      )}
+
       <div className="flex flex-col gap-2">
         <label htmlFor="search" className="text-sm font-medium">
           Rechercher un titre, un artiste ou un album
@@ -116,7 +130,24 @@ export function SelectionPanel({ code, session, privateState, onChange }: Props)
 
       {error && <Notice tone="error">{error}</Notice>}
       {searching && <p className="text-sm text-muted">Recherche…</p>}
-      {results && results.length === 0 && !searching && <p className="text-sm text-muted">Aucun résultat.</p>}
+      {results && results.length === 0 && !searching && (
+        <div className="flex flex-col gap-2 text-sm" role="status">
+          <p>Aucun morceau trouvé pour « {term.trim()} ». Vérifie l’orthographe ou essaie le nom de l’artiste.</p>
+          {mode === 'simulated' && (
+            <p className="text-muted">
+              Exemples :{' '}
+              {DEMO_EXAMPLES.map((ex, i) => (
+                <span key={ex}>
+                  {i > 0 && ', '}
+                  <button type="button" className="underline" onClick={() => setTerm(ex)}>
+                    {ex}
+                  </button>
+                </span>
+              ))}
+            </p>
+          )}
+        </div>
+      )}
       {results && results.length > 0 && (
         <ul className="flex flex-col gap-2">
           {results.map((r) => {

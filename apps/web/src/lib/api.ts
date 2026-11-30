@@ -74,7 +74,7 @@ export const api = {
   setComposition: (code: string, s: StoredSession, items: CompositionItem[]) =>
     request<{ ok: true }>('PUT', `${room(code)}/players/me/composition`, { session: s, body: { items } }),
   search: (code: string, s: StoredSession, term: string) =>
-    request<{ results: CatalogSong[] }>('GET', `${room(code)}/catalog/search?term=${encodeURIComponent(term)}`, {
+    request<{ results: CatalogSong[]; mode: 'simulated' | 'apple' }>('GET', `${room(code)}/catalog/search?term=${encodeURIComponent(term)}`, {
       session: s,
     }),
   addSong: (code: string, s: StoredSession, catalogId: string) =>

@@ -3,11 +3,14 @@
  * ne sont pas disponibles. Artistes et titres fictifs. Il reproduit le comportement
  * attendu du catalogue Apple (morceaux sans extrait inclus, pour tester leur masquage).
  */
+import { DEMO_CATALOG_DATA, DEMO_WITHOUT_PREVIEW } from './demoCatalogData.js';
+
 export interface CatalogEntry {
   catalogId: string;
   title: string;
   artistName: string;
   albumName: string;
+  releaseYear?: number;
   artworkUrl: string | null;
   /** null = pas d'extrait exploitable. */
   previewUrl: string | null;
@@ -55,3 +58,23 @@ export const FAKE_CATALOG: readonly CatalogEntry[] = ARTISTS.flatMap(([artist, t
     };
   }),
 );
+
+/**
+ * Catalogue de démonstration : morceaux réels et connus (métadonnées seulement, aucun audio,
+ * pochette générée localement côté client). Quelques titres sont volontairement sans extrait.
+ */
+export const DEMO_CATALOG: readonly CatalogEntry[] = DEMO_CATALOG_DATA.flatMap(([artist, songs]) =>
+  songs.map(([title, album, year]) => ({ artist, title, album, year })),
+).map(({ artist, title, album, year }, n) => {
+  const hasPreview = !DEMO_WITHOUT_PREVIEW.has(`${artist}|${title}`);
+  return {
+    catalogId: `demo.${n}`,
+    title,
+    artistName: artist,
+    albumName: album,
+    releaseYear: year,
+    artworkUrl: null,
+    previewUrl: hasPreview ? `fake-preview://demo/${n}` : null,
+    previewDurationMs: hasPreview ? 29_000 + (n % 5) * 400 : null,
+  };
+});

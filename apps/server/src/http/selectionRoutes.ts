@@ -11,7 +11,7 @@ export async function registerSelectionRoutes(app: FastifyInstance, deps: HttpDe
     async (req) => {
       await requirePlayer(deps, req);
       const { term } = catalogSearchQuerySchema.parse(req.query);
-      return { results: await deps.catalog.search(term) };
+      return { results: await deps.catalog.search(term), mode: deps.catalog.mode };
     },
   );
 
