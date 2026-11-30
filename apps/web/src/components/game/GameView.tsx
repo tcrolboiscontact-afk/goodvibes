@@ -12,6 +12,7 @@ import { HostControls } from './HostControls.js';
 import { Leaderboard } from './Leaderboard.js';
 import { RevealPanel } from './RevealPanel.js';
 import { RoundRecap } from './RoundRecap.js';
+import { MoodBackground } from './MoodBackground.js';
 import { VotePanel } from './VotePanel.js';
 import { TrophyIcon } from './icons.js';
 
@@ -42,9 +43,10 @@ export function GameView({ room }: { room: RoomContext }) {
 
   return (
     <div className="flex flex-col gap-4">
+      {!finished && <MoodBackground artworkUrl={game.song?.artworkUrl} seed={game.song?.title} />}
       {/* Barre du haut : manche, temps restant, mon rang (toujours visible) */}
       {!finished && (
-        <header className="sticky top-0 z-10 -mx-5 flex items-center justify-between gap-2 bg-bg/90 px-5 py-2 backdrop-blur">
+        <header className="sticky top-0 z-10 -mx-5 flex items-center justify-between gap-2 bg-black/20 px-5 py-2 backdrop-blur">
           <span className="text-sm text-muted">
             Manche {game.roundNumber}/{game.totalRounds}
           </span>

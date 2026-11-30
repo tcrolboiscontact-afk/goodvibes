@@ -20,6 +20,7 @@ import { HostControls } from '../game/HostControls.js';
 import { Leaderboard } from '../game/Leaderboard.js';
 import { RevealPanel } from '../game/RevealPanel.js';
 import { RoundRecap } from '../game/RoundRecap.js';
+import { MoodBackground } from '../game/MoodBackground.js';
 import { MenuIcon, PauseIcon, PlayIcon, RestartIcon, SettingsIcon, SkipIcon, StopIcon } from '../game/icons.js';
 
 /**
@@ -54,7 +55,8 @@ export function MainScreen({ room }: { room: RoomContext }) {
   const roundActive = phase === 'PLAYING' || phase === 'VOTING';
 
   return (
-    <div className="fixed inset-0 grid grid-cols-[56px_minmax(0,1fr)_clamp(300px,28vw,480px)] overflow-hidden bg-bg">
+    <div className="fixed inset-0 grid grid-cols-[56px_minmax(0,1fr)_clamp(300px,28vw,480px)] overflow-hidden">
+      {game && game.phase !== 'FINISHED' && <MoodBackground artworkUrl={game.song?.artworkUrl} seed={game.song?.title} />}
       {/* Colonne d'icônes MDJ */}
       <nav className="flex flex-col items-center gap-2 border-r border-line/60 py-4" aria-label="Commandes MDJ">
         {game && phase !== 'FINISHED' ? (
