@@ -3,10 +3,12 @@ import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import { PURGE_INTERVAL_MS, type RandomInt } from '@musicover/shared';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { randomInt } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ZodError } from 'zod';
 import type { AppleMusicCatalog } from './apple-music/catalog.js';
+import { registerCelebrationRoute } from './apple-music/celebration.js';
 import { registerDeveloperTokenRoute } from './apple-music/developerTokenRoute.js';
 import { createCatalog } from './apple-music/source.js';
 import type { AppConfig } from './config.js';
@@ -164,6 +166,7 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
   await registerPlayerRoutes(app, deps);
   await registerSelectionRoutes(app, deps);
   await registerGameRoutes(app, deps);
+  await registerCelebrationRoute(app, deps, overrides.randomInt ?? ((n) => randomInt(n)));
   app.post('/api/rooms/:code/close', async (req) => {
     const { room, player } = await requirePlayer(deps, req);
     await retention.closeRoom(room.id, player.id);

@@ -1,6 +1,8 @@
 import type { LeaderboardEntry, PublicGameState, PublicPlayer } from '@musicover/shared';
 import { useEffect, useState } from 'react';
 import { playVictorySound } from '../../lib/victorySound.js';
+import { useCelebrationMusic } from '../../lib/celebrationMusic.js';
+import type { StoredSession } from '../../lib/session.js';
 import { ChampionSpotlight } from './ChampionSpotlight.js';
 import { useSteps } from '../../lib/motion.js';
 import { Artwork } from '../Artwork.js';
@@ -13,8 +15,11 @@ interface Props {
   players: PublicPlayer[];
   meId?: string;
   variant: 'main' | 'phone';
-  /** Appareil qui diffuse le son (MDJ) : joue la fanfare de victoire. */
+  /** Appareil qui diffuse le son (MDJ) : joue la fanfare puis la musique de fête. */
   playSound?: boolean;
+  /** Nécessaire pour demander la musique de fête au serveur (MDJ). */
+  session?: StoredSession;
+  code?: string;
 }
 
 /**
@@ -30,8 +35,10 @@ function podiumGroups(entries: LeaderboardEntry[]): LeaderboardEntry[][] {
 
 const ordinal = (n: number) => (n === 1 ? '1er' : `${n}e`);
 
-export function Ceremony({ game, players, meId, variant, playSound = false }: Props) {
+export function Ceremony({ game, players, meId, variant, playSound = false, session, code }: Props) {
   const step = useSteps('ceremony', STEP_DELAYS);
+  // Musique de fête après la fanfare, uniquement sur l'appareil qui diffuse le son.
+  const music = useCelebrationMusic(code ?? '', session ?? { playerId: '', token: '' }, playSound && !!session && !!code && step >= 5);
   useEffect(() => {
     if (step === 4 && playSound) playVictorySound();
   }, [step, playSound]);
@@ -58,6 +65,21 @@ export function Ceremony({ game, players, meId, variant, playSound = false }: Pr
 
   return (
     <div className={`flex w-full flex-col items-center ${main ? 'h-full justify-center gap-4' : 'gap-5'}`}>
+      {/* Fond de fin : dégradé discret violet foncé vers le noir. */}
+      <div aria-hidden className="pointer-events-none fixed inset-0 -z-10" style={{ background: 'linear-gradient(180deg, #2a1245 0%, #160a26 45%, #000 100%)' }} />
+      {music.track && (
+        <button
+          type="button"
+          onClick={music.toggleMute}
+          className="fixed bottom-4 left-4 z-30 flex min-h-10 max-w-[70vw] items-center gap-2 rounded-full bg-white/10 px-3 text-xs text-white/80 backdrop-blur"
+          aria-label={music.muted ? 'Remettre la musique' : 'Couper la musique'}
+        >
+          <span aria-hidden>{music.muted ? '🔇' : '🔊'}</span>
+          <span className="truncate">
+            {music.track.title} — {music.track.artistName}
+          </span>
+        </button>
+      )}
       {step >= 5 && <Confetti count={120} durationMs={3000} />}
       {(step === 3 || step === 4) && first && (
         <ChampionSpotlight champions={first} players={players} suspense={step === 3} main={main} />

@@ -175,6 +175,8 @@ export function GameView({ room }: { room: RoomContext }) {
           meId={session.playerId}
           variant="phone"
           playSound={isHost && me?.isPlaying === true}
+          code={code}
+          session={session}
         />
       )}
 

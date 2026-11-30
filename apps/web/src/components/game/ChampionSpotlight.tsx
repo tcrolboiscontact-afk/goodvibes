@@ -25,7 +25,8 @@ export function ChampionSpotlight({ champions, players, suspense, main }: Props)
   // Portail vers <body> : plein écran garanti, quel que soit le conteneur animé parent.
   return createPortal(
     <div
-      className="mc-fade-in fixed inset-0 z-40 flex flex-col items-center justify-center overflow-hidden bg-black/90 text-white"
+      className="mc-fade-in fixed inset-0 z-40 flex flex-col items-center justify-center overflow-hidden text-white"
+      style={{ background: 'linear-gradient(180deg, #2a1245 0%, #160a26 45%, #000 100%)' }}
       role="dialog"
       aria-label="Champion"
     >

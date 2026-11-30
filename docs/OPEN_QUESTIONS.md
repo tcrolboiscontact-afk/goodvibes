@@ -29,6 +29,10 @@ Le risque juridique ci-dessus reste **ouvert** : rien n'est publié ni
 déployé. Vérifier aussi les conditions d'usage de l'API iTunes Search
 (limite d'environ 20 requêtes par minute) avant toute mise en ligne.
 
+**Musique de fête de fin de partie (30/11/2026)** : elle utilise aussi des
+extraits Apple (recherche iTunes, 30 s, jamais téléchargés) : même risque
+juridique que le reste.
+
 ### 2. Stack technique
 
 **Statut : VALIDÉ (Tim, 30/11/2026)**

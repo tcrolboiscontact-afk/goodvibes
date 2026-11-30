@@ -129,7 +129,7 @@ export function MainScreen({ room }: { room: RoomContext }) {
         {!game && state.status === 'SELECTION' && (
           <SelectionCenter players={players} busy={busy} onStart={() => run(() => api.startGame(code, session))} />
         )}
-        {game && <GameCenter game={game} players={players} clockOffset={socket.clockOffset} />}
+        {game && <GameCenter game={game} players={players} clockOffset={socket.clockOffset} code={code} session={session} />}
         {game?.phase === 'FINISHED' && (
           <button
             type="button"
@@ -280,9 +280,21 @@ function SelectionCenter({ players, busy, onStart }: { players: PublicPlayer[]; 
   );
 }
 
-function GameCenter({ game, players, clockOffset }: { game: PublicGameState; players: PublicPlayer[]; clockOffset: number }) {
+function GameCenter({
+  game,
+  players,
+  clockOffset,
+  code,
+  session,
+}: {
+  game: PublicGameState;
+  players: PublicPlayer[];
+  clockOffset: number;
+  code: string;
+  session: RoomContext['session'];
+}) {
   const frozen = game.paused ? game.pausedRemainingMs : null;
-  if (game.phase === 'FINISHED') return <Ceremony game={game} players={players} variant="main" playSound />;
+  if (game.phase === 'FINISHED') return <Ceremony game={game} players={players} variant="main" playSound code={code} session={session} />;
   if ((game.phase === 'REVEAL' || game.phase === 'INTERMISSION') && game.reveal) {
     return (
       <div key={`reveal-${game.roundNumber}`} className="flex w-full flex-col items-center gap-6">
