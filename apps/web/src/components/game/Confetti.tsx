@@ -4,7 +4,7 @@ import { prefersReducedMotion } from '../../lib/motion.js';
 const COLORS = ['#fbbf24', '#8b7dff', '#f472b6', '#34d399', '#60a5fa', '#f8fafc'];
 
 /** Confettis légers sur canvas (aucune bibliothèque). Rien si les animations sont réduites. */
-export function Confetti({ durationMs = 4000 }: { durationMs?: number }) {
+export function Confetti({ durationMs = 4000, count = 160 }: { durationMs?: number; count?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current;
@@ -19,7 +19,7 @@ export function Confetti({ durationMs = 4000 }: { durationMs?: number }) {
     resize();
     const W = () => canvas.width;
     const H = () => canvas.height;
-    const parts = Array.from({ length: 160 }, () => ({
+    const parts = Array.from({ length: count }, () => ({
       x: Math.random() * W(),
       y: -Math.random() * H() * 0.5,
       vx: (Math.random() - 0.5) * 2 * dpr,
@@ -55,6 +55,6 @@ export function Confetti({ durationMs = 4000 }: { durationMs?: number }) {
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', resize);
     };
-  }, [durationMs]);
+  }, [durationMs, count]);
   return <canvas ref={ref} aria-hidden className="pointer-events-none fixed inset-0 z-50 h-full w-full" />;
 }

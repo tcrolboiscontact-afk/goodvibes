@@ -1,5 +1,7 @@
 import type { LeaderboardEntry, PublicGameState, PublicPlayer } from '@musicover/shared';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { playVictorySound } from '../../lib/victorySound.js';
+import { ChampionSpotlight } from './ChampionSpotlight.js';
 import { useSteps } from '../../lib/motion.js';
 import { Artwork } from '../Artwork.js';
 import { Avatar } from '../Avatar.js';
@@ -11,10 +13,15 @@ interface Props {
   players: PublicPlayer[];
   meId?: string;
   variant: 'main' | 'phone';
+  /** Appareil qui diffuse le son (MDJ) : joue la fanfare de victoire. */
+  playSound?: boolean;
 }
 
-/** Étapes : podium vide → 3e → 2e → roulement de tambour → champion + confettis → statistiques. */
-const STEP_DELAYS = [900, 1500, 1500, 2400, 2600] as const;
+/**
+ * Étapes : 0 podium vide → 1 3e → 2 2e → 3 noir, projecteur et roulement de tambour (long)
+ * → 4 champion(s) en plein écran (halo, couronne, confettis, fanfare) → 5 podium complet + statistiques.
+ */
+const STEP_DELAYS = [900, 1500, 1500, 3500, 5500] as const;
 
 function podiumGroups(entries: LeaderboardEntry[]): LeaderboardEntry[][] {
   const ranks = [...new Set(entries.map((e) => e.rank))].sort((a, b) => a - b).slice(0, 3);
@@ -23,8 +30,11 @@ function podiumGroups(entries: LeaderboardEntry[]): LeaderboardEntry[][] {
 
 const ordinal = (n: number) => (n === 1 ? '1er' : `${n}e`);
 
-export function Ceremony({ game, players, meId, variant }: Props) {
+export function Ceremony({ game, players, meId, variant, playSound = false }: Props) {
   const step = useSteps('ceremony', STEP_DELAYS);
+  useEffect(() => {
+    if (step === 4 && playSound) playVictorySound();
+  }, [step, playSound]);
   const [showRecap, setShowRecap] = useState(false);
   const byId = new Map(players.map((p) => [p.id, p]));
   const groups = podiumGroups(game.leaderboard);
@@ -48,9 +58,12 @@ export function Ceremony({ game, players, meId, variant }: Props) {
 
   return (
     <div className={`flex w-full flex-col items-center ${main ? 'h-full justify-center gap-4' : 'gap-5'}`}>
-      {step >= 4 && <Confetti />}
+      {step >= 5 && <Confetti count={120} durationMs={3000} />}
+      {(step === 3 || step === 4) && first && (
+        <ChampionSpotlight champions={first} players={players} suspense={step === 3} main={main} />
+      )}
       <h2 className={`mc-fade-in font-semibold ${main ? 'text-3xl' : 'text-2xl'}`}>
-        {step < 3 ? 'Le podium…' : step === 3 ? 'Et le champion est…' : coWinners ? 'Les champions !' : 'Le champion !'}
+        {step < 3 ? 'Le podium…' : coWinners ? 'Les champions !' : 'Le champion !'}
       </h2>
 
       <div className={`flex w-full items-end justify-center ${main ? 'max-w-4xl gap-6' : 'gap-2'}`}>
@@ -95,7 +108,7 @@ export function Ceremony({ game, players, meId, variant }: Props) {
         })}
       </div>
 
-      {step >= 4 && personal && (
+      {step >= 5 && personal && (
         <p className="mc-pop text-center text-2xl font-semibold" aria-live="polite">
           {personal}
         </p>

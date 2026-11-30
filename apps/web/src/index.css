@@ -82,3 +82,29 @@ html {
 .mc-pulse-soft { animation: mc-pulse-soft 1.6s ease-in-out infinite; }
 .mc-drumroll { animation: mc-drumroll 0.12s linear infinite; }
 .mc-rise { animation: mc-rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; transform-origin: bottom; }
+
+/* Mise en lumière du champion */
+@keyframes mc-spot-sweep {
+  0% { transform: translateX(-40vw) rotate(-12deg); opacity: 0.6; }
+  50% { transform: translateX(40vw) rotate(12deg); opacity: 0.8; }
+  100% { transform: translateX(-40vw) rotate(-12deg); opacity: 0.6; }
+}
+@keyframes mc-crown-drop {
+  0% { transform: translate(-50%, -260%) rotate(-25deg); opacity: 0; }
+  60% { transform: translate(-50%, -40%) rotate(8deg); opacity: 1; }
+  80% { transform: translate(-50%, -60%) rotate(-4deg); }
+  100% { transform: translate(-50%, -50%) rotate(0); opacity: 1; }
+}
+@keyframes mc-halo {
+  0%, 100% { box-shadow: 0 0 60px 10px rgba(251, 191, 36, 0.35), 0 0 0 6px rgba(251, 191, 36, 0.9); }
+  50% { box-shadow: 0 0 120px 30px rgba(251, 191, 36, 0.55), 0 0 0 6px rgba(251, 191, 36, 1); }
+}
+@keyframes mc-zoom-in {
+  0% { transform: scale(0.2); opacity: 0; }
+  70% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.mc-spot-sweep { animation: mc-spot-sweep 2.4s ease-in-out infinite; }
+.mc-crown-drop { animation: mc-crown-drop 0.9s 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.mc-halo { animation: mc-halo 1.8s ease-in-out infinite; }
+.mc-zoom-in { animation: mc-zoom-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }

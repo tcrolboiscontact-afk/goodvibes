@@ -168,7 +168,15 @@ export function GameView({ room }: { room: RoomContext }) {
         </div>
       )}
 
-      {finished && <Ceremony game={game} players={state.players} meId={session.playerId} variant="phone" />}
+      {finished && (
+        <Ceremony
+          game={game}
+          players={state.players}
+          meId={session.playerId}
+          variant="phone"
+          playSound={isHost && me?.isPlaying === true}
+        />
+      )}
 
       {/* Le lecteur reste monté toute la partie : il coupe le son dès que la phase change. */}
       {isHost && (

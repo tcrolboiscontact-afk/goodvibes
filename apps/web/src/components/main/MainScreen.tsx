@@ -56,7 +56,7 @@ export function MainScreen({ room }: { room: RoomContext }) {
 
   return (
     <div className="fixed inset-0 grid grid-cols-[56px_minmax(0,1fr)_clamp(300px,28vw,480px)] overflow-hidden">
-      {game && game.phase !== 'FINISHED' && <MoodBackground artworkUrl={game.song?.artworkUrl} seed={game.song?.title} />}
+      {game && game.phase !== 'FINISHED' && <MoodBackground artworkUrl={game.song?.artworkUrl?.replace('300x300', '600x600')} seed={game.song?.title} />}
       {/* Colonne d'icônes MDJ */}
       <nav className="flex flex-col items-center gap-2 border-r border-line/60 py-4" aria-label="Commandes MDJ">
         {game && phase !== 'FINISHED' ? (
@@ -282,7 +282,7 @@ function SelectionCenter({ players, busy, onStart }: { players: PublicPlayer[]; 
 
 function GameCenter({ game, players, clockOffset }: { game: PublicGameState; players: PublicPlayer[]; clockOffset: number }) {
   const frozen = game.paused ? game.pausedRemainingMs : null;
-  if (game.phase === 'FINISHED') return <Ceremony game={game} players={players} variant="main" />;
+  if (game.phase === 'FINISHED') return <Ceremony game={game} players={players} variant="main" playSound />;
   if ((game.phase === 'REVEAL' || game.phase === 'INTERMISSION') && game.reveal) {
     return (
       <div key={`reveal-${game.roundNumber}`} className="flex w-full flex-col items-center gap-6">
