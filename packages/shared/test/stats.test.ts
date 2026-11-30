@@ -33,11 +33,13 @@ describe('statistiques de fin de partie', () => {
     // A:1 (C), B:3 (A, C, D), C:1 (A), D:0
     expect(stats.detective!.playerIds).toEqual(['B']);
     expect(stats.detective!.value).toBe('3 bonnes réponses');
+    expect(stats.detective!.explanation).toBe('A trouvé le bon propriétaire 3 fois sur 3');
   });
 
   it('maître du camouflage : le moins souvent démasqué', () => {
     expect(stats.camouflage!.playerIds).toEqual(['B']);
     expect(stats.camouflage!.value).toBe('démasqué à 0 %');
+    expect(stats.camouflage!.explanation).toBe('Sur ses morceaux, seulement 0 vote sur 3 l’ont démasqué (0 %)');
   });
 
   it('le plus populaire : le plus souvent désigné', () => {

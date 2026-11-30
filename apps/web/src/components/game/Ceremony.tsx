@@ -115,7 +115,8 @@ export function Ceremony({ game, players, meId, variant }: Props) {
                   })}
                 </span>
                 <span className="text-sm">{s.playerIds.map((id) => byId.get(id)?.nickname).join(', ')}</span>
-                <span className="text-xs text-muted">{s.value}</span>
+                <span className="text-xs text-muted">{s.description}</span>
+                {s.explanation && <span className="text-xs">{s.explanation}</span>}
               </div>
             ))}
         </div>

@@ -134,6 +134,24 @@ implémentation.
 
 Ces statistiques ne remplacent pas le classement officiel.
 
+### Calcul (implémenté le 30/11/2026)
+
+Seules les manches jouées comptent (les morceaux passés sont exclus). Un
+« vote possible » est une manche où le joueur n'était pas propriétaire.
+Égalité : tous les ex aequo reçoivent le titre.
+
+-   **Meilleur détective** : nombre de fois où le joueur a désigné le bon
+    propriétaire (« a trouvé le bon propriétaire 7 fois sur 9 »).
+-   **Maître du camouflage** : pour les morceaux du joueur, part des votes
+    qui l'ont démasqué ; le plus faible gagne. Non attribué si même le
+    mieux caché a toujours été démasqué.
+-   **Oreille musicale** : bonnes réponses ÷ votes possibles (en %).
+-   **Le plus populaire** : nombre de fois où le joueur a été désigné par
+    les autres, à tort ou à raison.
+-   **Collectionneur** : nombre de musiques apportées (bonus Malicieux
+    compris).
+-   **Série chanceuse** : retirée de la v1 (PROPOSITION).
+
 ## 7. Gestion des joueurs et votes
 
 -   Minimum 3 joueurs (sans compter le MDJ en double affichage, où il ne
