@@ -422,3 +422,20 @@ describe('commandes MDJ', () => {
     expect(log.map((e) => e.eventType)).toContain('score.adjusted');
   });
 });
+
+describe('ordre de lecture réellement aléatoire', () => {
+  it('la file enregistrée au lancement ne suit pas l’ordre des sélections et varie d’une partie à l’autre', async () => {
+    const orders = new Set<string>();
+    let selectionOrder = 0;
+    for (let i = 0; i < 8; i++) {
+      const t = await setup(3, 2);
+      await startGame(t);
+      const idx = new Map(t.players.map((p, j) => [p.playerId, j]));
+      const seq = (await rounds(t.roomId)).map((r) => idx.get(r.ownerPlayerId)).join('');
+      orders.add(seq);
+      if (seq === '001122') selectionOrder++;
+    }
+    expect(selectionOrder).toBeLessThan(2);
+    expect(orders.size).toBeGreaterThan(3);
+  });
+});
