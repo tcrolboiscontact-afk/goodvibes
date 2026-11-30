@@ -13,6 +13,7 @@ const shutdown = async () => {
   await closeDb();
   process.exit(0);
 };
+process.on('unhandledRejection', (err) => app.log.error({ err }, 'unhandled rejection'));
 process.on('SIGINT', () => void shutdown());
 process.on('SIGTERM', () => void shutdown());
 

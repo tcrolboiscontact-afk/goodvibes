@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { SipInstruction } from './game/scoring.js';
+import type { FinalStat } from './game/stats.js';
 
 export type GamePhase = 'PLAYING' | 'VOTING' | 'REVEAL' | 'INTERMISSION' | 'FINISHED';
 
@@ -52,6 +53,8 @@ export interface PublicGameState {
   confirmedVoterIds: string[];
   reveal: RevealData | null;
   leaderboard: LeaderboardEntry[];
+  /** Fin de partie : statistiques et récapitulatif (null sinon). */
+  final: FinalSummary | null;
 }
 
 /** Lecture côté MDJ uniquement (référence d'extrait, jamais le propriétaire). */
@@ -90,3 +93,22 @@ export const adjustScoreBodySchema = z
     reason: z.string().trim().min(1, 'Motif requis').max(200),
   })
   .strict();
+
+/** Récapitulatif d'une manche (fin de partie). */
+export interface RoundRecap {
+  roundNumber: number;
+  title: string;
+  artistName: string;
+  artworkUrl: string | null;
+  ownerId: string;
+  /** PROPOSITION : un morceau passé est affiché « passé », sans points ni statistiques. */
+  status: 'played' | 'skipped';
+  correctVoterIds: string[];
+  ownerPoints: number;
+}
+
+/** Données de fin de partie : publiées uniquement quand la partie est terminée. */
+export interface FinalSummary {
+  stats: FinalStat[];
+  rounds: RoundRecap[];
+}

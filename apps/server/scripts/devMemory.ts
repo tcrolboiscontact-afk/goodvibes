@@ -25,5 +25,11 @@ const { app } = await buildApp(db as unknown as Db, {
   rateLimit: false,
   logger: true,
 });
+process.on('unhandledRejection', (err) => app.log.error({ err }, 'unhandled rejection'));
+const shutdown = () => {
+  void app.close().finally(() => process.exit(0));
+};
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
 await app.listen({ port, host: '0.0.0.0' });
 console.log(`Serveur de démonstration (base en mémoire) sur le port ${port}`);

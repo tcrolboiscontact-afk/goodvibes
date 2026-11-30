@@ -30,7 +30,11 @@ export function createGameScheduler(
     } catch (err) {
       log.error({ err }, 'game tick failed');
     }
-    await refresh(roomId);
+    try {
+      await refresh(roomId);
+    } catch (err) {
+      log.error({ err }, 'game scheduler refresh failed');
+    }
   }
 
   /** (Re)programme le minuteur d'une ROOM d'après son échéance en base. */

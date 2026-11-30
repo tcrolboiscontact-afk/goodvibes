@@ -11,6 +11,7 @@ import {
   buildQueue,
   canBuildValidQueue,
   computeRound,
+  computeFinalStats,
   computeSips,
   hostIsPlayer,
   parseStoredSettings,
@@ -18,7 +19,10 @@ import {
   type CurrentVote,
   type GamePhase,
   type HostPlayback,
+  type FinalSummary,
   type LeaderboardEntry,
+  type RoundRecap,
+  type StatsRound,
   type PlaybackEvent,
   type PublicGameState,
   type RandomInt,
@@ -616,6 +620,50 @@ export function createGameService(db: Db, opts: GameServiceOptions) {
     };
   }
 
+  /** Fin de partie : récapitulatif de toutes les manches et statistiques. Publié seulement une fois FINISHED. */
+  async function finalSummary(room: RoomRow, list: PlayerRow[]): Promise<FinalSummary> {
+    const participants = list.filter(isParticipantIn(room)).map((p) => p.id);
+    const rows = await db
+      .select({ round: gameRounds, sel: songSelections })
+      .from(gameRounds)
+      .innerJoin(songSelections, eq(songSelections.id, gameRounds.songSelectionId))
+      .where(eq(gameRounds.roomId, room.id))
+      .orderBy(asc(gameRounds.roundNumber));
+    const roundIds = rows.map((r) => r.round.id);
+    const allVotes = roundIds.length
+      ? await db
+          .select()
+          .from(votes)
+          .where(and(inArray(votes.roundId, roundIds), isNotNull(votes.confirmedAt), eq(votes.isOwnerDecoy, false)))
+      : [];
+    const statsRounds: StatsRound[] = [];
+    const recaps: RoundRecap[] = [];
+    for (const { round, sel } of rows) {
+      const confirmedVotes = new Map(
+        allVotes.filter((v) => v.roundId === round.id).map((v) => [v.voterPlayerId, v.guessedPlayerId] as const),
+      );
+      const skipped = round.status === 'skipped';
+      const outcome = computeRound({ ownerId: round.ownerPlayerId, participantIds: participants, confirmedVotes });
+      statsRounds.push({ ownerId: round.ownerPlayerId, skipped, confirmedVotes });
+      recaps.push({
+        roundNumber: round.roundNumber,
+        title: sel.title,
+        artistName: sel.artistName,
+        artworkUrl: sel.artworkUrl,
+        ownerId: round.ownerPlayerId,
+        status: skipped ? 'skipped' : 'played',
+        correctVoterIds: skipped ? [] : outcome.correctVoterIds,
+        ownerPoints: skipped ? 0 : outcome.ownerPoints,
+      });
+    }
+    const songsSubmitted = new Map<string, number>();
+    for (const { sel } of rows) songsSubmitted.set(sel.ownerPlayerId, (songsSubmitted.get(sel.ownerPlayerId) ?? 0) + 1);
+    return {
+      stats: computeFinalStats({ participantIds: participants, rounds: statsRounds, songsSubmitted }),
+      rounds: recaps,
+    };
+  }
+
   /** État public de la partie. Le propriétaire n'apparaît qu'en phase de révélation. */
   async function getPublicGame(room: RoomRow, list: PlayerRow[]): Promise<PublicGameState | null> {
     if (!IN_GAME.includes(room.status) && room.status !== 'FINISHED') return null;
@@ -658,6 +706,7 @@ export function createGameService(db: Db, opts: GameServiceOptions) {
       confirmedVoterIds,
       reveal: showReveal ? await revealData(room, round, list) : null,
       leaderboard: await leaderboard(room, list),
+      final: room.status === 'FINISHED' ? await finalSummary(room, list) : null,
     };
   }
 

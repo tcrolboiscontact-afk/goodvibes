@@ -439,3 +439,51 @@ describe('ordre de lecture réellement aléatoire', () => {
     expect(orders.size).toBeGreaterThan(3);
   });
 });
+
+describe('ordre réellement joué = file générée', () => {
+  it('3 joueurs × 3 morceaux, plusieurs parties, avec pause, relance et passage de morceau', async () => {
+    for (let gameIndex = 0; gameIndex < 3; gameIndex++) {
+      const t = await setup(3, 3);
+      await startGame(t);
+      const queue = await rounds(t.roomId);
+      const expected = queue.map((r) => r.songSelectionId);
+      const played: string[] = [];
+      const currentSelection = async () => {
+        const s = await stateOf(t.host, t.code);
+        return queue.find((r) => r.roundNumber === s.game!.roundNumber)!.songSelectionId;
+      };
+      for (let r = 1; r <= queue.length; r++) {
+        const s = await stateOf(t.host, t.code);
+        expect(s.game!.roundNumber).toBe(r);
+        // Le morceau affiché correspond bien à la position r de la file.
+        const sel = queue[r - 1]!;
+        played.push(await currentSelection());
+        expect(s.game!.song?.title).toBeTruthy();
+        if (r === 2) {
+          await post(t, t.host, '/pause');
+          await post(t, t.host, '/resume');
+          await post(t, t.host, '/rounds/current/restart');
+        }
+        if (r === 4) {
+          // Passage du morceau : la manche suivante est la position 5, pas un autre morceau.
+          await post(t, t.host, '/rounds/current/skip');
+          continue;
+        }
+        expect(sel.songSelectionId).toBe(played.at(-1));
+        await toVoting(t);
+        advance(VOTING_DURATION_MS);
+        await game.tick(t.roomId);
+        advance(REVEAL_DURATION_MS);
+        await game.tick(t.roomId);
+        if (r < queue.length) {
+          advance(INTERMISSION_DURATION_MS);
+          await game.tick(t.roomId);
+        }
+      }
+      expect(played).toEqual(expected);
+      expect((await stateOf(t.host, t.code)).status).toBe('FINISHED');
+      const recap = (await stateOf(t.host, t.code)).game!.final!.rounds.map((x) => x.roundNumber);
+      expect(recap).toEqual(queue.map((q) => q.roundNumber));
+    }
+  });
+});
