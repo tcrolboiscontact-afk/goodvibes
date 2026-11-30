@@ -19,6 +19,7 @@ import { HostAudio } from '../game/HostAudio.js';
 import { HostControls } from '../game/HostControls.js';
 import { Leaderboard } from '../game/Leaderboard.js';
 import { RevealPanel } from '../game/RevealPanel.js';
+import { RoundRecap } from '../game/RoundRecap.js';
 import { MenuIcon, PauseIcon, PlayIcon, RestartIcon, SettingsIcon, SkipIcon, StopIcon } from '../game/icons.js';
 
 /**
@@ -268,7 +269,14 @@ function GameCenter({ game, players, clockOffset }: { game: PublicGameState; pla
   if ((game.phase === 'REVEAL' || game.phase === 'INTERMISSION') && game.reveal) {
     return (
       <div key={`reveal-${game.roundNumber}`} className="flex w-full flex-col items-center gap-6">
-        <RevealPanel reveal={game.reveal} players={players} variant="main" />
+        {game.phase === 'INTERMISSION' ? (
+          <div className="w-full max-w-3xl">
+            <h2 className="mb-3 text-center text-2xl font-semibold">Récap de la manche {game.roundNumber}</h2>
+            <RoundRecap reveal={game.reveal} players={players} variant="main" />
+          </div>
+        ) : (
+          <RevealPanel reveal={game.reveal} players={players} variant="main" />
+        )}
         <Countdown
           deadlineAt={game.deadlineAt}
           clockOffset={clockOffset}

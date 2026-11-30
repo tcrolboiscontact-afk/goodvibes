@@ -11,6 +11,7 @@ import { HostAudio } from './HostAudio.js';
 import { HostControls } from './HostControls.js';
 import { Leaderboard } from './Leaderboard.js';
 import { RevealPanel } from './RevealPanel.js';
+import { RoundRecap } from './RoundRecap.js';
 import { VotePanel } from './VotePanel.js';
 import { TrophyIcon } from './icons.js';
 
@@ -137,7 +138,14 @@ export function GameView({ room }: { room: RoomContext }) {
 
       {(game.phase === 'REVEAL' || game.phase === 'INTERMISSION') && game.reveal && (
         <div key={`reveal-${game.roundNumber}`} className="flex flex-col items-center gap-4">
-          <RevealPanel reveal={game.reveal} players={state.players} meId={session.playerId} />
+          {game.phase === 'INTERMISSION' ? (
+            <>
+              <h2 className="text-lg font-semibold">Récap de la manche {game.roundNumber}</h2>
+              <RoundRecap reveal={game.reveal} players={state.players} meId={session.playerId} />
+            </>
+          ) : (
+            <RevealPanel reveal={game.reveal} players={state.players} meId={session.playerId} />
+          )}
           <Countdown
             deadlineAt={game.deadlineAt}
             clockOffset={clockOffset}
