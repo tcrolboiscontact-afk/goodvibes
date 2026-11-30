@@ -1,0 +1,155 @@
+# Règles de jeu --- Musicover
+
+Ce document est la référence des règles métier. Les calculs doivent être
+implémentés côté serveur et couverts par des tests unitaires.
+
+## 1. Paramètres configurés par le MDJ
+
+-   Nombre de musiques par joueur : librement défini par le MDJ.
+-   Durée d'écoute : non configurable ; durée de l'extrait Apple
+    disponible.
+-   Durée du vote : 20 secondes.
+-   Transition entre manches : 20 secondes.
+-   Mode de jeu : Basique ou +18.
+-   Variante +18 : « Petite soif » ou « Bois la tasse ».
+-   Mode Malicieux : activé ou désactivé.
+-   Configuration d'affichage : écran principal, téléphones, double
+    affichage.
+
+## 2. Mode Basique --- points
+
+Pour une musique appartenant à un joueur donné :
+
+-   Les votes des autres joueurs constituent les votes éligibles.
+-   Le vote du propriétaire est enregistré mais exclu du dénominateur,
+    des bonnes réponses et des points.
+-   Chaque joueur ayant correctement identifié le propriétaire gagne
+    **+1 point**.
+-   Le propriétaire gagne :
+    -   **+2 points** si personne ne l'a identifié ;
+    -   **+1 point** si au moins une personne, mais moins de 50 % des
+        votants éligibles, l'a identifié ;
+    -   **0 point** si au moins 50 % des votants éligibles l'ont
+        identifié.
+
+La frontière exacte est donc inclusive : exactement 50 % donne 0 point
+au propriétaire.
+
+### Précisions
+
+-   Le propriétaire ne peut pas gagner le point de bonne réponse sur sa
+    propre musique.
+-   Le vote du propriétaire est un leurre, jamais une réponse
+    comptabilisée.
+-   Les votes sont immuables après confirmation.
+-   Aucun vote n'est accepté après la fin du délai.
+
+## 3. Mode +18
+
+Le MDJ choisit une variante avant le lancement. Le jeu doit toujours
+proposer une option « Je passe », sans pénalité et sans pression à
+consommer de l'alcool. Les messages parlent de gorgées, jamais de
+verres.
+
+### Petite soif
+
+-   Si au moins 50 % des votants éligibles identifient le propriétaire :
+    seul le propriétaire boit 1 gorgée.
+-   Sinon : personne ne boit.
+-   Les joueurs ayant correctement deviné ne boivent jamais dans cette
+    variante.
+
+### Bois la tasse
+
+-   Si personne n'identifie le propriétaire : tous les autres joueurs
+    (pas le propriétaire) boivent 1 gorgée.
+-   Si au moins un joueur identifie le propriétaire : le propriétaire
+    boit autant de gorgées qu'il y a de bonnes réponses ; les autres ne
+    boivent rien.
+
+### Messages individuels
+
+Afficher sur les téléphones le nombre de gorgées et la raison. Exemple :
+« 3 joueurs t'ont découvert --- 3 gorgées ».
+
+L'option « Je passe » doit rester disponible à tout moment où une
+consigne de consommation est affichée. Elle n'a aucun impact sur le
+score.
+
+## 4. Mode Malicieux
+
+-   Activable ou désactivable par le MDJ.
+-   Tirage après fermeture des inscriptions et juste avant la sélection
+    musicale.
+-   Tirer aléatoirement `floor(N / 3)` joueurs parmi tous les joueurs,
+    MDJ inclus.
+-   Chaque joueur tiré doit choisir exactement une musique
+    supplémentaire.
+-   Le joueur sait qu'il a une musique supplémentaire.
+-   Les autres joueurs ne savent pas qui a été tiré.
+-   Maximum : une musique supplémentaire par joueur sélectionné.
+
+Exemples de validation : - 4 joueurs → 1 joueur tiré. - 5 → 1. - 6 →
+2. - 8 → 2. - 9 → 3. - 12 → 4. - 15 → 5.
+
+## 5. Égalités
+
+-   Départage initial : le joueur ayant le plus de bonnes réponses
+    l'emporte.
+-   Si l'égalité persiste après ce critère, conserver une égalité et
+    afficher plusieurs gagnants.
+-   Ne pas inventer de critère supplémentaire.
+
+## 6. Statistiques finales
+
+Statistiques de divertissement prévues : - Meilleur détective : plus
+grand nombre de bonnes réponses. - Maître du camouflage : le moins
+souvent découvert comme propriétaire. - Oreille musicale : meilleur
+ratio de bonnes réponses. - Le plus populaire : le plus souvent
+désigné. - Collectionneur : nombre de musiques soumises. - Série
+chanceuse : statistique de série à définir précisément avant
+implémentation.
+
+Ces statistiques ne remplacent pas le classement officiel.
+
+## 7. Gestion des joueurs et votes
+
+-   Minimum 3 joueurs.
+-   Aucun maximum fonctionnel fixe ; limite technique configurable.
+-   Tous les joueurs présents au lancement votent à chaque manche, y
+    compris le propriétaire.
+-   Le vote du propriétaire est exclu des calculs.
+-   Un vote par joueur et par manche.
+-   Modification possible avant confirmation uniquement.
+-   Après confirmation, vote définitif.
+-   Aucun vote après échéance.
+
+## 8. Commandes MDJ
+
+-   Mettre en pause / reprendre à tout moment.
+-   Redémarrer une manche en cas de problème technique.
+-   Passer une musique indisponible.
+-   Exclure un joueur.
+-   Corriger un score avec journalisation.
+-   Consulter l'état des joueurs et des votes.
+-   Les exclusions et corrections doivent être tracées.
+
+## 9. Pause
+
+-   Pause possible à tout moment, y compris pendant l'écoute et le vote.
+-   Arrêter la lecture audio.
+-   Arrêter les compteurs.
+-   Préserver l'état de la manche, les votes et les choix.
+-   Notifier tous les joueurs.
+-   Reprendre exactement dans l'état sauvegardé.
+
+À DÉCIDER : lorsqu'une lecture audio est interrompue, faut-il reprendre
+à la position exacte si le navigateur le permet, ou recommencer
+l'extrait depuis le début ? Le comportement doit être déterministe et
+documenté.
+
+## 10. File de lecture
+
+La règle de répartition des deux dernières musiques restantes doit être
+testée précisément. Ne pas utiliser un simple shuffle sans validation de
+la contrainte.

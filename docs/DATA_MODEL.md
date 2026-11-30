@@ -1,0 +1,175 @@
+# Modèle de données --- Musicover
+
+Ce document décrit les entités logiques. Les types SQL/ORM exacts seront
+définis après choix de la stack et de la base.
+
+## 1. Principes
+
+-   Toutes les données de jeu sont rattachées à une ROOM.
+-   Aucun profil permanent.
+-   Les identifiants techniques ne dépendent jamais des pseudos.
+-   Les associations morceau-propriétaire sont privées et protégées.
+-   La purge de ROOM doit supprimer ou anonymiser les données
+    temporaires selon la politique retenue.
+
+## 2. Entités
+
+### Room
+
+Champs indicatifs : - `id` - `join_code` : code court à 6 caractères,
+unique pendant sa validité. - `status` - `host_player_id` - `settings` :
+paramètres figés au lancement. - `created_at`, `started_at`,
+`finished_at`, `expires_at` - `current_round_id` - `version` : contrôle
+de concurrence / synchronisation.
+
+### Player
+
+-   `id`
+-   `room_id`
+-   `nickname`
+-   `photo_asset_id`
+-   `is_host`
+-   `status` : connecté, déconnecté, exclu, parti après lancement.
+-   `reconnect_token_hash`
+-   `joined_at`, `last_seen_at`
+-   `is_malicious_bonus_selected`
+-   `required_song_count`
+-   `score_total`
+
+Ne pas exposer `reconnect_token_hash` au client.
+
+### PhotoAsset
+
+-   `id`
+-   `room_id`
+-   `storage_key`
+-   `mime_type`
+-   `size_bytes`
+-   `created_at`
+-   `delete_at`
+
+### Cosmetic
+
+-   `id`
+-   `asset_key`
+-   `category`
+-   `metadata` : position/échelle par défaut, etc.
+
+### PlayerPhotoComposition
+
+-   `id`
+-   `player_id`
+-   `cosmetic_id`
+-   `position_x`, `position_y`
+-   `scale`, `rotation`
+-   `layer_order`
+
+### SongSelection
+
+-   `id`
+-   `room_id`
+-   `owner_player_id` --- champ privé.
+-   `apple_catalog_song_id`
+-   `title`
+-   `artist_name`
+-   `album_name`
+-   `artwork_url`
+-   `preview_reference` ou référence autorisée par Apple
+-   `preview_duration`
+-   `selection_order`
+-   `status` : selected, queued, played, skipped, unavailable.
+-   `created_at`
+
+L'API publique destinée aux joueurs ne doit jamais renvoyer
+`owner_player_id` avant révélation.
+
+### GameRound
+
+-   `id`
+-   `room_id`
+-   `round_number`
+-   `song_selection_id` --- référence privée côté serveur.
+-   `owner_player_id` --- privé.
+-   `status`
+-   `listening_started_at`
+-   `listening_deadline_at`
+-   `voting_started_at`
+-   `voting_deadline_at`
+-   `revealed_at`
+-   `created_at`
+
+### Vote
+
+-   `id`
+-   `round_id`
+-   `voter_player_id`
+-   `guessed_player_id`
+-   `confirmed_at`
+-   `is_owner_decoy` --- déterminé côté serveur.
+-   contrainte unique : un seul vote par `round_id` et
+    `voter_player_id`.
+
+### ScoreEvent
+
+-   `id`
+-   `room_id`
+-   `round_id`
+-   `player_id`
+-   `points_delta`
+-   `reason`
+-   `created_at`
+-   `actor_player_id` si correction manuelle du MDJ.
+
+### RoomEvent / AuditLog
+
+-   `id`
+-   `room_id`
+-   `actor_player_id`
+-   `event_type`
+-   `payload` filtré des secrets
+-   `created_at`
+
+Utiliser un journal d'événements pour actions MDJ sensibles et
+corrections.
+
+## 3. Données privées et publiques
+
+### Publiques avant révélation
+
+-   Pseudos et photos.
+-   État de la phase.
+-   Pochette affichée selon la phase.
+-   Classement et scores.
+-   État de disponibilité/validation de sélection sans propriétaire.
+
+### Privées
+
+-   Propriétaire de chaque sélection.
+-   Jetons de reconnexion.
+-   Votes individuels avant révélation.
+-   Métadonnées internes et secrets d'API.
+-   Toute association morceau/joueur avant révélation.
+
+## 4. Rétention et purge
+
+-   Les photos et identités sont temporaires.
+-   Les données de partie restent consultables jusqu'à fermeture de la
+    ROOM.
+-   Prévoir une période de récupération après fermeture avant
+    suppression définitive.
+-   Durée exacte de rétention : À DÉCIDER.
+-   Purge automatique des photos, compositions, sélections, votes,
+    événements et données de ROOM.
+-   Les sauvegardes doivent respecter une durée de conservation définie
+    et documentée.
+
+## 5. Contraintes d'intégrité
+
+-   Une sélection ne peut pas être dupliquée par le même joueur.
+-   Le même morceau peut être sélectionné par des joueurs différents.
+-   Un vote par joueur par manche.
+-   Le vote devient immuable après confirmation.
+-   Un joueur exclu avant lancement n'entre pas dans la partie.
+-   Un joueur parti après lancement reste dans les calculs et dans la
+    liste de participants.
+-   Les mises à jour concurrentes doivent être atomiques.

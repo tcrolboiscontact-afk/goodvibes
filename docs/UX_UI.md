@@ -1,0 +1,124 @@
+# UX / UI --- Musicover
+
+## 1. Principes
+
+-   Mobile-first : l'expérience principale se déroule sur les
+    téléphones.
+-   Interface épurée, sobre, moderne et premium.
+-   Mode sombre par défaut ; mode clair disponible.
+-   Typographie lisible, hiérarchie visuelle claire, espaces généreux.
+-   Peu de couleurs et pas d'effets décoratifs omniprésents.
+-   Animations discrètes et fluides.
+-   Effets festifs réservés aux moments importants : podium, victoire,
+    confettis.
+-   Interface responsive pour l'écran du MDJ et les écrans principaux
+    éventuels.
+
+## 2. Thèmes
+
+-   Thème sombre par défaut.
+-   Thème clair optionnel.
+-   Les deux thèmes doivent conserver le même contraste, la même
+    hiérarchie et les mêmes états de composants.
+-   La préférence peut être locale à l'appareil ; aucune identité
+    persistante n'est requise.
+
+Palette finale : À DÉFINIR. Éviter de figer les couleurs avant une
+première maquette.
+
+## 3. Écrans joueur
+
+1.  Rejoindre une ROOM.
+2.  Saisie du code / accès via QR.
+3.  Choix du pseudo.
+4.  Prise/import de photo.
+5.  Recadrage et personnalisation de la photo.
+6.  Attente dans le lobby.
+7.  Sélection musicale.
+8.  Attente du lancement.
+9.  Écoute et compte à rebours.
+10. Vote.
+11. Révélation progressive.
+12. Classement permanent.
+13. Résultats finaux et statistiques.
+14. Récapitulatif complet.
+
+## 4. Écran de sélection musicale
+
+Chaque résultat affiche : - Pochette. - Titre. - Artiste. - Action
+d'ajout.
+
+Ne pas afficher les résultats sans extrait audio exploitable. Pas de
+recommandations aléatoires. Afficher clairement les morceaux déjà
+sélectionnés par le joueur et empêcher leur ajout en double.
+
+Le joueur peut supprimer/remplacer ses choix avant lancement.
+
+## 5. Écran d'écoute
+
+-   Pochette de l'album affichée pendant l'écoute.
+-   Titre et artiste : À DÉCIDER (ne pas afficher si cela révèle trop
+    d'informations).
+-   Compte à rebours visuel synchronisé avec la lecture.
+-   Classement visible en permanence.
+-   Pas de lecteur audio sur les téléphones des joueurs.
+-   Seul le MDJ contrôle le lecteur audio.
+
+## 6. Écran de vote
+
+-   Afficher pseudo et photo de chaque joueur.
+-   Sélection tactile d'un joueur.
+-   Indicateur clair du choix courant.
+-   Bouton de confirmation.
+-   Compte à rebours de 20 secondes.
+-   Modification du choix avant confirmation.
+-   Après confirmation, afficher un état verrouillé.
+-   Ne jamais révéler les votes des autres avant la phase de révélation.
+-   Le vote du propriétaire est accepté côté serveur comme leurre et
+    exclu du calcul.
+
+## 7. Révélation progressive
+
+Ordre : 1. Révéler le propriétaire. 2. Mettre en évidence les bonnes
+réponses. 3. Afficher les votes individuels. 4. Afficher les points
+gagnés avec une animation. 5. Actualiser le classement.
+
+Les animations doivent rester rapides et ne pas ralentir la partie.
+
+## 8. Classement
+
+-   Visible pendant toutes les phases.
+-   Actualisé après chaque révélation.
+-   Top 3 mis en valeur : or, argent, bronze.
+-   Sur téléphone : classement consultable et lisible sans masquer
+    l'action principale.
+-   Sur écran principal : panneau latéral si l'espace le permet.
+
+## 9. Interface MDJ
+
+Panneau de contrôle permanent, sans quitter l'écran de jeu : - Pause /
+reprise. - Redémarrer la manche. - Passer une musique. - Exclure un
+joueur. - État des connexions. - État des sélections et votes. -
+Correction de score avec confirmation et journalisation.
+
+Les actions destructrices (exclusion, redémarrage, correction) doivent
+demander confirmation.
+
+## 10. Cérémonie finale
+
+-   Podium vide au départ.
+-   Révélation troisième, puis deuxième, puis premier.
+-   Suspense avant le champion.
+-   Confettis / animation de victoire.
+-   Statistiques finales.
+-   Récapitulatif accessible sur chaque téléphone jusqu'à fermeture de
+    la ROOM.
+
+## 11. Accessibilité et ergonomie
+
+-   Zones tactiles suffisamment grandes.
+-   Contrastes conformes aux bonnes pratiques WCAG.
+-   Ne pas communiquer une information uniquement par la couleur.
+-   États de chargement, erreur, reconnexion et attente toujours
+    explicites.
+-   Prévoir les petits écrans et les appareils peu puissants.

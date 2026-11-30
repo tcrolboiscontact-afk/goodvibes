@@ -1,0 +1,140 @@
+# API et sécurité --- Musicover
+
+## 1. Principes de sécurité
+
+-   Le backend est la source de vérité.
+-   Le client ne décide jamais du score, du propriétaire d'un morceau,
+    du résultat d'un vote ou de l'échéance réelle.
+-   Séparer explicitement les DTO publics et les objets internes.
+-   Ne jamais sérialiser directement les entités de base de données.
+-   Protéger les actions MDJ par autorisation serveur.
+-   Ne jamais exposer les secrets Apple ni les jetons de reconnexion.
+
+## 2. Authentification temporaire
+
+-   Création de ROOM : le créateur reçoit une session MDJ.
+-   Joueur : session temporaire associée à un identifiant stable dans la
+    ROOM.
+-   Reconnexion : jeton aléatoire suffisamment robuste ; conserver
+    uniquement son hash côté serveur.
+-   Les pseudos ne sont pas des identifiants.
+-   Renouveler/faire expirer les sessions selon une politique définie.
+-   Protéger contre la réutilisation d'un code de salle après fermeture.
+
+## 3. API fonctionnelle indicative
+
+Les routes exactes dépendront de la stack.
+
+### ROOM
+
+-   `POST /rooms` --- créer une ROOM et définir les paramètres initiaux.
+-   `GET /rooms/{code}` --- rejoindre/récupérer les informations
+    publiques.
+-   `POST /rooms/{code}/players` --- inscription.
+-   `POST /rooms/{code}/reconnect` --- reconnexion.
+-   `POST /rooms/{id}/close` --- fermeture contrôlée.
+
+### Joueur
+
+-   `PATCH /players/me` --- modifier pseudo/photo avant verrouillage.
+-   `POST /players/me/photo` --- envoyer photo.
+-   `PUT /players/me/photo-composition` --- enregistrer accessoires.
+-   `POST /players/me/songs` --- ajouter une musique.
+-   `DELETE /players/me/songs/{selectionId}` --- supprimer une sélection
+    avant lancement.
+
+### MDJ
+
+-   `PATCH /rooms/{id}/settings` --- modifier les paramètres avant
+    lancement.
+-   `POST /rooms/{id}/start` --- lancer si les préconditions sont
+    réunies.
+-   `POST /rooms/{id}/pause` --- mettre en pause.
+-   `POST /rooms/{id}/resume` --- reprendre.
+-   `POST /rooms/{id}/rounds/current/restart` --- relancer la manche.
+-   `POST /rooms/{id}/rounds/current/skip` --- passer le morceau.
+-   `POST /rooms/{id}/players/{playerId}/exclude` --- exclure.
+-   `POST /rooms/{id}/scores/adjust` --- correction tracée.
+
+### Votes
+
+-   `PUT /rooms/{id}/rounds/current/vote` --- enregistrer/modifier le
+    choix avant confirmation.
+-   `POST /rooms/{id}/rounds/current/vote/confirm` --- confirmer
+    définitivement.
+
+Les appels de vote doivent vérifier côté serveur l'état courant, le
+délai, l'appartenance à la ROOM et l'absence de confirmation précédente.
+
+## 4. Temps réel
+
+Événements indicatifs : - `room.player_joined` - `room.player_updated` -
+`room.selection_progress` - `game.phase_changed` -
+`game.listening_started` - `game.listening_status` -
+`game.voting_started` - `game.vote_confirmed` (ne pas diffuser le
+choix) - `game.reveal_started` - `game.reveal_data` -
+`game.score_updated` - `game.paused` - `game.resumed` - `game.finished`
+
+Ne jamais diffuser l'identité du propriétaire ou les votes individuels
+avant `game.reveal_data`.
+
+## 5. Confidentialité des votes et du propriétaire
+
+-   Les requêtes joueur ne doivent pas permettre d'énumérer les morceaux
+    d'un autre joueur avec leur propriétaire.
+-   Avant révélation, aucun payload public ne contient
+    `owner_player_id`.
+-   Les confirmations de vote ne révèlent que le fait qu'un vote a été
+    reçu, pas le joueur choisi.
+-   Le serveur calcule le résultat à partir des données privées.
+-   Le vote leurre du propriétaire est enregistré mais explicitement
+    ignoré par le calcul.
+-   Tester les réponses HTTP, les événements temps réel, les logs et les
+    erreurs pour détecter les fuites.
+
+## 6. Intégration Apple Music
+
+-   Recherche via Apple Music API Catalog.
+-   Utiliser un Developer Token signé côté serveur ; ne jamais exposer
+    la clé privée.
+-   Les tokens publics nécessaires au client doivent être limités à leur
+    usage documenté.
+-   Ne pas conserver ou redistribuer des assets audio au-delà de ce
+    qu'autorisent les conditions Apple.
+-   Ne pas télécharger ni réhéberger les extraits.
+-   Filtrer les résultats sans aperçu exploitable.
+-   Gérer les quotas, erreurs et indisponibilités.
+-   Vérifier les conditions de licence, attribution, cache, lecture et
+    usage dans un jeu avant toute mise en production.
+
+**Blocage juridique à lever :** le fait que le jeu fasse découvrir des
+titres ne garantit pas que l'utilisation d'extraits dans une expérience
+de divertissement autonome soit autorisée. Obtenir une confirmation
+écrite ou une autorisation adaptée d'Apple / des ayants droit. Ne pas
+présenter cette autorisation comme acquise.
+
+## 7. Sécurité applicative
+
+-   Validation de toutes les entrées.
+-   Protection XSS et injection.
+-   Limitation de débit.
+-   Taille maximale des images et validation du type réel de fichier.
+-   Noms de fichiers générés côté serveur.
+-   Protection CSRF si cookies de session.
+-   CORS restrictif.
+-   Secrets dans variables d'environnement / gestionnaire de secrets.
+-   Logs sans tokens, clés privées ni données personnelles inutiles.
+-   HTTPS en production.
+-   Tests d'autorisation pour chaque commande MDJ.
+
+## 8. RGPD et vie privée
+
+-   Collecter le minimum de données.
+-   Informer clairement les joueurs de l'utilisation temporaire de leur
+    photo.
+-   Définir une durée de conservation explicite.
+-   Prévoir suppression automatique et procédure de suppression
+    anticipée.
+-   Ne pas utiliser les photos pour entraîner ou enrichir des profils.
+-   Définir les responsabilités et la base légale du traitement avant
+    diffusion publique.
