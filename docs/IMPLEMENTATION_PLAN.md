@@ -103,15 +103,15 @@ Livrable : lecture fiable depuis l'appareil MDJ uniquement.
 
 ## 8. Phase 6 --- Qualité, sécurité et finition
 
--   [ ] Tests de charge avec plusieurs appareils.
--   [ ] Tests de déconnexion/reconnexion à chaque phase.
--   [ ] Tests de fuite du propriétaire et des votes.
--   [ ] Tests des droits MDJ.
--   [ ] Tests de purge.
+-   [ ] Tests de charge avec plusieurs appareils (25 connexions simultanées testées automatiquement ; essai réel à faire).
+-   [x] Tests de déconnexion/reconnexion à chaque phase.
+-   [x] Tests de fuite du propriétaire et des votes.
+-   [x] Tests des droits MDJ.
+-   [x] Tests de purge.
 -   [ ] Accessibilité et responsive.
--   [ ] Tests sur iOS Safari et Android Chrome.
--   [ ] Logs et supervision sans données sensibles.
--   [ ] Documentation de déploiement et sauvegarde.
+-   [ ] Tests sur iOS Safari et Android Chrome (à faire par Tim sur de vrais téléphones).
+-   [x] Logs et supervision sans données sensibles.
+-   [x] Documentation de déploiement et sauvegarde.
 
 ## 9. Tests métier indispensables
 

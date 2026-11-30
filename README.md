@@ -94,7 +94,7 @@ une migration déjà appliquée).
 -   `apps/web` --- React + Vite + Tailwind (joueurs et MDJ).
 -   `apps/server` --- Fastify + Socket.IO + Drizzle (source de vérité).
 -   `packages/shared` --- types, schémas Zod, constantes et logique pure.
--   `docs/` --- spécifications, décisions (`DECISIONS.md`), questions
+-   `docs/` --- spécifications, décisions (`DECISIONS.md`), déploiement (`DEPLOIEMENT.md`), questions
     ouvertes (`OPEN_QUESTIONS.md`, `QUESTIONS_POUR_TIM.md`).
 
 ## Production (cible, non déployé)
