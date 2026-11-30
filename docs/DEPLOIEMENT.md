@@ -1,64 +1,128 @@
-# Déploiement --- Musicover (cible, non déployé)
+# Mettre Musicover en ligne — guide pas à pas
 
-Rien n'est déployé pour l'instant. Ce document décrit la mise en ligne
-prévue (VALIDÉ : Render gratuit + Neon gratuit). **Avant toute mise en
-ligne publique**, lever le point juridique Apple (OPEN_QUESTIONS.md §1) et
-valider la politique de rétention (PROPOSITION actuelle : 24 h).
+Cible validée par Tim (30/11/2026) : **Render** (offre gratuite) pour le jeu,
+**Neon** (offre gratuite) pour la base PostgreSQL, adresse
+**https://musicover.laclassedecrol.fr** (domaine chez Hostinger).
 
-## 1. Base de données (Neon)
+Un seul service Render fait tout : il sert le site et l'API sur la même
+adresse. Les migrations de la base s'appliquent toutes seules au démarrage.
 
-1. Créer un projet Neon (PostgreSQL), région Europe.
-2. Récupérer l'URL de connexion **avec** `sslmode=require` : c'est
-   `DATABASE_URL`.
-3. Les migrations s'appliquent automatiquement au démarrage du serveur
-   (dossier `apps/server/drizzle/`). Elles peuvent aussi être lancées à la
-   main : `pnpm db:migrate`.
+> Avant d'ouvrir le jeu au public : le point juridique Apple (extraits dans
+> un jeu) reste ouvert, voir `OPEN_QUESTIONS.md` §1.
 
-## 2. Serveur (Render, « Web Service »)
+---
 
--   Runtime : Node 22.
--   Build : `corepack enable && pnpm install --frozen-lockfile && pnpm build`
--   Start : `pnpm start`
--   Variables d'environnement :
+## Étape 1 — La base de données (Neon)
 
-| Variable | Valeur |
-|---|---|
-| `NODE_ENV` | `production` |
-| `DATABASE_URL` | URL Neon (secret) |
-| `PUBLIC_BASE_URL` | URL publique Render, ex. `https://musicover.onrender.com` |
-| `CORS_ORIGINS` | même URL |
-| `WEB_DIST_DIR` | `../web/dist` (le serveur sert aussi le front) |
-| `MUSIC_SOURCE` | `itunes` (développement) ou `apple-music` |
-| `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY_PATH` | seulement avec un compte Apple Developer ; la clé `.p8` en « Secret File » Render, jamais dans le dépôt |
+1. Va sur https://neon.tech et crée un compte (connexion avec Google ou GitHub possible).
+2. **Create project** : nom `musicover`, PostgreSQL 17, région
+   **AWS Europe Central 1 (Frankfurt)** (la même région que Render).
+3. Sur le tableau de bord du projet, bouton **Connect** : copie la chaîne
+   de connexion. Elle ressemble à
+   `postgresql://utilisateur:motdepasse@ep-xxxx.eu-central-1.aws.neon.tech/neondb?sslmode=require`.
+   Elle doit contenir **`sslmode=require`**.
+4. Garde-la pour l'étape 3. **Ne l'écris jamais dans le projet ni dans git** :
+   tu la colleras directement dans Render.
 
--   HTTPS : fourni par Render (obligatoire en production).
--   Un seul service : le front est servi par le serveur (même origine, pas
-    de CORS à ouvrir).
--   Offre gratuite : le service s'endort après inactivité ; le premier
-    chargement peut prendre ~1 min. Les minuteurs de partie sont réarmés au
-    réveil à partir des échéances stockées en base.
+## Étape 2 — Le code sur GitHub (dépôt privé)
 
-## 3. Sauvegardes
+Render récupère le code depuis GitHub.
 
--   Les données sont temporaires (purge 24 h après fermeture, PROPOSITION).
--   S'appuyer sur l'historique de restauration de Neon ; vérifier la durée
-    offerte par l'offre choisie et la documenter ici. Aucune sauvegarde ne
-    doit conserver les photos au-delà de la durée de rétention décidée.
+1. Crée un compte sur https://github.com si tu n'en as pas.
+2. **New repository** : nom `musicover`, **Private**, ne coche rien
+   (pas de README, pas de .gitignore, pas de licence).
+3. Copie l'adresse du dépôt (ex. `https://github.com/ton-pseudo/musicover.git`)
+   et donne-la à Claude : il ajoutera le dépôt et poussera le code.
+   La première fois, Windows ouvre une fenêtre de connexion GitHub dans ton
+   navigateur : valide-la.
 
-## 4. Journaux et supervision
+Le fichier `.env` (mots de passe locaux) est ignoré par git : il ne part
+jamais sur GitHub.
 
--   Journaux JSON (pino) de Fastify. Champs masqués : en-tête
-    `authorization`, cookies, `token`, `reconnectTokenHash`.
--   Aucun pseudo, photo, jeton ni clé n'est journalisé volontairement ;
-    le journal d'audit (`room_events`) ne contient que des identifiants
-    techniques et des compteurs.
--   Santé : `GET /api/health`.
+## Étape 3 — Le service (Render)
 
-## 5. Vérifications avant ouverture au public
+1. Va sur https://render.com, crée un compte **avec GitHub** (plus simple).
+2. **New → Blueprint**, choisis le dépôt `musicover`. Render lit le fichier
+   `render.yaml` du projet et propose un service web **musicover**
+   (offre Free, région Frankfurt).
+3. Render demande les variables marquées secrètes :
+   - `DATABASE_URL` : colle la chaîne Neon de l'étape 1.
+   - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` : laisse vide pour l'instant
+     (voir étape 5). Sans elles, le jeu marche en mode invité.
+4. Valide. Le premier déploiement prend quelques minutes. À la fin, le jeu
+   répond sur `https://musicover-xxxx.onrender.com` (adresse affichée par
+   Render). Test : `https://musicover-xxxx.onrender.com/api/health` doit
+   afficher `{"ok":true,...}`.
 
--   [ ] Autorisation Apple écrite (extraits dans un jeu).
--   [ ] Rétention et purge validées par Tim ; mention d'information sur les
-    photos (RGPD) relue.
--   [ ] Tests manuels iOS Safari et Android Chrome (photo, vote, son sur
-    l'écran principal).
--   [ ] Limites de débit adaptées (création de ROOM, recherche, reconnexion).
+Déjà renseignées par `render.yaml` : `NODE_ENV=production`,
+`WEB_DIST_DIR=../web/dist`, `PUBLIC_BASE_URL=https://musicover.laclassedecrol.fr`,
+`CORS_ORIGINS=https://musicover.laclassedecrol.fr`, `MUSIC_SOURCE=itunes`,
+vérification de santé `/api/health`, Node 22.
+
+*Alternative* : le `Dockerfile` du projet permet un déploiement par image
+(Render → New → Web Service → « Docker »), avec les mêmes variables.
+
+## Étape 4 — L'adresse musicover.laclassedecrol.fr (Hostinger + Render)
+
+1. Dans Render : service **musicover → Settings → Custom Domains → Add**,
+   saisis `musicover.laclassedecrol.fr`. Render indique la cible, du type
+   `musicover-xxxx.onrender.com`.
+2. Dans Hostinger : **Domaines → laclassedecrol.fr → DNS / Nameservers →
+   Gérer les enregistrements DNS**, ajoute :
+   - Type : **CNAME**
+   - Nom : **musicover**
+   - Cible : **musicover-xxxx.onrender.com** (celle donnée par Render)
+   - TTL : par défaut
+3. Reviens dans Render et clique **Verify**. Le certificat HTTPS est créé
+   automatiquement (de quelques minutes à quelques heures, le temps que le
+   DNS se propage).
+4. Le jeu est alors sur **https://musicover.laclassedecrol.fr**. Les QR codes
+   utiliseront cette adresse.
+
+## Étape 5 — Connexion Google en production (facultatif)
+
+Dans Google Cloud Console (voir aussi `DEMARRAGE.md`, section « Activer la
+connexion Google ») :
+
+- **ID client OAuth → Origines JavaScript autorisées** :
+  `https://musicover.laclassedecrol.fr`
+- **URI de redirection autorisés** :
+  `https://musicover.laclassedecrol.fr/api/auth/google/callback`
+- Copie l'ID client et le secret dans Render (**Environment** du service :
+  `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`), puis **Manual Deploy**.
+- Tant que l'écran de consentement est en mode « Test », seules les
+  adresses Google ajoutées comme testeurs peuvent se connecter.
+
+## Mettre à jour le jeu
+
+Chaque nouveau commit poussé sur la branche `main` redéploie
+automatiquement le service.
+
+## Limites des offres gratuites (à vérifier sur leurs sites)
+
+- **Render Free** : le service **s'endort après environ 15 min sans
+  visite** ; la première visite suivante prend ~1 min (réveil). Ouvre le
+  jeu quelques minutes avant la soirée. Les parties en cours reprennent
+  leurs minuteurs au réveil (échéances stockées en base). Heures
+  d'exécution mensuelles limitées.
+- **Neon Free** : stockage limité (de l'ordre de 0,5 Go, largement assez :
+  les ROOM sont purgées 24 h après fermeture) ; la base se met en veille
+  sans activité et se réveille en quelques secondes.
+- **iTunes Search** : environ 20 recherches par minute pour tout le
+  serveur ; au-delà, un message demande de patienter.
+
+## Sécurité en production (déjà en place)
+
+- HTTPS fourni par Render ; cookies de compte `Secure` en production.
+- Le serveur fait confiance au proxy Render pour l'adresse des clients
+  (limites de débit correctes).
+- CORS limité à `https://musicover.laclassedecrol.fr`.
+- Connexion chiffrée à Neon (`sslmode=require`).
+- Journaux sans jetons ni secrets (en-têtes `authorization`, cookies masqués).
+
+## Sauvegardes
+
+Les données de partie sont temporaires (purge 24 h après fermeture). Neon
+garde un historique de restauration limité sur l'offre gratuite : vérifier
+sa durée dans la console Neon. Les comptes (pseudo, photo par défaut) n'ont
+pas d'autre sauvegarde.
