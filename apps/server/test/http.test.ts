@@ -36,7 +36,7 @@ describe('API ROOM', () => {
     expect(s.token).toBeDefined();
     expect(s.joinUrl).toBe(`http://musicover.test/r/${s.room.code}`);
     const cfg = await app.inject({ method: 'GET', url: '/api/config' });
-    expect(cfg.json()).toEqual({ joinBaseUrl: 'http://musicover.test' });
+    expect(cfg.json()).toEqual({ joinBaseUrl: 'http://musicover.test', musicSource: 'demo', musicKit: false });
     expect(s.room.players).toEqual([
       {
         id: s.playerId,

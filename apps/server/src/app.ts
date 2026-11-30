@@ -7,6 +7,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ZodError } from 'zod';
 import type { AppleMusicCatalog } from './apple-music/catalog.js';
+import { registerDeveloperTokenRoute } from './apple-music/developerTokenRoute.js';
 import { createCatalog } from './apple-music/source.js';
 import type { AppConfig } from './config.js';
 import type { Db } from './db/types.js';
@@ -127,7 +128,13 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
 
   app.get('/api/health', async () => ({ ok: true, catalog: catalog.mode }));
   /** Base des liens d'invitation / QR code : jamais localhost (voir network.ts). */
-  app.get('/api/config', async () => ({ joinBaseUrl: deps.joinBaseUrl() }));
+  app.get('/api/config', async () => ({
+    joinBaseUrl: deps.joinBaseUrl(),
+    musicSource: catalog.mode,
+    /** MusicKit JS utilisable sur l'appareil du MDJ (identifiants Apple configurés). */
+    musicKit: catalog.mode === 'apple-music' && !!config.music.apple,
+  }));
+  await registerDeveloperTokenRoute(app, deps, catalog.mode === 'apple-music' ? config.music.apple : undefined);
   await registerRoomRoutes(app, deps);
   await registerPlayerRoutes(app, deps);
   await registerSelectionRoutes(app, deps);

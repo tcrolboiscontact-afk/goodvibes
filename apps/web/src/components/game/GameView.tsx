@@ -1,5 +1,6 @@
 import { INTERMISSION_DURATION_MS, REVEAL_DURATION_MS, VOTING_DURATION_MS } from '@musicover/shared';
 import { useState } from 'react';
+import { useHostPlayer } from '../../lib/useHostPlayer.js';
 import type { RoomContext } from '../../pages/RoomLayout.js';
 import { Artwork } from '../Artwork.js';
 import { Card, Notice } from '../ui.js';
@@ -14,6 +15,7 @@ import { VotePanel } from './VotePanel.js';
 export function GameView({ room }: { room: RoomContext }) {
   const { state, privateState, session, code, isHost, me, socket } = room;
   const [showBoard, setShowBoard] = useState(false);
+  const hostPlayer = useHostPlayer(code, session, isHost);
   const game = state?.game;
   if (!state || !game) return null;
 
@@ -83,6 +85,7 @@ export function GameView({ room }: { room: RoomContext }) {
               playback={privateState?.hostPlayback ?? null}
               clockOffset={clockOffset}
               sendPlayback={socket.sendPlayback}
+              player={hostPlayer ?? undefined}
             />
           )}
         </div>

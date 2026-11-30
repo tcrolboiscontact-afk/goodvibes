@@ -78,7 +78,11 @@ Livrable : partie complète jouable avec données de test et audio simulé.
 
 ## 6. Phase 4 --- Audio Apple Music
 
-À développer seulement après validation technique et juridique : - \[ \]
+À développer seulement après validation technique et juridique.
+
+> **État (30/11/2026)** : intégration de développement isolée réalisée (jeton développeur signé côté serveur, MusicKit JS sur l'appareil du MDJ, durée d'extrait mesurée, repli audio). Inactive tant que les identifiants Apple ne sont pas configurés ; validation juridique toujours ouverte ; rien n'est déployé.
+
+ - \[ \]
 Génération et sécurisation du Developer Token. - \[ \] Lecture d'un
 extrait depuis le navigateur MDJ. - \[ \] Synchronisation des événements
 de lecture. - \[ \] Gestion des erreurs et titres indisponibles. - \[ \]
