@@ -40,7 +40,7 @@ export async function registerGameRoutes(app: FastifyInstance, deps: GameRoutesD
     const { room, player } = await requirePlayer(deps, req);
     const { guessedPlayerId } = confirmVoteBodySchema.parse(req.body ?? {});
     await game.confirmVote(room.id, player.id, guessedPlayerId);
-    await deps.syncRoom(room.id);
+    await changed(room.id);
     return deps.rooms.getPrivateState(player.id);
   });
 

@@ -103,8 +103,10 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
     if (connected) return;
     void game
       .autoPauseIfHost(roomId, playerId)
-      .then(async (paused) => {
-        if (paused) {
+      // Un joueur déconnecté ne bloque plus le vote écourté.
+      .then(async (paused) => paused || (await game.checkVotingComplete(roomId)))
+      .then(async (changed) => {
+        if (changed) {
           await sockets.syncRoom(roomId);
           await scheduler.refresh(roomId);
         }

@@ -25,5 +25,5 @@ comportement par défaut (PROPOSITION) en attendant ; voir aussi
 12. Pseudos uniques dans une ROOM (sans tenir compte des majuscules). OK ?
 13. Mode +18 : les points sont-ils aussi comptés (classement) en plus des gorgées ? (codé : oui)
 14. Révélation : 8 s puis 20 s de transition, OK ? Ou la révélation fait-elle partie des 20 s ?
-15. Vote : la phase dure toujours 20 s, même si tout le monde a confirmé. Faut-il l'écourter ?
+15. ~~Vote écourté ?~~ Réglé : 2 s dès que tous les joueurs connectés ont voté (validé le 30/11).
 16. Relancer une manche efface les votes de cette manche. OK ?

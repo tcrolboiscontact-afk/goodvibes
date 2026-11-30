@@ -8,6 +8,7 @@ import {
   RESUME_AUDIO_FROM_START,
   AUTO_PAUSE_ON_HOST_DISCONNECT,
   VOTING_DURATION_MS,
+  VOTE_ALL_CONFIRMED_GRACE_MS,
   buildQueue,
   canBuildValidQueue,
   computeRound,
@@ -395,6 +396,39 @@ export function createGameService(db: Db, opts: GameServiceOptions) {
     });
   }
 
+  /**
+   * Vote écourté (VALIDÉ 30/11) : votants attendus = joueurs de la partie connectés (non exclus,
+   * non partis), propriétaire compris. Quand tous ont confirmé, l'échéance passe à maintenant + 2 s,
+   * jamais plus tard que l'échéance en cours. Rien pendant une pause. Renvoie true si avancée.
+   */
+  async function shortenVotingIfComplete(tx: Tx, room: RoomRow): Promise<boolean> {
+    if (room.status !== 'VOTING' || !room.phaseDeadlineAt) return false;
+    const round = await currentRound(tx, room);
+    if (!round) return false;
+    const list = await tx.select().from(players).where(eq(players.roomId, room.id));
+    const expected = list.filter(isParticipantIn(room)).filter((p) => p.status === 'CONNECTED');
+    if (expected.length === 0) return false;
+    const confirmed = new Set(
+      (
+        await tx
+          .select({ id: votes.voterPlayerId })
+          .from(votes)
+          .where(and(eq(votes.roundId, round.id), isNotNull(votes.confirmedAt)))
+      ).map((v) => v.id),
+    );
+    if (!expected.every((p) => confirmed.has(p.id))) return false;
+    const target = Math.min(room.phaseDeadlineAt.getTime(), now().getTime() + VOTE_ALL_CONFIRMED_GRACE_MS);
+    if (target >= room.phaseDeadlineAt.getTime()) return false;
+    await tx.update(gameRounds).set({ votingDeadlineAt: new Date(target) }).where(eq(gameRounds.id, round.id));
+    await setRoom(tx, room.id, { phaseDeadlineAt: new Date(target) });
+    return true;
+  }
+
+  /** Réévalue le vote écourté (déconnexion, exclusion, reprise). */
+  async function checkVotingComplete(roomId: string): Promise<boolean> {
+    return db.transaction(async (tx) => shortenVotingIfComplete(tx, await lockRoom(tx, roomId)));
+  }
+
   /** Confirme le vote : il devient définitif. */
   async function confirmVote(roomId: string, voterId: string, guessedId?: string): Promise<void> {
     await db.transaction(async (tx) => {
@@ -419,6 +453,7 @@ export function createGameService(db: Db, opts: GameServiceOptions) {
         });
       }
       await setRoom(tx, roomId, {});
+      await shortenVotingIfComplete(tx, await lockRoom(tx, roomId));
     });
   }
 
@@ -459,6 +494,8 @@ export function createGameService(db: Db, opts: GameServiceOptions) {
         });
       }
       await logEvent(tx, roomId, actorId, 'game.resumed', { phase: room.pausedPhase });
+      // À la reprise, la règle du vote écourté est réévaluée.
+      await shortenVotingIfComplete(tx, await lockRoom(tx, roomId));
     });
   }
 
@@ -539,6 +576,7 @@ export function createGameService(db: Db, opts: GameServiceOptions) {
       if (preLaunch) await tx.delete(songSelections).where(eq(songSelections.ownerPlayerId, targetId));
       await setRoom(tx, roomId, {});
       await logEvent(tx, roomId, actorId, 'player.excluded', { playerId: targetId, status });
+      await shortenVotingIfComplete(tx, await lockRoom(tx, roomId));
       return status;
     });
   }
@@ -801,6 +839,7 @@ export function createGameService(db: Db, opts: GameServiceOptions) {
     confirmVote,
     pause,
     autoPauseIfHost,
+    checkVotingComplete,
     resume,
     restartRound,
     skipRound,

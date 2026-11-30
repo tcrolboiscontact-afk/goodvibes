@@ -164,6 +164,13 @@ Seules les manches jouées comptent (les morceaux passés sont exclus). Un
 -   Modification possible avant confirmation uniquement.
 -   Après confirmation, vote définitif.
 -   Aucun vote après échéance.
+-   Vote écourté — **VALIDÉ (Tim, 30/11/2026)** : dès que tous les votants attendus ont
+    confirmé, l'échéance passe à 2 s (jamais plus tard que l'échéance
+    initiale). Votants attendus : joueurs de la partie connectés, non
+    exclus, non partis, propriétaire compris (son vote leurre compte). Un
+    joueur déconnecté ou parti ne bloque pas ; s'il revient avant la fin, il
+    redevient attendu. Rien pendant une pause ; réévalué à la reprise. Le
+    dénominateur des 50 % ne change pas.
 
 ## 7 bis. Nouvelle partie dans la même ROOM
 

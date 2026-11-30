@@ -3,6 +3,12 @@
  * PROPOSITION : durée de la révélation et délai d'attente du démarrage de la lecture.
  */
 export const VOTING_DURATION_MS = 20_000;
+
+/**
+ * VALIDÉ (Tim, 30/11/2026) : dès que tous les votants attendus ont confirmé, l'échéance du vote
+ * est ramenée à maintenant + 2 s (jamais plus tard que l'échéance initiale).
+ */
+export const VOTE_ALL_CONFIRMED_GRACE_MS = 2_000;
 export const INTERMISSION_DURATION_MS = 20_000;
 
 /** PROPOSITION : temps laissé à la révélation progressive avant la transition. */

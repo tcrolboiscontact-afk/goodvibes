@@ -133,7 +133,8 @@ pendant la phase de vote et la révélation.
 -   Doublons autorisés entre joueurs, interdits dans la sélection d'un
     même joueur.
 -   Sélection modifiable avant lancement.
--   Vote : 20 secondes ; transition : 20 secondes.
+-   Vote : 20 secondes ; transition : 20 secondes. Vote écourté à 2 s dès
+    que tous les votants attendus (connectés) ont confirmé (VALIDÉ (Tim, 30/11/2026)).
 -   Compte à rebours visuel pendant écoute et vote.
 -   Pochette visible pendant l'écoute.
 -   Votes modifiables avant confirmation, définitifs après confirmation.
