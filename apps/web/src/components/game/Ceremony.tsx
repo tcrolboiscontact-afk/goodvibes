@@ -137,7 +137,7 @@ export function Ceremony({ game, players, meId, variant, playSound = false, sess
       )}
 
       {step >= 5 && game.final && (
-        <div className={`mc-slide-up w-full gap-3 ${main ? 'flex max-w-5xl flex-wrap justify-center [&>*]:w-44' : 'grid grid-cols-1'}`}>
+        <div className={`mc-slide-up w-full gap-3 ${main ? 'flex max-w-5xl justify-center gap-2 [&>*]:w-40 [&>*]:min-w-0' : 'grid grid-cols-1'}`}>
           {game.final.stats
             .filter((s) => s.playerIds.length > 0)
             .map((s) => (
@@ -150,8 +150,8 @@ export function Ceremony({ game, players, meId, variant, playSound = false, sess
                   })}
                 </span>
                 <span className="text-sm">{s.playerIds.map((id) => byId.get(id)?.nickname).join(', ')}</span>
-                <span className="text-xs text-muted">{s.description}</span>
-                {s.explanation && <span className="text-xs">{s.explanation}</span>}
+                {!main && <span className="text-xs text-muted">{s.description}</span>}
+                {s.explanation && <span className={`text-xs ${main ? 'line-clamp-3 text-[11px] leading-tight' : ''}`}>{s.explanation}</span>}
               </div>
             ))}
         </div>
