@@ -1,52 +1,107 @@
 import type { LeaderboardEntry, PublicPlayer } from '@musicover/shared';
+import { useLayoutEffect, useRef } from 'react';
+import { prefersReducedMotion, useCountUp } from '../../lib/motion.js';
 import { Avatar } from '../Avatar.js';
 
-const MEDAL: Record<number, { label: string; className: string }> = {
-  1: { label: 'Or', className: 'bg-amber-400 text-black' },
-  2: { label: 'Argent', className: 'bg-zinc-300 text-black' },
-  3: { label: 'Bronze', className: 'bg-orange-700 text-white' },
+export const MEDAL: Record<number, { label: string; ring: string; badge: string }> = {
+  1: { label: 'Or', ring: 'ring-amber-400', badge: 'bg-amber-400 text-black' },
+  2: { label: 'Argent', ring: 'ring-zinc-300', badge: 'bg-zinc-300 text-black' },
+  3: { label: 'Bronze', ring: 'ring-orange-600', badge: 'bg-orange-600 text-white' },
 };
 
 interface Props {
   entries: LeaderboardEntry[];
   players: PublicPlayer[];
-  meId: string;
-  /** Points gagnés à la dernière révélation (animation). */
+  meId?: string;
+  /** Points gagnés à la dernière révélation. */
   deltas?: Record<string, number>;
-  compact?: boolean;
+  /** Grand format (écran principal) avec hiérarchie visuelle. */
+  variant?: 'compact' | 'full' | 'big';
+  limit?: number;
 }
 
-/** Classement permanent. Le rang est écrit en toutes lettres (pas seulement la couleur). */
-export function Leaderboard({ entries, players, meId, deltas, compact }: Props) {
+/** Anime le déplacement des lignes quand le classement change (technique FLIP). */
+function useFlip(keys: string[]) {
+  const signature = keys.join('|');
+  const refs = useRef(new Map<string, HTMLElement>());
+  const last = useRef(new Map<string, number>());
+  useLayoutEffect(() => {
+    const reduce = prefersReducedMotion();
+    for (const [key, el] of refs.current) {
+      const top = el.getBoundingClientRect().top;
+      const before = last.current.get(key);
+      if (!reduce && before !== undefined && Math.abs(before - top) > 1) {
+        el.animate([{ transform: `translateY(${before - top}px)` }, { transform: 'none' }], {
+          duration: 600,
+          easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+        });
+      }
+      last.current.set(key, top);
+    }
+  }, [signature]);
+  return (key: string) => (el: HTMLElement | null) => {
+    if (el) refs.current.set(key, el);
+    else refs.current.delete(key);
+  };
+}
+
+function Score({ value, className }: { value: number; className?: string }) {
+  const v = useCountUp(value);
+  return <span className={`tabular-nums ${className ?? ''}`}>{v}</span>;
+}
+
+/** Classement permanent. Le rang est écrit en chiffres (jamais seulement par la couleur). */
+export function Leaderboard({ entries, players, meId, deltas, variant = 'full', limit }: Props) {
   const byId = new Map(players.map((p) => [p.id, p]));
-  const list = compact ? entries.slice(0, 5) : entries;
+  const list = limit ? entries.slice(0, limit) : entries;
+  const ref = useFlip(list.map((e) => e.playerId));
+  const big = variant === 'big';
+
   return (
-    <ol className="flex flex-col gap-1.5" aria-label="Classement">
+    <ol className={`flex flex-col ${big ? 'gap-2' : 'gap-1.5'}`} aria-label="Classement">
       {list.map((e) => {
         const p = byId.get(e.playerId);
         if (!p) return null;
-        const medal = MEDAL[e.rank];
+        // Hiérarchie visuelle seulement une fois des points marqués.
+        const scored = e.score > 0;
+        const medal = scored ? MEDAL[e.rank] : undefined;
         const delta = deltas?.[e.playerId];
+        const first = scored && e.rank === 1;
+        const size = big ? (first ? 64 : medal ? 48 : 40) : variant === 'compact' ? 26 : 32;
         return (
           <li
             key={e.playerId}
-            className={`flex min-h-11 items-center gap-2 rounded-lg px-2 ${e.playerId === meId ? 'bg-surface' : ''}`}
+            ref={ref(e.playerId)}
+            className={`flex items-center rounded-xl ${big ? 'gap-3 px-3' : 'gap-2 px-2'} ${
+              big ? (first ? 'min-h-20 bg-amber-400/10' : medal ? 'min-h-16 bg-surface' : 'min-h-12') : 'min-h-11'
+            } ${e.playerId === meId ? 'bg-accent/15' : ''}`}
           >
             <span
-              className={`flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${medal?.className ?? 'border border-line'}`}
+              className={`flex shrink-0 items-center justify-center rounded-full font-semibold ${
+                big ? (first ? 'size-10 text-lg' : 'size-8 text-sm') : 'size-7 text-xs'
+              } ${medal?.badge ?? 'border border-line'}`}
               title={medal ? `${e.rank}e — ${medal.label}` : `${e.rank}e`}
             >
               {e.rank}
             </span>
-            <Avatar nickname={p.nickname} photoUrl={p.photoUrl} composition={p.composition} size={28} />
-            <span className="min-w-0 flex-1 truncate text-sm">
+            <span className={`rounded-full ${medal ? `ring-2 ${medal.ring}` : ''}`}>
+              <Avatar nickname={p.nickname} photoUrl={p.photoUrl} composition={p.composition} size={size} />
+            </span>
+            <span
+              className={`min-w-0 flex-1 truncate ${big ? (first ? 'text-2xl font-semibold' : medal ? 'text-xl' : 'text-lg') : 'text-sm'}`}
+            >
               {p.nickname}
               {p.status === 'LEFT' && <span className="text-xs text-muted"> (parti)</span>}
             </span>
             {delta ? (
-              <span className="animate-pulse text-xs font-semibold text-success">+{delta}</span>
+              <span key={`${e.playerId}-${delta}`} className={`mc-pop font-semibold text-success ${big ? 'text-lg' : 'text-xs'}`}>
+                +{delta}
+              </span>
             ) : null}
-            <span className="w-8 text-right font-semibold tabular-nums">{e.score}</span>
+            <Score
+              value={e.score}
+              className={`text-right font-semibold ${big ? (first ? 'w-14 text-3xl' : 'w-12 text-2xl') : 'w-8'}`}
+            />
           </li>
         );
       })}

@@ -90,7 +90,8 @@ export function computeFinalStats(input: StatsInput): FinalStat[] {
     key: 'camouflage',
     title: 'Maître du camouflage',
     description: 'Le moins souvent démasqué sur ses propres morceaux',
-    playerIds: camo ? camo.ids : [],
+    // Aucun lauréat si même le mieux caché a toujours été démasqué.
+    playerIds: camo && camo.value < 1 ? camo.ids : [],
     value: camo ? `démasqué à ${pct(camo.value)}` : '',
   });
 

@@ -19,10 +19,12 @@ interface Props {
   totalMs: number;
   label: string;
   frozenMs?: number | null;
+  /** Diamètre en pixels (64 par défaut). */
+  size?: number;
 }
 
 /** Compte à rebours visuel (anneau + secondes). Le serveur reste maître de l'échéance réelle. */
-export function Countdown({ deadlineAt, clockOffset, totalMs, label, frozenMs = null }: Props) {
+export function Countdown({ deadlineAt, clockOffset, totalMs, label, frozenMs = null, size = 64 }: Props) {
   const remaining = useRemaining(deadlineAt, clockOffset, frozenMs);
   if (remaining === null) return null;
   const seconds = Math.ceil(remaining / 1000);
@@ -31,7 +33,7 @@ export function Countdown({ deadlineAt, clockOffset, totalMs, label, frozenMs = 
   const c = 2 * Math.PI * r;
   return (
     <div className="flex items-center gap-3" role="timer" aria-label={`${label} : ${seconds} secondes`}>
-      <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden>
+      <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden>
         <circle cx="32" cy="32" r={r} fill="none" className="stroke-line" strokeWidth="6" />
         <circle
           cx="32"
@@ -50,7 +52,7 @@ export function Countdown({ deadlineAt, clockOffset, totalMs, label, frozenMs = 
           {seconds}
         </text>
       </svg>
-      <span className="text-sm text-muted">{label}</span>
+      <span className={size > 100 ? "text-2xl text-muted" : "text-sm text-muted"}>{label}</span>
     </div>
   );
 }

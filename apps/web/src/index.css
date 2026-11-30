@@ -38,3 +38,47 @@ html {
     animation: none !important;
   }
 }
+
+/* ---------- Transitions et animations (sobres ; désactivées si prefers-reduced-motion) ---------- */
+@keyframes mc-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes mc-slide-up {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes mc-pop {
+  0% { opacity: 0; transform: scale(0.6); }
+  70% { opacity: 1; transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+@keyframes mc-flip {
+  0% { transform: perspective(800px) rotateY(90deg); opacity: 0; }
+  100% { transform: perspective(800px) rotateY(0); opacity: 1; }
+}
+@keyframes mc-land {
+  0% { opacity: 0; transform: translateY(-24px) scale(0.8); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes mc-pulse-soft {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+}
+@keyframes mc-drumroll {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px) rotate(-1deg); }
+  75% { transform: translateX(3px) rotate(1deg); }
+}
+@keyframes mc-rise {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+.mc-fade-in { animation: mc-fade-in 0.4s ease-out both; }
+.mc-slide-up { animation: mc-slide-up 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.mc-pop { animation: mc-pop 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.mc-flip { animation: mc-flip 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.mc-land { animation: mc-land 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.mc-pulse-soft { animation: mc-pulse-soft 1.6s ease-in-out infinite; }
+.mc-drumroll { animation: mc-drumroll 0.12s linear infinite; }
+.mc-rise { animation: mc-rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; transform-origin: bottom; }

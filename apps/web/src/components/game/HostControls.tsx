@@ -9,16 +9,18 @@ interface Props {
   session: StoredSession;
   game: PublicGameState;
   players: PublicPlayer[];
+  /** Détails ouverts d'emblée (menu de l'écran principal). */
+  defaultOpen?: boolean;
 }
 
 /** Panneau MDJ permanent. Les actions destructrices demandent confirmation. */
-export function HostControls({ code, session, game, players }: Props) {
+export function HostControls({ code, session, game, players, defaultOpen = false }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [adjustFor, setAdjustFor] = useState('');
   const [delta, setDelta] = useState('1');
   const [reason, setReason] = useState('');
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
 
   const phase = game.phase;
   const finished = phase === 'FINISHED';
@@ -39,7 +41,7 @@ export function HostControls({ code, session, game, players }: Props) {
 
   const btn = 'min-h-11 flex-1 rounded-lg border border-line px-2 text-sm disabled:opacity-40';
   const voted = new Set(game.confirmedVoterIds);
-  const active = players.filter((p) => p.status !== 'EXCLUDED');
+  const active = players.filter((p) => p.status !== 'EXCLUDED' && p.isPlaying);
 
   return (
     <Card className="flex flex-col gap-3">

@@ -3,129 +3,163 @@ import { useState } from 'react';
 import { useHostPlayer } from '../../lib/useHostPlayer.js';
 import type { RoomContext } from '../../pages/RoomLayout.js';
 import { Artwork } from '../Artwork.js';
-import { Card, Notice } from '../ui.js';
-import { Countdown } from './Countdown.js';
+import { Notice } from '../ui.js';
+import { Ceremony } from './Ceremony.js';
+import { Countdown, useRemaining } from './Countdown.js';
 import { HostAudio } from './HostAudio.js';
 import { HostControls } from './HostControls.js';
 import { Leaderboard } from './Leaderboard.js';
 import { RevealPanel } from './RevealPanel.js';
 import { VotePanel } from './VotePanel.js';
+import { TrophyIcon } from './icons.js';
 
-/** Écran de partie (téléphone joueur et MDJ). Le classement reste visible en permanence. */
+const ordinal = (n: number) => (n === 1 ? '1er' : `${n}e`);
+
+/**
+ * Écran de partie sur téléphone. L'action principale (écoute, vote, révélation) occupe l'écran ;
+ * le rang du joueur reste visible en permanence en haut, le classement complet s'ouvre en panneau.
+ */
 export function GameView({ room }: { room: RoomContext }) {
   const { state, privateState, session, code, isHost, me, socket } = room;
   const [showBoard, setShowBoard] = useState(false);
   const hostPlayer = useHostPlayer(code, session, isHost);
   const game = state?.game;
+  const remaining = useRemaining(
+    game && !game.paused ? game.deadlineAt : null,
+    socket.clockOffset,
+    game?.paused ? game.pausedRemainingMs : null,
+  );
   if (!state || !game) return null;
 
   const { clockOffset } = socket;
   const frozen = game.paused ? game.pausedRemainingMs : null;
-  const canVote = me?.status === 'CONNECTED' || me?.status === 'DISCONNECTED';
+  const canVote = (me?.status === 'CONNECTED' || me?.status === 'DISCONNECTED') && me?.isPlaying === true;
+  const myEntry = game.leaderboard.find((e) => e.playerId === session.playerId);
+  const players = state.players.filter((p) => p.isPlaying);
+  const finished = game.phase === 'FINISHED';
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex items-center justify-between">
-        <span className="text-sm text-muted">
-          Manche {game.roundNumber}/{game.totalRounds}
-        </span>
-        <button
-          type="button"
-          className="min-h-11 rounded-lg border border-line px-3 text-sm"
-          aria-expanded={showBoard}
-          onClick={() => setShowBoard((v) => !v)}
-        >
-          Classement
-        </button>
-      </header>
-
-      {game.paused && (
-        <Notice>
-          Partie en pause{isHost ? '' : ' (le MDJ va reprendre)'}. Tout est conservé.
-        </Notice>
+      {/* Barre du haut : manche, temps restant, mon rang (toujours visible) */}
+      {!finished && (
+        <header className="sticky top-0 z-10 -mx-5 flex items-center justify-between gap-2 bg-bg/90 px-5 py-2 backdrop-blur">
+          <span className="text-sm text-muted">
+            Manche {game.roundNumber}/{game.totalRounds}
+          </span>
+          {remaining !== null && game.phase !== 'PLAYING' && (
+            <span className="text-sm tabular-nums" aria-hidden>
+              {Math.ceil(remaining / 1000)} s
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowBoard(true)}
+            className="flex min-h-11 items-center gap-2 rounded-full border border-line px-3 text-sm"
+            aria-label="Voir le classement complet"
+          >
+            <TrophyIcon width={18} height={18} />
+            {myEntry ? `${ordinal(myEntry.rank)} · ${myEntry.score} pt${myEntry.score > 1 ? 's' : ''}` : 'Classement'}
+          </button>
+        </header>
       )}
 
-      {showBoard ? (
-        <Card>
-          <Leaderboard entries={game.leaderboard} players={state.players} meId={session.playerId} />
-        </Card>
-      ) : (
-        <Card className="py-2">
-          <Leaderboard entries={game.leaderboard} players={state.players} meId={session.playerId} compact deltas={game.reveal?.pointsDelta} />
-        </Card>
-      )}
+      {game.paused && <Notice>Partie en pause{isHost ? '' : ' : le MDJ va reprendre'}. Tout est conservé.</Notice>}
 
       {game.song && (game.phase === 'PLAYING' || game.phase === 'VOTING') && (
-        <div className="flex items-center gap-4">
-          <Artwork url={game.song.artworkUrl} seed={game.song.title} size={96} alt="Pochette du morceau" />
+        <div
+          key={`song-${game.roundNumber}`}
+          className={`flex items-center gap-4 ${game.phase === 'PLAYING' ? 'flex-col text-center' : ''}`}
+        >
+          <div className="mc-pop">
+            <Artwork
+              url={game.song.artworkUrl}
+              seed={game.song.title}
+              size={game.phase === 'PLAYING' ? 240 : 72}
+              alt="Pochette du morceau"
+            />
+          </div>
           <div className="min-w-0">
-            <p className="truncate text-lg font-semibold">{game.song.title}</p>
-            <p className="truncate text-sm text-muted">{game.song.artistName}</p>
+            <p className={`mc-slide-up truncate font-semibold ${game.phase === 'PLAYING' ? 'text-2xl' : 'text-lg'}`}>
+              {game.song.title}
+            </p>
+            <p className="mc-slide-up truncate text-muted" style={{ animationDelay: '100ms' }}>
+              {game.song.artistName}
+            </p>
           </div>
         </div>
       )}
 
       {game.phase === 'PLAYING' && (
-        <div className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">À qui appartient cette musique ?</h2>
+        <div className="flex flex-col items-center gap-3">
           {game.playbackStarted ? (
             <Countdown
               deadlineAt={game.deadlineAt}
               clockOffset={clockOffset}
               totalMs={game.listeningDurationMs ?? 30_000}
-              label="Écoute"
+              label="Écoute bien…"
               frozenMs={frozen}
+              size={96}
             />
           ) : (
-            <p className="text-sm text-muted">Préparez-vous : l’extrait démarre dans un instant…</p>
+            <p className="mc-pulse-soft text-lg text-muted">Préparez-vous, l’extrait arrive…</p>
           )}
+          <p className="text-center text-sm text-muted">À qui appartient cette musique ?</p>
         </div>
       )}
 
       {game.phase === 'VOTING' && (
         <>
-          <Countdown deadlineAt={game.deadlineAt} clockOffset={clockOffset} totalMs={VOTING_DURATION_MS} label="Vote" frozenMs={frozen} />
-          <VotePanel
-            key={game.roundNumber}
-            code={code}
-            session={session}
-            players={state.players}
-            roundNumber={game.roundNumber}
-            currentVote={privateState?.currentVote ?? null}
-            canVote={canVote && !game.paused}
-            onVoted={() => undefined}
+          <Countdown
+            deadlineAt={game.deadlineAt}
+            clockOffset={clockOffset}
+            totalMs={VOTING_DURATION_MS}
+            label="Pour voter"
+            frozenMs={frozen}
           />
+          {me?.isPlaying ? (
+            <VotePanel
+              key={game.roundNumber}
+              code={code}
+              session={session}
+              players={state.players}
+              roundNumber={game.roundNumber}
+              currentVote={privateState?.currentVote ?? null}
+              canVote={canVote && !game.paused}
+              onVoted={() => undefined}
+            />
+          ) : null}
           <p className="text-center text-xs text-muted">
-            {game.confirmedVoterIds.length}/{state.players.filter((p) => p.status !== 'EXCLUDED').length} votes confirmés
+            {game.confirmedVoterIds.length}/{players.length} votes confirmés
           </p>
         </>
       )}
 
       {(game.phase === 'REVEAL' || game.phase === 'INTERMISSION') && game.reveal && (
-        <>
+        <div key={`reveal-${game.roundNumber}`} className="flex flex-col items-center gap-4">
           <RevealPanel reveal={game.reveal} players={state.players} meId={session.playerId} />
-          {game.phase === 'INTERMISSION' ? (
-            <Countdown
-              deadlineAt={game.deadlineAt}
-              clockOffset={clockOffset}
-              totalMs={INTERMISSION_DURATION_MS}
-              label="Prochaine manche"
-              frozenMs={frozen}
+          <Countdown
+            deadlineAt={game.deadlineAt}
+            clockOffset={clockOffset}
+            totalMs={game.phase === 'INTERMISSION' ? INTERMISSION_DURATION_MS : REVEAL_DURATION_MS}
+            label={game.phase === 'INTERMISSION' ? 'Prochaine manche' : 'Révélation'}
+            frozenMs={frozen}
+          />
+          <div className="w-full rounded-2xl border border-line p-2">
+            <Leaderboard
+              entries={game.leaderboard}
+              players={state.players}
+              meId={session.playerId}
+              deltas={game.reveal.pointsDelta}
+              variant="compact"
+              limit={5}
             />
-          ) : (
-            <Countdown deadlineAt={game.deadlineAt} clockOffset={clockOffset} totalMs={REVEAL_DURATION_MS} label="Révélation" frozenMs={frozen} />
-          )}
-        </>
+          </div>
+        </div>
       )}
 
-      {game.phase === 'FINISHED' && (
-        <Card className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">Partie terminée !</h2>
-          <Leaderboard entries={game.leaderboard} players={state.players} meId={session.playerId} />
-        </Card>
-      )}
+      {finished && <Ceremony game={game} players={state.players} meId={session.playerId} variant="phone" />}
 
-      {/* Toujours monté pendant la partie : coupe le son dès que la phase change. */}
+      {/* Le lecteur reste monté toute la partie : il coupe le son dès que la phase change. */}
       {isHost && (
         <HostAudio
           game={game}
@@ -135,8 +169,26 @@ export function GameView({ room }: { room: RoomContext }) {
           player={hostPlayer ?? undefined}
         />
       )}
+      {isHost && !finished && <HostControls code={code} session={session} game={game} players={state.players} />}
 
-      {isHost && <HostControls code={code} session={session} game={game} players={state.players} />}
+      {showBoard && (
+        <div className="fixed inset-0 z-40 flex items-end bg-black/50" onClick={() => setShowBoard(false)} role="presentation">
+          <div
+            role="dialog"
+            aria-label="Classement"
+            className="mc-slide-up max-h-[80dvh] w-full overflow-y-auto rounded-t-3xl bg-bg p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-lg font-semibold">Classement</h2>
+              <button type="button" className="min-h-11 px-3 text-sm underline" onClick={() => setShowBoard(false)}>
+                Fermer
+              </button>
+            </div>
+            <Leaderboard entries={game.leaderboard} players={state.players} meId={session.playerId} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

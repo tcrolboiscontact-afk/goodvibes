@@ -1,6 +1,7 @@
 import { normalizeRoomCode, type PrivatePlayerState, type PublicPlayer, type PublicRoomState } from '@musicover/shared';
 import { useMemo } from 'react';
 import { Link, Outlet, useOutletContext, useParams } from 'react-router';
+import { MainScreen } from '../components/main/MainScreen.js';
 import { Notice, Screen, Title } from '../components/ui.js';
 import { sessions, type StoredSession } from '../lib/session.js';
 import { useRoomSocket, type ConnectionStatus } from '../lib/useRoomSocket.js';
@@ -57,6 +58,20 @@ export function RoomLayout() {
     status,
     socket,
   };
+
+  // Double affichage : l'appareil du MDJ devient l'écran principal (plein écran, sans défilement).
+  if (ctx.isHost && me && !me.isPlaying) {
+    return (
+      <>
+        {STATUS_LABEL[status] && (
+          <div className="fixed top-2 left-1/2 z-30 -translate-x-1/2">
+            <Notice>{STATUS_LABEL[status]}</Notice>
+          </div>
+        )}
+        <MainScreen room={ctx} />
+      </>
+    );
+  }
 
   return (
     <Screen>
