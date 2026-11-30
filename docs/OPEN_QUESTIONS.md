@@ -21,14 +21,18 @@ architecture multi-provider.
 
 ### 2. Stack technique
 
-**Statut : À DÉCIDER**
+**Statut : VALIDÉ (Tim, 30/11/2026)**
 
-Choisir : - framework frontend ; - backend ; - base de données ; -
-technologie temps réel ; - hébergement ; - stockage temporaire des
-photos.
+-   Frontend : React + Vite + Tailwind CSS.
+-   Backend : Node.js 22 + Fastify + Zod.
+-   Temps réel : Socket.IO.
+-   Base de données : PostgreSQL + Drizzle ORM, migrations versionnées.
+-   Hébergement : Render gratuit (serveur) + Neon gratuit (PostgreSQL).
+-   Photos : stockées dans PostgreSQL.
+-   Organisation : monorepo pnpm (`apps/web`, `apps/server`,
+    `packages/shared`).
 
-Critères : simplicité, faible coût, compatibilité Claude Code, temps
-réel fiable, facilité de maintenance.
+Détail dans `TECH_ARCHITECTURE.md` section 8.
 
 ### 3. Reprise audio après pause
 
@@ -138,3 +142,25 @@ pendant la phase de vote et la révélation.
     supplémentaire.
 -   Direction artistique épurée, moderne, premium ; sombre par défaut et
     clair disponible.
+
+## Comportements par défaut implémentés --- PROPOSITION
+
+**Statut : PROPOSITION (non validé).** Pour avancer sans bloquer, le code
+applique les recommandations ci-dessous comme comportement par défaut.
+Chacune est isolée dans une constante ou un réglage serveur
+(`packages/shared/src/defaults.ts`) pour pouvoir être changée
+facilement. Aucune n'est VALIDÉE tant que Tim ne l'a pas confirmée.
+
+| Sujet (n°) | Comportement par défaut proposé |
+|---|---|
+| Reprise audio après pause (3) | L'extrait reprend depuis le début ; le temps restant de vote ou de transition est figé pendant la pause puis restitué. |
+| Contrainte des deux dernières musiques (4) | Une file est valide si `owner(avant-dernière) != owner(dernière)`. Génération par mélange aléatoire puis rejet des files invalides ; impossible seulement si tous les morceaux appartiennent au même joueur. Testé avec fast-check. |
+| Titre et artiste pendant l'écoute (5) | Affichés. |
+| Rétention (7) | Fermeture automatique de la ROOM 24 h après la fin de partie ou 24 h d'inactivité ; photos purgées à la fermeture ; le reste des données purgé 24 h après la fermeture. |
+| Série chanceuse (8) | Statistique retirée de la première version. |
+| Morceau passé / indisponible (9) | Statut `skipped`, aucun point, exclu des statistiques, affiché « passé » dans le récapitulatif. |
+| Pochette (10) | Visible pendant l'écoute, le vote et la révélation. |
+| Exclusion après lancement | Traitée comme un départ : le joueur reste dans les calculs et le dénominateur, ses morceaux sont joués. |
+| Même morceau chez deux joueurs | Joué deux fois (une manche par sélection). |
+| Déconnexion du MDJ | Pause automatique si le MDJ se déconnecte pendant l'écoute ou le vote. |
+| Presets MDJ (6) | Non implémentés. |

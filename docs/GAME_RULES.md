@@ -44,6 +44,27 @@ au propriétaire.
 -   Les votes sont immuables après confirmation.
 -   Aucun vote n'est accepté après la fin du délai.
 
+### Dénominateur des 50 % et non-votants
+
+**VALIDÉ (Tim, 30/11/2026).**
+
+-   Les « votants éligibles » d'une manche sont **tous les joueurs non
+    propriétaires présents au lancement de la partie**, qu'ils aient
+    voté ou non.
+-   Un non-vote (joueur déconnecté, parti après lancement, ou délai
+    expiré sans vote confirmé) compte comme une **mauvaise réponse** :
+    il reste dans le dénominateur et ne rapporte rien.
+-   PROPOSITION : un joueur exclu après lancement est traité comme un
+    départ (voir `OPEN_QUESTIONS.md`) et reste donc dans le
+    dénominateur.
+-   PROPOSITION : un choix sélectionné mais non confirmé à l'échéance
+    n'est pas comptabilisé (seule la confirmation rend un vote
+    effectif).
+
+Exemple : 6 joueurs au lancement → 5 votants éligibles pour chaque
+musique. 2 bonnes réponses, 1 joueur déconnecté sans vote, 2 mauvaises
+réponses : 2/5 = 40 % → +1 au propriétaire.
+
 ## 3. Mode +18
 
 Le MDJ choisit une variante avant le lancement. Le jeu doit toujours

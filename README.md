@@ -54,6 +54,8 @@ facultatif. Il ne nécessite pas de comptes utilisateurs permanents.
 
 ## Démarrage du développement
 
-Le choix précis du framework frontend, du backend, de la base de données
-et de l'hébergement reste à confirmer. Voir `OPEN_QUESTIONS.md` et
-`TECH_ARCHITECTURE.md`.
+La stack est validée (voir `docs/TECH_ARCHITECTURE.md`). Les documents
+de spec sont dans `docs/`. Les choix techniques de détail sont tracés
+dans `docs/DECISIONS.md`.
+
+Voir la section « Développement local » ci-dessous.

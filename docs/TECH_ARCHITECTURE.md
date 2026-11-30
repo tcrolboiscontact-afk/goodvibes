@@ -3,9 +3,7 @@
 ## 1. Objectif
 
 Définir une architecture simple et fiable pour une webapp multijoueur en
-temps réel. Le choix exact des technologies est encore À DÉCIDER ; ne
-pas commencer l'implémentation en supposant un framework ou une base de
-données non validés.
+temps réel. La stack est validée : voir section 8.
 
 ## 2. Principes d'architecture
 
@@ -123,9 +121,22 @@ mise en production.
 
 ## 8. Stack technique
 
-**À DÉCIDER avant le développement.** Comparer des options selon : -
-facilité de développement avec Claude Code ; - gestion temps réel ; -
-simplicité de déploiement ; - coût pour un usage privé ; - gestion de
-fichiers temporaires ; - tests et observabilité.
+**VALIDÉ (Tim, 30/11/2026).**
 
-Ne pas introduire de microservices sans besoin mesuré.
+-   Monorepo TypeScript géré avec pnpm :
+    -   `apps/web` : React + Vite + Tailwind CSS (interfaces joueur et
+        MDJ).
+    -   `apps/server` : Node.js 22 + Fastify (HTTP) + Socket.IO (temps
+        réel) + Zod (validation).
+    -   `packages/shared` : types, schémas Zod partagés et moteur de jeu
+        pur (sans I/O), testable unitairement.
+-   Base de données : PostgreSQL, accès via Drizzle ORM, migrations SQL
+    versionnées (jamais modifiées une fois appliquées).
+-   Hébergement cible : Render (offre gratuite) pour le serveur, Neon
+    (offre gratuite) pour PostgreSQL.
+-   Photos : stockées dans PostgreSQL (pas de stockage objet externe).
+-   Développement local : PostgreSQL installé localement (pas de Docker).
+-   Tests : Vitest (unitaires et intégration).
+
+Ne pas introduire de microservices sans besoin mesuré. Les choix
+techniques réversibles de détail sont tracés dans `DECISIONS.md`.
