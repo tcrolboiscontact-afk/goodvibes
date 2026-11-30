@@ -25,6 +25,7 @@ const STATUS_LABEL: Record<ConnectionStatus, string | null> = {
   connected: null,
   reconnecting: 'Connexion perdue, reconnexion en cours…',
   unauthorized: null,
+  closed: null,
 };
 
 /** Conteneur des écrans d'une ROOM : session locale + connexion temps réel partagées. */
@@ -33,6 +34,18 @@ export function RoomLayout() {
   const session = useMemo(() => sessions.get(code), [code]);
   const socket = useRoomSocket(code, session);
   const { state, privateState, setPrivateState, status } = socket;
+
+  if (status === 'closed') {
+    return (
+      <Screen>
+        <Title>ROOM fermée</Title>
+        <Notice>Merci d’avoir joué ! Les photos ont été supprimées.</Notice>
+        <Link to="/" className="underline">
+          Retour à l’accueil
+        </Link>
+      </Screen>
+    );
+  }
 
   if (!session || status === 'unauthorized') {
     return (

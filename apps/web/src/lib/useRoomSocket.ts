@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import type { StoredSession } from './session.js';
 
-export type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'unauthorized';
+export type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'unauthorized' | 'closed';
 
 export type RoomSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
@@ -43,6 +43,10 @@ export function useRoomSocket(code: string, session: StoredSession | null) {
       setState((prev) => (prev && prev.version > s.version ? prev : s));
     });
     socket.on('player.private', setPrivateState);
+    socket.on('session.revoked', ({ reason }) => {
+      setStatus(reason === 'ROOM_CLOSED' ? 'closed' : 'unauthorized');
+      socket.disconnect();
+    });
     return () => {
       socket.disconnect();
       socketRef.current = null;

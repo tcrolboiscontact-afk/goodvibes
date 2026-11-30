@@ -157,7 +157,12 @@ corrections.
     ROOM.
 -   Prévoir une période de récupération après fermeture avant
     suppression définitive.
--   Durée exacte de rétention : À DÉCIDER.
+-   Durée exacte de rétention : À DÉCIDER. Comportement par défaut codé
+    (PROPOSITION) : fermeture automatique 24 h après la fin de partie ou
+    24 h d'inactivité, photos supprimées à la fermeture (ou à la fermeture
+    par le MDJ), suppression de toutes les données 24 h après la fermeture
+    (tâche périodique toutes les 10 min). Constantes dans
+    `packages/shared/src/defaults.ts`.
 -   Purge automatique des photos, compositions, sélections, votes,
     événements et données de ROOM.
 -   Les sauvegardes doivent respecter une durée de conservation définie

@@ -21,3 +21,12 @@ export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 /** Bornes du pseudo (choix réversible, voir docs/DECISIONS.md). */
 export const NICKNAME_MIN_LENGTH = 1;
 export const NICKNAME_MAX_LENGTH = 20;
+
+/**
+ * PROPOSITION (rétention) : fermeture automatique 24 h après la fin de partie ou 24 h
+ * d'inactivité ; photos supprimées à la fermeture ; tout le reste supprimé 24 h après.
+ */
+export const ROOM_AUTO_CLOSE_AFTER_MS = 24 * 3600_000;
+export const ROOM_PURGE_AFTER_CLOSE_MS = 24 * 3600_000;
+/** Fréquence de la tâche de purge côté serveur. */
+export const PURGE_INTERVAL_MS = 10 * 60_000;

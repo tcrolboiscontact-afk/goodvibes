@@ -101,6 +101,7 @@ export const api = {
     request<{ ok: true; status: string }>('POST', `${room(code)}/players/${encodeURIComponent(playerId)}/exclude`, {
       session: s,
     }),
+  closeRoom: (code: string, s: StoredSession) => request<{ ok: true }>('POST', `${room(code)}/close`, { session: s }),
   adjustScore: (code: string, s: StoredSession, playerId: string, delta: number, reason: string) =>
     request<{ ok: true }>('POST', `${room(code)}/scores/adjust`, { session: s, body: { playerId, delta, reason } }),
 };

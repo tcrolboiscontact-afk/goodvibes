@@ -156,7 +156,13 @@ export function createSocketServer(httpServer: HttpServer, deps: SocketServerDep
     io.in(playerChannel(playerId)).disconnectSockets(true);
   }
 
-  return { io, syncRoom, emitPrivate, onPresence, revoke, close };
+  /** ROOM fermée : prévient tous ses clients puis les déconnecte. */
+  function closeRoomChannel(roomId: string): void {
+    io.to(roomChannel(roomId)).emit('session.revoked', { reason: 'ROOM_CLOSED' });
+    io.in(roomChannel(roomId)).disconnectSockets(true);
+  }
+
+  return { io, syncRoom, emitPrivate, onPresence, revoke, closeRoomChannel, close };
 }
 
 export type SocketServer = ReturnType<typeof createSocketServer>;

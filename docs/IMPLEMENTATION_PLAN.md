@@ -1,6 +1,6 @@
 # Plan d'implémentation --- Musicover
 
-> **Avancement (30/11/2026)** : phases 1, 2 et 3 réalisées (lecture des extraits Apple
+> **Avancement (30/11/2026)** : phases 1 à 5 réalisées (phase 4 en développement isolé) (lecture des extraits Apple
 > en développement via un élément audio du navigateur MDJ ; MusicKit en phase 4).
 > Les comportements marqués PROPOSITION sont listés dans `OPEN_QUESTIONS.md`.
 
@@ -93,13 +93,13 @@ Livrable : lecture fiable depuis l'appareil MDJ uniquement.
 
 ## 7. Phase 5 --- Fin de partie et récapitulatif
 
--   [ ] Fin automatique après dernière musique.
--   [ ] Cérémonie du podium.
--   [ ] Départage par bonnes réponses.
--   [ ] Égalités multiples si le départage ne suffit pas.
--   [ ] Statistiques finales.
--   [ ] Récapitulatif complet sur téléphone.
--   [ ] Conservation jusqu'à fermeture/expiration de ROOM.
+-   [x] Fin automatique après dernière musique.
+-   [x] Cérémonie du podium.
+-   [x] Départage par bonnes réponses.
+-   [x] Égalités multiples si le départage ne suffit pas.
+-   [x] Statistiques finales.
+-   [x] Récapitulatif complet sur téléphone.
+-   [x] Conservation jusqu'à fermeture/expiration de ROOM.
 
 ## 8. Phase 6 --- Qualité, sécurité et finition
 

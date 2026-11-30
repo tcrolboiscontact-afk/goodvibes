@@ -1,5 +1,6 @@
 import { INTERMISSION_DURATION_MS, REVEAL_DURATION_MS, VOTING_DURATION_MS } from '@musicover/shared';
 import { useState } from 'react';
+import { api } from '../../lib/api.js';
 import { useHostPlayer } from '../../lib/useHostPlayer.js';
 import type { RoomContext } from '../../pages/RoomLayout.js';
 import { Artwork } from '../Artwork.js';
@@ -170,6 +171,19 @@ export function GameView({ room }: { room: RoomContext }) {
         />
       )}
       {isHost && !finished && <HostControls code={code} session={session} game={game} players={state.players} />}
+      {isHost && finished && (
+        <button
+          type="button"
+          className="min-h-12 rounded-xl border border-line text-sm"
+          onClick={() => {
+            if (window.confirm('Fermer la ROOM ? Le récapitulatif ne sera plus consultable et les photos seront supprimées.')) {
+              void api.closeRoom(code, session);
+            }
+          }}
+        >
+          Fermer la ROOM
+        </button>
+      )}
 
       {showBoard && (
         <div className="fixed inset-0 z-40 flex items-end bg-black/50" onClick={() => setShowBoard(false)} role="presentation">

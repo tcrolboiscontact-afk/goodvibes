@@ -1,7 +1,7 @@
 import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
-import type { RandomInt } from '@musicover/shared';
+import { PURGE_INTERVAL_MS, type RandomInt } from '@musicover/shared';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -21,7 +21,9 @@ import { registerRoomRoutes } from './http/roomRoutes.js';
 import { registerSelectionRoutes } from './http/selectionRoutes.js';
 import { createPhotoService } from './players/photoService.js';
 import { createSocketServer, type MusicoverIo } from './realtime/socketServer.js';
+import { createRetentionService, type RetentionService } from './rooms/retention.js';
 import { createRoomService, type RoomService } from './rooms/roomService.js';
+import { requirePlayer } from './http/deps.js';
 import { createSelectionService } from './selection/selectionService.js';
 
 export interface BuildOverrides {
@@ -39,6 +41,7 @@ export interface BuiltApp {
   rooms: RoomService;
   game: GameService;
   scheduler: GameScheduler;
+  retention: RetentionService;
 }
 
 export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverrides = {}): Promise<BuiltApp> {
@@ -108,7 +111,27 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
       })
       .catch((err: unknown) => app.log.error({ err }, 'auto-pause failed'));
   });
-  app.addHook('onReady', async () => scheduler.recover());
+  // Rétention : fermeture automatique et purge périodiques (PROPOSITION).
+  const retention = createRetentionService(db, overrides.now);
+  const runRetention = async () => {
+    try {
+      const { closedRoomIds } = await retention.run();
+      for (const id of closedRoomIds) sockets.closeRoomChannel(id);
+    } catch (err) {
+      app.log.error({ err }, 'retention run failed');
+    }
+  };
+  let retentionTimer: NodeJS.Timeout | null = null;
+  app.addHook('onReady', async () => {
+    await scheduler.recover();
+    if (!overrides.manualTimers) {
+      void runRetention();
+      retentionTimer = setInterval(() => void runRetention(), PURGE_INTERVAL_MS);
+    }
+  });
+  app.addHook('onClose', async () => {
+    if (retentionTimer) clearInterval(retentionTimer);
+  });
   app.addHook('onClose', async () => {
     scheduler.stop();
     await sockets.close();
@@ -139,6 +162,12 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
   await registerPlayerRoutes(app, deps);
   await registerSelectionRoutes(app, deps);
   await registerGameRoutes(app, deps);
+  app.post('/api/rooms/:code/close', async (req) => {
+    const { room, player } = await requirePlayer(deps, req);
+    await retention.closeRoom(room.id, player.id);
+    sockets.closeRoomChannel(room.id);
+    return { ok: true };
+  });
 
   // Production : le serveur sert aussi le front (SPA).
   if (config.webDistDir) {
@@ -156,5 +185,5 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
     }
   }
 
-  return { app, io: sockets.io, rooms, game, scheduler };
+  return { app, io: sockets.io, rooms, game, scheduler, retention };
 }

@@ -19,7 +19,7 @@ import { HostAudio } from '../game/HostAudio.js';
 import { HostControls } from '../game/HostControls.js';
 import { Leaderboard } from '../game/Leaderboard.js';
 import { RevealPanel } from '../game/RevealPanel.js';
-import { MenuIcon, PauseIcon, PlayIcon, RestartIcon, SettingsIcon, SkipIcon } from '../game/icons.js';
+import { MenuIcon, PauseIcon, PlayIcon, RestartIcon, SettingsIcon, SkipIcon, StopIcon } from '../game/icons.js';
 
 /**
  * Écran principal (double affichage, appareil du MDJ) : paysage 16/9, sans défilement.
@@ -86,6 +86,18 @@ export function MainScreen({ room }: { room: RoomContext }) {
               <MenuIcon />
             </RailButton>
           </>
+        ) : game && phase === 'FINISHED' ? (
+          <RailButton
+            label="Fermer la ROOM"
+            onClick={() =>
+              run(
+                () => api.closeRoom(code, session),
+                'Fermer la ROOM ? Le récapitulatif ne sera plus consultable et les photos seront supprimées.',
+              )
+            }
+          >
+            <StopIcon />
+          </RailButton>
         ) : !game ? (
           <RailButton label="Règles de la partie" onClick={() => setPanel(panel === 'settings' ? null : 'settings')} active={panel === 'settings'}>
             <SettingsIcon />
