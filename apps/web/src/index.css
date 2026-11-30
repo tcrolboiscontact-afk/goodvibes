@@ -1,0 +1,40 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Palette provisoire (UX_UI.md : palette finale à définir). Sombre par défaut, clair disponible. */
+@theme {
+  --color-bg: #fafafa;
+  --color-fg: #111113;
+  --color-surface: #f0f0f2;
+  --color-line: #d9d9de;
+  --color-muted: #5c5c66;
+  --color-accent: #6d5dfc;
+  --color-success: #15803d;
+  --color-danger: #b42318;
+}
+
+.dark {
+  --color-bg: #0a0a0b;
+  --color-fg: #f4f4f5;
+  --color-surface: #17171a;
+  --color-line: #2a2a30;
+  --color-muted: #a1a1aa;
+  --color-accent: #8b7dff;
+  --color-success: #4ade80;
+  --color-danger: #f87171;
+}
+
+html {
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

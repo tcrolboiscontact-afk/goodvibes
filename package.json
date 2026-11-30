@@ -1,0 +1,29 @@
+{
+  "name": "musicover",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.12.1",
+  "engines": {
+    "node": ">=22 <23"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @musicover/server --filter @musicover/web dev",
+    "build": "pnpm --filter @musicover/web build && pnpm --filter @musicover/server build",
+    "start": "pnpm --filter @musicover/server start",
+    "lint": "eslint .",
+    "typecheck": "pnpm -r typecheck",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:generate": "pnpm --filter @musicover/server db:generate",
+    "db:migrate": "pnpm --filter @musicover/server db:migrate"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.29.0",
+    "eslint": "^9.29.0",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "globals": "^16.2.0",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.34.0",
+    "vitest": "^3.2.4"
+  }
+}

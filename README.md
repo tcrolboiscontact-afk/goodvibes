@@ -18,7 +18,7 @@ facultatif. Il ne nécessite pas de comptes utilisateurs permanents.
 
   Fichier                    Contenu
   -------------------------- ----------------------------------------------
-  `VISION.md`                Vision, objectifs et périmètre
+  `docs/VISION.md`              Vision, objectifs et périmètre
   `GAME_DESIGN.md`           Parcours et déroulement du jeu
   `GAME_RULES.md`            Règles, points, modes et cas particuliers
   `UX_UI.md`                 Interfaces, affichages et direction visuelle
@@ -59,3 +59,46 @@ de spec sont dans `docs/`. Les choix techniques de détail sont tracés
 dans `docs/DECISIONS.md`.
 
 Voir la section « Développement local » ci-dessous.
+
+## Développement local
+
+Prérequis : Node.js 22, pnpm (via `corepack enable`), PostgreSQL 17 local.
+
+1.  Installer les dépendances : `pnpm install`
+2.  Créer la base : `createdb -U postgres musicover` (ou via pgAdmin).
+3.  Copier `.env.example` en `.env` à la racine et renseigner
+    `DATABASE_URL` (ex. `postgres://postgres:<mot_de_passe>@localhost:5432/musicover`).
+    Le fichier `.env` est ignoré par git : n'y mettre que des valeurs locales.
+4.  Appliquer les migrations : `pnpm db:migrate` (le serveur les applique
+    aussi au démarrage).
+5.  Lancer front + serveur : `pnpm dev`
+    -   Front : http://localhost:5173 (accessible depuis un téléphone du
+        même réseau via l'IP du PC, port 5173).
+    -   API / Socket.IO : http://localhost:3000 (le front y accède via le
+        proxy Vite).
+
+Qualité :
+
+-   `pnpm lint` --- ESLint
+-   `pnpm typecheck` --- TypeScript sur tous les paquets
+-   `pnpm test` --- Vitest (unitaires + intégration). Les tests
+    d'intégration utilisent PGlite (PostgreSQL en mémoire) avec les
+    migrations réelles : aucune base à préparer.
+
+Après une modification de `apps/server/src/db/schema.ts` : `pnpm db:generate`
+crée une nouvelle migration dans `apps/server/drizzle/` (ne jamais modifier
+une migration déjà appliquée).
+
+## Structure
+
+-   `apps/web` --- React + Vite + Tailwind (joueurs et MDJ).
+-   `apps/server` --- Fastify + Socket.IO + Drizzle (source de vérité).
+-   `packages/shared` --- types, schémas Zod, constantes et logique pure.
+-   `docs/` --- spécifications, décisions (`DECISIONS.md`), questions
+    ouvertes (`OPEN_QUESTIONS.md`, `QUESTIONS_POUR_TIM.md`).
+
+## Production (cible, non déployé)
+
+Un seul service Render : `pnpm install && pnpm build`, puis `pnpm start`
+avec `DATABASE_URL` (Neon), `PUBLIC_WEB_URL`, `CORS_ORIGINS` et
+`WEB_DIST_DIR=../web/dist` (le serveur sert alors le front).
