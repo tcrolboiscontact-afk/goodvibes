@@ -28,3 +28,9 @@ export const AUTO_PAUSE_ON_HOST_DISCONNECT = true;
 
 /** PROPOSITION : titre et artiste affichés pendant l'écoute. */
 export const SHOW_TITLE_DURING_LISTENING = true;
+
+/**
+ * Annonce avant chaque extrait : la pochette et les informations s'affichent et l'extrait se
+ * précharge, puis la lecture démarre. L'échéance d'écoute part du démarrage réel.
+ */
+export const ANNOUNCE_DURATION_MS = 3_000;

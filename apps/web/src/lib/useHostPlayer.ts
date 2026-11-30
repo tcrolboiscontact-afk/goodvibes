@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createMusicKitPlayer, choosePlayerKind } from './musickit.js';
-import { createHostPlayer, type HostAudioPlayer } from './player.js';
+import { sharedHostPlayer, type HostAudioPlayer } from './player.js';
 import type { StoredSession } from './session.js';
 
 /** Lecteur du MDJ : MusicKit si le serveur l'annonce, sinon lecteur audio du navigateur (défaut). */
@@ -25,7 +25,7 @@ export function useHostPlayer(code: string, session: StoredSession, enabled: boo
             }),
           );
         } else {
-          setPlayer(createHostPlayer());
+          setPlayer(sharedHostPlayer());
         }
       });
     return () => {

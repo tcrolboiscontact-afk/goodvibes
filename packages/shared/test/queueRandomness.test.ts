@@ -29,10 +29,18 @@ describe('aléa de la file de lecture (crypto.randomInt + Fisher-Yates + rejet)'
     const list = items({ A: 3, B: 3 });
     const freq = new Map<string, number[]>(list.map((x) => [x.id, Array(list.length).fill(0)]));
     for (let d = 0; d < DRAWS; d++) {
-      buildQueue(list, randomInt).forEach((x, pos) => freq.get(x.id)![pos]++);
+      buildQueue(list, randomInt).forEach((x, pos) => {
+        const row = freq.get(x.id)!;
+        row[pos] = (row[pos] ?? 0) + 1;
+      });
     }
     // Uniforme attendu : 1/6 ≈ 333 tirages par case (symétrie entre les deux joueurs).
-    for (const row of freq.values()) for (const n of row) expect(n / DRAWS).toBeGreaterThan(0.12), expect(n / DRAWS).toBeLessThan(0.22);
+    for (const row of freq.values()) {
+      for (const n of row) {
+        expect(n / DRAWS).toBeGreaterThan(0.12);
+        expect(n / DRAWS).toBeLessThan(0.22);
+      }
+    }
   });
 
   it('les files groupées par joueur ne sont pas plus fréquentes que le hasard le prévoit', () => {

@@ -77,16 +77,7 @@ export function GameView({ room }: { room: RoomContext }) {
               frozenMs={frozen}
             />
           ) : (
-            <p className="text-sm text-muted">La musique va démarrer sur l’appareil du MDJ…</p>
-          )}
-          {isHost && (
-            <HostAudio
-              game={game}
-              playback={privateState?.hostPlayback ?? null}
-              clockOffset={clockOffset}
-              sendPlayback={socket.sendPlayback}
-              player={hostPlayer ?? undefined}
-            />
+            <p className="text-sm text-muted">Préparez-vous : l’extrait démarre dans un instant…</p>
           )}
         </div>
       )}
@@ -132,6 +123,17 @@ export function GameView({ room }: { room: RoomContext }) {
           <h2 className="text-lg font-semibold">Partie terminée !</h2>
           <Leaderboard entries={game.leaderboard} players={state.players} meId={session.playerId} />
         </Card>
+      )}
+
+      {/* Toujours monté pendant la partie : coupe le son dès que la phase change. */}
+      {isHost && (
+        <HostAudio
+          game={game}
+          playback={privateState?.hostPlayback ?? null}
+          clockOffset={clockOffset}
+          sendPlayback={socket.sendPlayback}
+          player={hostPlayer ?? undefined}
+        />
       )}
 
       {isHost && <HostControls code={code} session={session} game={game} players={state.players} />}

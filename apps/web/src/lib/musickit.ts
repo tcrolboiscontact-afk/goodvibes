@@ -1,5 +1,5 @@
 import type { HostPlayback } from '@musicover/shared';
-import { AutoplayBlockedError, createHostPlayer, type HostAudioPlayer, type PlayResult } from './player.js';
+import { AutoplayBlockedError, sharedHostPlayer, type HostAudioPlayer, type PlayResult } from './player.js';
 
 /**
  * Intégration MusicKit JS (phase 4, développement). Chargée UNIQUEMENT sur l'appareil du MDJ,
@@ -51,7 +51,7 @@ function loadMusicKit(): Promise<MusicKitGlobal> {
 
 /** Lecteur MusicKit. En cas d'échec de configuration, se replie sur le lecteur audio du navigateur. */
 export function createMusicKitPlayer(fetchDeveloperToken: () => Promise<string>): HostAudioPlayer {
-  const fallback = createHostPlayer();
+  const fallback = sharedHostPlayer();
   let instance: Promise<MusicKitInstance> | null = null;
   let useFallback = false;
 
@@ -66,6 +66,9 @@ export function createMusicKitPlayer(fetchDeveloperToken: () => Promise<string>)
   }
 
   return {
+    prepare(playback: HostPlayback) {
+      fallback.prepare(playback);
+    },
     async play(playback: HostPlayback): Promise<PlayResult> {
       if (!useFallback) {
         try {
@@ -87,9 +90,9 @@ export function createMusicKitPlayer(fetchDeveloperToken: () => Promise<string>)
       }
       return fallback.play(playback);
     },
-    stop() {
+    stop(fadeMs?: number) {
       void instance?.then((m) => m.stop()).catch(() => undefined);
-      fallback.stop();
+      fallback.stop(fadeMs);
     },
   };
 }
