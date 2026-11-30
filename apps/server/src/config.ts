@@ -56,7 +56,8 @@ export function loadEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
     databaseUrl: e.DATABASE_URL,
     port: e.PORT,
     host: e.HOST,
-    publicBaseUrl: e.PUBLIC_BASE_URL || undefined,
+    // Sans « / » final : sert à construire l'URI de redirection Google et les liens d'invitation.
+    publicBaseUrl: e.PUBLIC_BASE_URL ? e.PUBLIC_BASE_URL.replace(/\/+$/, '') : undefined,
     devWebPort: e.DEV_WEB_PORT,
     music: {
       musicSource: e.MUSIC_SOURCE || undefined,
