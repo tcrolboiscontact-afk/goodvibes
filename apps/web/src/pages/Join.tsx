@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { Button, Notice, Screen, TextField, Title } from '../components/ui.js';
 import { api, ApiRequestError } from '../lib/api.js';
 import { sessions } from '../lib/session.js';
+import { accountApi, useAccount } from '../lib/account.js';
 
 /** Page d'entrée via lien / QR code : /r/:code */
 export function JoinPage() {
@@ -12,6 +13,10 @@ export function JoinPage() {
   const [preview, setPreview] = useState<RoomPreview | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [nickname, setNickname] = useState('');
+  const { account } = useAccount();
+  useEffect(() => {
+    if (account) setNickname((n) => n || account.nickname);
+  }, [account]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -37,7 +42,9 @@ export function JoinPage() {
     try {
       const res = await api.joinRoom(code, parsed.data);
       sessions.set(code, { playerId: res.playerId, token: res.token! });
-      navigate(`/room/${code}/profil`);
+      // Compte : photo et accessoires par défaut copiés pour cette partie (modifiables ensuite).
+      const applied = account ? await accountApi.applyToRoom(code, { playerId: res.playerId, token: res.token! }).then((r) => r.applied).catch(() => false) : false;
+      navigate(applied ? `/room/${code}` : `/room/${code}/profil`);
     } catch (err) {
       setError(err instanceof ApiRequestError ? err.message : 'Une erreur est survenue.');
     } finally {

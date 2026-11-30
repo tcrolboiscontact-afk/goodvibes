@@ -18,6 +18,9 @@ const envSchema = z.object({
   APPLE_TEAM_ID: z.string().optional(),
   APPLE_KEY_ID: z.string().optional(),
   APPLE_PRIVATE_KEY_PATH: z.string().optional(),
+  /** Connexion Google (comptes). Vides = bouton Google masqué. Aucune valeur par défaut. */
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
   /** Dossier du build du front à servir (production). Vide = non servi. */
   WEB_DIST_DIR: z.string().optional(),
 });
@@ -26,6 +29,9 @@ export interface AppConfig {
   publicBaseUrl?: string;
   devWebPort: number;
   music: MusicSourceConfig;
+  google?: { clientId: string; clientSecret: string };
+  /** Cookies « Secure » (production, HTTPS). */
+  secureCookies?: boolean;
   corsOrigins: string[];
   maxPlayersPerRoom: number;
   rateLimit: boolean;
@@ -59,6 +65,11 @@ export function loadEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
           ? { teamId: e.APPLE_TEAM_ID, keyId: e.APPLE_KEY_ID, privateKeyPath: e.APPLE_PRIVATE_KEY_PATH }
           : undefined,
     },
+    google:
+      e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET
+        ? { clientId: e.GOOGLE_CLIENT_ID, clientSecret: e.GOOGLE_CLIENT_SECRET }
+        : undefined,
+    secureCookies: e.NODE_ENV === 'production',
     corsOrigins: e.CORS_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean),
     maxPlayersPerRoom: e.MAX_PLAYERS_PER_ROOM,
     rateLimit: e.NODE_ENV !== 'test',

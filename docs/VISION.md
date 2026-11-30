@@ -31,7 +31,8 @@ amusant à jouer en groupe.
 
 ## 4. Principes produit
 
-1.  **Une ROOM temporaire** : pas de compte utilisateur permanent.
+1.  **Une ROOM temporaire** : chaque partie vit dans sa ROOM. Compte
+    facultatif (Google) ou mode invité, voir ci-dessous.
 2.  **Le MDJ participe** : il joue comme les autres et dispose en plus
     des commandes de gestion.
 3.  **Confidentialité des choix** : personne ne doit connaître le
@@ -42,7 +43,7 @@ amusant à jouer en groupe.
     relancer une manche, passer un morceau indisponible et exclure un
     joueur.
 6.  **Simplicité** : interface sobre, épurée, moderne et mobile-first.
-7.  **Pas de persistance sociale** : pas de profils, historiques ou
+7.  **Pas de persistance sociale** : pas de profils publics, historiques ou
     statistiques inter-sessions.
 
 ## 5. Périmètre fonctionnel
@@ -65,13 +66,20 @@ amusant à jouer en groupe.
 
 ### Hors périmètre actuel
 
--   Comptes permanents.
+-   Historique de parties lié aux comptes.
 -   Profils publics.
 -   Historique de parties entre sessions.
 -   Classements globaux.
 -   Application native dédiée.
 -   Lecture complète des morceaux.
 -   Plusieurs fournisseurs musicaux ou couche générique multi-provider.
+
+**Comptes facultatifs — VALIDÉ (Tim, 30/11/2026)** (remplace « pas de compte permanent ») :
+on peut jouer en **invité** (comme avant, sans compte) ou se connecter avec
+un **compte Google**. Le compte ne garde que l'identifiant Google, l'e-mail,
+un pseudo, une photo et des accessoires par défaut (modifiables), préremplis
+en rejoignant une ROOM. Toujours aucun historique de parties, aucune
+statistique inter-sessions, aucun profil public.
 
 ## 6. Identité
 

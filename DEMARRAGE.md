@@ -62,6 +62,32 @@ Apple limite à environ 20 recherches par minute ; en cas de message
   `APPLE_KEY_ID` et `APPLE_PRIVATE_KEY_PATH` (chemin du fichier .p8, à garder
   hors du dossier du projet) ; l'API Apple Music officielle sera utilisée.
 
+## 4 ter. Activer la connexion Google (facultatif)
+
+Sans cette étape, le jeu marche en mode invité et le bouton Google est
+caché.
+
+1. Va sur https://console.cloud.google.com, crée un projet « Musicover ».
+2. **API et services → Écran de consentement OAuth** : type « Externe »,
+   nom de l'application « Musicover », ton e-mail. Champs d'application :
+   `openid`, `email`, `profile` (rien d'autre). En mode « Test », ajoute
+   les adresses Google des personnes qui pourront se connecter.
+3. **API et services → Identifiants → Créer des identifiants → ID client
+   OAuth** : type « Application Web ».
+   - Origine JavaScript autorisée : `http://localhost:5173`
+   - URI de redirection autorisé : `http://localhost:5173/api/auth/google/callback`
+   - (production, plus tard : `https://musicover.laclassedecrol.fr/api/auth/google/callback`)
+4. Copie l'ID client et le code secret dans `.env` :
+   `GOOGLE_CLIENT_ID=...` et `GOOGLE_CLIENT_SECRET=...` (jamais dans git),
+   puis relance le serveur.
+
+**Important :** Google refuse une adresse IP privée comme
+`http://192.168.1.16:5173` en URI de redirection. En local, la connexion
+Google marche donc seulement sur le PC, via `http://localhost:5173`. Pour
+les téléphones, il faudra le vrai nom de domaine (hébergement, voir
+docs/DEPLOIEMENT.md) ou un tunnel HTTPS. Les téléphones peuvent toujours
+jouer en invité.
+
 ## 5. Jouer depuis un téléphone
 
 1. Le téléphone doit être sur **le même wifi** que le PC.

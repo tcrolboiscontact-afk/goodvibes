@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Route, Routes } from 'react-router';
 import './index.css';
+import { AccountPage } from './pages/Account.js';
 import { HomePage } from './pages/Home.js';
 import { JoinPage } from './pages/Join.js';
 import { ProfilePage } from './pages/Profile.js';
@@ -16,6 +17,7 @@ createRoot(root).render(
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<HomePage />} />
+        <Route path="/compte" element={<AccountPage />} />
         <Route path="/r/:code" element={<JoinPage />} />
         <Route path="/room/:code" element={<RoomLayout />}>
           <Route index element={<RoomHome />} />

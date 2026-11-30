@@ -1,4 +1,8 @@
+import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
+import { registerAccountRoutes } from './accounts/accountRoutes.js';
+import { createAccountService } from './accounts/accountService.js';
+import { createGoogleAuth, type GoogleAuth } from './accounts/google.js';
 import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import { PURGE_INTERVAL_MS, type RandomInt } from '@musicover/shared';
@@ -35,6 +39,8 @@ export interface BuildOverrides {
   now?: () => Date;
   /** Désactive les minuteurs automatiques (tests : on appelle game.tick à la main). */
   manualTimers?: boolean;
+  /** Connexion Google simulée (tests). */
+  google?: GoogleAuth | null;
 }
 
 export interface BuiltApp {
@@ -65,7 +71,8 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
   const photos = createPhotoService(db);
   const selection = createSelectionService(db, catalog);
 
-  await app.register(cors, { origin: config.corsOrigins });
+  await app.register(cors, { origin: config.corsOrigins, credentials: true });
+  await app.register(cookie);
   if (config.rateLimit) await app.register(rateLimit, { global: true, max: 300, timeWindow: '1 minute' });
 
   app.setErrorHandler((err, req, reply) => {
@@ -120,6 +127,7 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
   const runRetention = async () => {
     try {
       const { closedRoomIds } = await retention.run();
+      await accounts.purgeExpiredSessions();
       for (const id of closedRoomIds) sockets.closeRoomChannel(id);
     } catch (err) {
       app.log.error({ err }, 'retention run failed');
@@ -166,6 +174,15 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
   await registerPlayerRoutes(app, deps);
   await registerSelectionRoutes(app, deps);
   await registerGameRoutes(app, deps);
+  const accounts = createAccountService(db, overrides.now);
+  const googleBase = config.publicBaseUrl ?? `http://localhost:${config.devWebPort}`;
+  const google =
+    overrides.google !== undefined
+      ? overrides.google
+      : config.google
+        ? createGoogleAuth({ ...config.google, redirectUri: `${googleBase}/api/auth/google/callback` })
+        : null;
+  await registerAccountRoutes(app, { ...deps, accounts, photos, google, secureCookies: config.secureCookies ?? false });
   await registerCelebrationRoute(app, deps, overrides.randomInt ?? ((n) => randomInt(n)));
   app.post('/api/rooms/:code/close', async (req) => {
     const { room, player } = await requirePlayer(deps, req);

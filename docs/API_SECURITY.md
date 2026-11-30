@@ -10,6 +10,26 @@
 -   Protéger les actions MDJ par autorisation serveur.
 -   Ne jamais exposer les secrets Apple ni les jetons de reconnexion.
 
+## 1 bis. Comptes (VALIDÉ (Tim, 30/11/2026))
+
+-   Connexion **Google uniquement** (OpenID Connect, flux code + PKCE côté
+    serveur, bibliothèque `arctic`). Aucun mot de passe stocké.
+-   Variables `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` ; URI de
+    redirection `<PUBLIC_BASE_URL>/api/auth/google/callback`. Sans ces
+    variables, le bouton Google est masqué (le mode invité reste).
+-   Session de compte : cookie `mc_session` httpOnly, `SameSite=Lax`,
+    `Secure` en production ; seul le hash du jeton est stocké. Mutations
+    protégées par un jeton CSRF lié à la session (en-tête `x-csrf-token`).
+    État OAuth et vérificateur PKCE dans un cookie httpOnly de 10 min,
+    l'état est vérifié au retour.
+-   Routes : `GET /api/auth/config`, `GET /api/auth/google`,
+    `GET /api/auth/google/callback`, `GET|PATCH|DELETE /api/account`,
+    `PUT /api/account/photo`, `PUT /api/account/composition`,
+    `GET /api/account/photo`, `POST /api/auth/logout`,
+    `POST /api/rooms/{code}/players/me/apply-account-profile`.
+-   Le jeton de reconnexion de ROOM est inchangé (un compte ne remplace
+    pas la session de ROOM).
+
 ## 2. Authentification temporaire
 
 -   Création de ROOM : le créateur reçoit une session MDJ.

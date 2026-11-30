@@ -1,6 +1,8 @@
 import { normalizeRoomCode, isValidRoomCode, nicknameSchema } from '@musicover/shared';
-import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { Avatar } from '../components/Avatar.js';
+import { accountApi, useAccount } from '../lib/account.js';
 import { Button, Card, Screen, TextField, Title } from '../components/ui.js';
 import { api, ApiRequestError } from '../lib/api.js';
 import { sessions } from '../lib/session.js';
@@ -8,6 +10,11 @@ import { sessions } from '../lib/session.js';
 export function HomePage() {
   const navigate = useNavigate();
   const [nickname, setNickname] = useState('');
+  const { account, googleEnabled } = useAccount();
+  // Pseudo prérempli depuis le compte (modifiable pour cette partie).
+  useEffect(() => {
+    if (account) setNickname((n) => n || account.nickname);
+  }, [account]);
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [codeError, setCodeError] = useState<string | null>(null);
@@ -22,7 +29,9 @@ export function HomePage() {
     try {
       const res = await api.createRoom(parsed.data);
       sessions.set(res.room.code, { playerId: res.playerId, token: res.token! });
-      navigate(`/room/${res.room.code}/profil`);
+      // Compte : photo et accessoires par défaut copiés pour cette partie (modifiables ensuite).
+      const applied = account ? await accountApi.applyToRoom(res.room.code, { playerId: res.playerId, token: res.token! }).then((r) => r.applied).catch(() => false) : false;
+      navigate(applied ? `/room/${res.room.code}` : `/room/${res.room.code}/profil`);
     } catch (err) {
       setError(err instanceof ApiRequestError ? err.message : 'Une erreur est survenue.');
     } finally {
@@ -40,6 +49,23 @@ export function HomePage() {
   return (
     <Screen>
       <Title subtitle="À qui appartient cette musique ?">Musicover</Title>
+      <div className="flex items-center justify-between gap-3 text-sm">
+        {account ? (
+          <Link to="/compte" className="flex items-center gap-2 underline">
+            <Avatar nickname={account.nickname} photoUrl={account.photoUrl} composition={account.composition} size={28} />
+            {account.nickname} · Mon compte
+          </Link>
+        ) : (
+          <>
+            <span className="text-muted">Tu joues en invité.</span>
+            {googleEnabled && (
+              <a href="/api/auth/google" className="rounded-full border border-line px-3 py-2">
+                Se connecter avec Google
+              </a>
+            )}
+          </>
+        )}
+      </div>
 
       <Card>
         <form onSubmit={onJoin} className="flex flex-col gap-4">

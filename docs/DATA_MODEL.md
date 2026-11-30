@@ -6,7 +6,9 @@ définis après choix de la stack et de la base.
 ## 1. Principes
 
 -   Toutes les données de jeu sont rattachées à une ROOM.
--   Aucun profil permanent.
+-   Comptes facultatifs (VALIDÉ (Tim, 30/11/2026)) : seules les tables `users`,
+    `user_profiles` et `user_sessions` survivent aux ROOM. Aucune donnée
+    de partie n'y est rattachée.
 -   Les identifiants techniques ne dépendent jamais des pseudos.
 -   Les associations morceau-propriétaire sont privées et protégées.
 -   La purge de ROOM doit supprimer ou anonymiser les données
@@ -37,6 +39,23 @@ de concurrence / synchronisation.
 -   `score_total`
 
 Ne pas exposer `reconnect_token_hash` au client.
+
+### User (VALIDÉ (Tim, 30/11/2026))
+
+-   `id`, `google_sub` (unique), `email`, `created_at`, `last_login_at`.
+
+### UserProfile
+
+-   `user_id`, `nickname` (pseudo par défaut), photo par défaut (`photo_data`,
+    `photo_mime_type`, `photo_version`), `composition` (accessoires par défaut).
+-   Conservé tant que le compte existe ; suppression définitive à la demande
+    (cascade). En ROOM, la photo est **copiée** dans `photo_assets` et purgée
+    avec la ROOM.
+
+### UserSession
+
+-   `token_hash` (SHA-256 du jeton du cookie), `csrf_token`, `expires_at`
+    (30 jours, PROPOSITION). Sessions expirées purgées périodiquement.
 
 ### PhotoAsset
 

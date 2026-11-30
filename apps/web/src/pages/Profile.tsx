@@ -5,6 +5,7 @@ import { AccessoryEditor } from '../components/AccessoryEditor.js';
 import { Avatar } from '../components/Avatar.js';
 import { PhotoCropper } from '../components/PhotoCropper.js';
 import { Button, Card, Notice, TextField, Title } from '../components/ui.js';
+import { accountApi, useAccount } from '../lib/account.js';
 import { api, errorMessage } from '../lib/api.js';
 import { useRoom } from './RoomLayout.js';
 
@@ -14,6 +15,8 @@ export function ProfilePage() {
   const [nickname, setNickname] = useState<string | null>(null);
   const [nickError, setNickError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { account } = useAccount();
+  const [saveAsDefault, setSaveAsDefault] = useState(false);
 
   if (!state || !me) return <Notice>Chargement…</Notice>;
   const locked = state.status !== 'LOBBY' && state.status !== 'SELECTION';
@@ -69,12 +72,19 @@ export function ProfilePage() {
                 setError(null);
                 try {
                   await api.uploadPhoto(code, session, blob);
+                  if (account && saveAsDefault) await accountApi.setPhoto(blob);
                 } catch (err) {
                   setError(errorMessage(err));
                   throw err;
                 }
               }}
             />
+            {account && (
+              <label className="flex min-h-11 items-center gap-3 text-sm">
+                <input type="checkbox" className="size-5" checked={saveAsDefault} onChange={(e) => setSaveAsDefault(e.target.checked)} />
+                Enregistrer aussi comme photo par défaut de mon compte
+              </label>
+            )}
             {error && <Notice tone="error">{error}</Notice>}
           </Card>
 

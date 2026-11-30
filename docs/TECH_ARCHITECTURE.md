@@ -15,7 +15,7 @@ temps réel. La stack est validée : voir section 8.
 -   Communication temps réel pour synchroniser les phases, votes,
     compteurs, classement et commandes.
 -   Données temporaires avec expiration et purge.
--   Pas de comptes permanents.
+-   Comptes facultatifs (connexion Google, VALIDÉ (Tim, 30/11/2026)) ; mode invité sans compte.
 -   Pas de couche générique multi-provider : intégration directe Apple
     Music, conformément au choix produit.
 

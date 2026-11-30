@@ -1,0 +1,68 @@
+import type { CompositionItem } from '@musicover/shared';
+import { useCallback, useEffect, useState } from 'react';
+import { ApiRequestError } from './api.js';
+import type { StoredSession } from './session.js';
+
+export interface Account {
+  email: string | null;
+  nickname: string;
+  photoUrl: string | null;
+  composition: CompositionItem[];
+}
+
+/** Jeton CSRF de la session de compte (en mémoire uniquement). */
+let csrfToken: string | null = null;
+
+async function call<T>(method: string, url: string, body?: BodyInit, contentType?: string, extra: Record<string, string> = {}) {
+  const headers: Record<string, string> = { ...extra };
+  if (contentType) headers['content-type'] = contentType;
+  if (method !== 'GET' && csrfToken) headers['x-csrf-token'] = csrfToken;
+  const res = await fetch(url, { method, headers, body, credentials: 'same-origin' });
+  if (!res.ok) {
+    const err = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
+    throw new ApiRequestError(res.status, err?.error ?? 'UNKNOWN', err?.message ?? 'Une erreur est survenue.');
+  }
+  return (await res.json()) as T;
+}
+
+export const accountApi = {
+  config: () => call<{ google: boolean }>('GET', '/api/auth/config'),
+  async me(): Promise<Account | null> {
+    try {
+      const r = await call<{ account: Account; csrfToken: string }>('GET', '/api/account');
+      csrfToken = r.csrfToken;
+      return r.account;
+    } catch (err) {
+      if (err instanceof ApiRequestError && err.status === 401) return null;
+      throw err;
+    }
+  },
+  updateNickname: (nickname: string) => call('PATCH', '/api/account', JSON.stringify({ nickname }), 'application/json'),
+  setPhoto: (blob: Blob) => call('PUT', '/api/account/photo', blob, blob.type || 'image/jpeg'),
+  setComposition: (items: CompositionItem[]) =>
+    call('PUT', '/api/account/composition', JSON.stringify({ items }), 'application/json'),
+  logout: () => call('POST', '/api/auth/logout'),
+  remove: () => call('DELETE', '/api/account'),
+  /** Copie la photo et les accessoires du compte pour cette ROOM (le profil n'est pas modifié). */
+  applyToRoom: (code: string, s: StoredSession) =>
+    call<{ ok: true; applied: boolean }>('POST', `/api/rooms/${encodeURIComponent(code)}/players/me/apply-account-profile`, undefined, undefined, {
+      authorization: `Bearer ${s.playerId}.${s.token}`,
+    }),
+};
+
+/** Compte connecté (null = invité) et disponibilité de la connexion Google. */
+export function useAccount() {
+  const [account, setAccount] = useState<Account | null>(null);
+  const [googleEnabled, setGoogleEnabled] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const refresh = useCallback(async () => {
+    const [cfg, me] = await Promise.all([accountApi.config().catch(() => ({ google: false })), accountApi.me().catch(() => null)]);
+    setGoogleEnabled(cfg.google);
+    setAccount(me);
+    setLoading(false);
+  }, []);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+  return { account, googleEnabled, loading, refresh };
+}

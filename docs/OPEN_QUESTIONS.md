@@ -125,7 +125,9 @@ pendant la phase de vote et la révélation.
 -   ROOM avec code à 6 caractères et QR code.
 -   Pseudo et photo obligatoire.
 -   Photo importée ou prise au téléphone, recadrable et décorée.
--   Pas de profils permanents.
+-   Comptes facultatifs avec connexion Google, mode invité toujours
+    disponible ; pas d'historique ni de profil public (VALIDÉ (Tim, 30/11/2026), remplace « pas
+    de profils permanents »).
 -   MDJ participe comme joueur en mode téléphones seuls ; en double
     affichage, son appareil est l'écran principal et il ne joue pas
     (VALIDÉ (Tim, 30/11/2026)).

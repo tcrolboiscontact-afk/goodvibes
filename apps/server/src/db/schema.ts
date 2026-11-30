@@ -233,6 +233,48 @@ export const scoreEvents = pgTable(
   (t) => [index('score_events_room_idx').on(t.roomId)],
 );
 
+/**
+ * Comptes (VALIDÉ par Tim le 30/11/2026) : connexion Google uniquement, aucun mot de passe.
+ * Pas d'historique de parties ni de statistiques : seulement l'identité et le profil par défaut.
+ */
+export const users = pgTable('users', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  /** Identifiant Google stable (claim « sub »). */
+  googleSub: varchar('google_sub', { length: 255 }).notNull().unique(),
+  email: varchar('email', { length: 320 }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  lastLoginAt: timestamp('last_login_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Profil par défaut du compte : prérempli en rejoignant une ROOM, modifiable à tout moment. */
+export const userProfiles = pgTable('user_profiles', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  nickname: varchar('nickname', { length: 20 }).notNull(),
+  photoMimeType: varchar('photo_mime_type', { length: 32 }),
+  photoData: bytea('photo_data'),
+  photoVersion: integer('photo_version').notNull().default(0),
+  composition: jsonb('composition').$type<Array<{ key: string; x: number; y: number; scale: number; rotation: number }>>().notNull().default([]),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Sessions de compte (cookie httpOnly). Seul le hash du jeton est stocké. */
+export const userSessions = pgTable(
+  'user_sessions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tokenHash: varchar('token_hash', { length: 64 }).notNull().unique(),
+    csrfToken: varchar('csrf_token', { length: 64 }).notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('user_sessions_user_idx').on(t.userId)],
+);
+
 export const schema = {
   rooms,
   players,
@@ -243,7 +285,12 @@ export const schema = {
   gameRounds,
   votes,
   scoreEvents,
+  users,
+  userProfiles,
+  userSessions,
 };
+export type UserRow = typeof users.$inferSelect;
+export type UserProfileRow = typeof userProfiles.$inferSelect;
 export type GameRoundRow = typeof gameRounds.$inferSelect;
 export type VoteRow = typeof votes.$inferSelect;
 export type RoomRow = typeof rooms.$inferSelect;

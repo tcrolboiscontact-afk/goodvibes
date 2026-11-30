@@ -23,6 +23,20 @@
 -   Écoute les extraits diffusés par le MDJ.
 -   Vote pour le propriétaire supposé de chaque morceau.
 
+## 1 bis. Invité ou compte
+
+**Comptes facultatifs — VALIDÉ (Tim, 30/11/2026)** (remplace « pas de compte permanent ») :
+on peut jouer en **invité** (comme avant, sans compte) ou se connecter avec
+un **compte Google**. Le compte ne garde que l'identifiant Google, l'e-mail,
+un pseudo, une photo et des accessoires par défaut (modifiables), préremplis
+en rejoignant une ROOM. Toujours aucun historique de parties, aucune
+statistique inter-sessions, aucun profil public.
+
+PROPOSITION : en rejoignant une ROOM avec un compte, le pseudo et la photo
+du compte sont préremplis et restent modifiables pour la partie sans
+toucher au profil (case « enregistrer aussi comme photo par défaut »). Le
+nom affiché par Google sert seulement de pseudo initial.
+
 ## 2. Création et entrée dans une ROOM
 
 1.  Le MDJ crée une ROOM.

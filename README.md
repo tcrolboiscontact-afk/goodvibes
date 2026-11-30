@@ -12,7 +12,8 @@ l'appareil du MDJ. Après chaque écoute, les joueurs devinent à qui
 appartient la musique.
 
 Le jeu est pensé d'abord pour les smartphones, avec un écran principal
-facultatif. Il ne nécessite pas de comptes utilisateurs permanents.
+facultatif. On peut jouer en invité ou avec un compte Google facultatif
+(VALIDÉ (Tim, 30/11/2026)).
 
 ## Documents
 
