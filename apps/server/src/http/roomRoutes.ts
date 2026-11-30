@@ -10,7 +10,10 @@ import { codeParams, requirePlayer, strictLimit, type HttpDeps } from './deps.js
 
 export async function registerRoomRoutes(app: FastifyInstance, deps: HttpDeps): Promise<void> {
   const { rooms } = deps;
-  const joinUrl = (code: string) => `${deps.publicWebUrl}/r/${code}`;
+  const joinUrl = (code: string) => {
+    const base = deps.joinBaseUrl();
+    return base ? `${base}/r/${code}` : null;
+  };
 
   app.post('/api/rooms', { config: strictLimit }, async (req, reply) => {
     const body = createRoomBodySchema.parse(req.body);

@@ -5,6 +5,7 @@ import { QrCode } from '../components/QrCode.js';
 import { SelectionPanel } from '../components/SelectionPanel.js';
 import { SettingsPanel } from '../components/SettingsPanel.js';
 import { Button, Card, Notice, Title } from '../components/ui.js';
+import { useJoinUrl } from '../lib/joinUrl.js';
 import { useRoom } from './RoomLayout.js';
 
 /** Écran principal d'une ROOM avant lancement : lobby (LOBBY) puis sélection (SELECTION). */
@@ -15,7 +16,7 @@ export function RoomHome() {
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const joinUrl = `${window.location.origin}/r/${code}`;
+  const { url: joinUrl, loading: joinLoading } = useJoinUrl(code);
 
   if (!state) return <Notice>Chargement…</Notice>;
 
@@ -31,6 +32,7 @@ export function RoomHome() {
   }
 
   async function onCopy() {
+    if (!joinUrl) return;
     try {
       await navigator.clipboard.writeText(joinUrl);
       setCopied(true);
@@ -62,11 +64,27 @@ export function RoomHome() {
 
       {state.status === 'LOBBY' && (
         <Card className="flex flex-col items-center gap-3">
-          <QrCode value={joinUrl} label={`QR code pour rejoindre la ROOM ${code}`} />
+          {joinUrl ? (
+            <QrCode value={joinUrl} label={`QR code pour rejoindre la ROOM ${code}`} />
+          ) : (
+            !joinLoading && (
+              <Notice tone="error">
+                Adresse réseau du PC introuvable : ouvre le jeu via l’adresse IP du PC (voir DEMARRAGE.md) ou
+                définis PUBLIC_BASE_URL.
+              </Notice>
+            )
+          )}
           <p className="font-mono text-3xl tracking-[0.3em]">{code}</p>
-          <button type="button" onClick={onCopy} className="min-h-11 text-sm text-muted underline">
-            {copied ? 'Lien copié' : 'Copier le lien d’invitation'}
-          </button>
+          {joinUrl && (
+            <>
+              <p className="text-center text-sm break-all text-muted">
+                ou tape <span className="font-mono text-fg select-all">{joinUrl}</span>
+              </p>
+              <button type="button" onClick={onCopy} className="min-h-11 text-sm text-muted underline">
+                {copied ? 'Lien copié' : 'Copier le lien d’invitation'}
+              </button>
+            </>
+          )}
         </Card>
       )}
 

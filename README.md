@@ -100,5 +100,5 @@ une migration déjà appliquée).
 ## Production (cible, non déployé)
 
 Un seul service Render : `pnpm install && pnpm build`, puis `pnpm start`
-avec `DATABASE_URL` (Neon), `PUBLIC_WEB_URL`, `CORS_ORIGINS` et
+avec `DATABASE_URL` (Neon), `PUBLIC_BASE_URL`, `CORS_ORIGINS` et
 `WEB_DIST_DIR=../web/dist` (le serveur sert alors le front).

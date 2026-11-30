@@ -69,7 +69,8 @@ export interface SessionResponse {
   playerId: string;
   /** Jeton de reconnexion en clair : renvoyé une seule fois (création / inscription). */
   token?: string;
-  joinUrl: string;
+  /** Lien d'invitation (jamais localhost), null si aucune adresse locale détectée. */
+  joinUrl: string | null;
   room: PublicRoomState;
 }
 

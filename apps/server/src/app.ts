@@ -12,6 +12,7 @@ import type { Db } from './db/types.js';
 import { DomainError } from './errors.js';
 import type { HttpDeps } from './http/deps.js';
 import { registerPlayerRoutes } from './http/playerRoutes.js';
+import { resolveJoinBaseUrl } from './network.js';
 import { registerRoomRoutes } from './http/roomRoutes.js';
 import { registerSelectionRoutes } from './http/selectionRoutes.js';
 import { createPhotoService } from './players/photoService.js';
@@ -73,11 +74,13 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
     photos,
     selection,
     catalog,
-    publicWebUrl: config.publicWebUrl,
+    joinBaseUrl: () => resolveJoinBaseUrl({ publicBaseUrl: config.publicBaseUrl, devWebPort: config.devWebPort }),
     syncRoom: sockets.syncRoom,
   };
 
   app.get('/api/health', async () => ({ ok: true, catalog: catalog.mode }));
+  /** Base des liens d'invitation / QR code : jamais localhost (voir network.ts). */
+  app.get('/api/config', async () => ({ joinBaseUrl: deps.joinBaseUrl() }));
   await registerRoomRoutes(app, deps);
   await registerPlayerRoutes(app, deps);
   await registerSelectionRoutes(app, deps);

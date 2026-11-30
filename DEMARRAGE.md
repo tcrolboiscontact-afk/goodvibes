@@ -56,9 +56,21 @@ Pour arrêter : `Ctrl + C` dans la fenêtre PowerShell.
    (par exemple `192.168.1.16`). Au lancement, Vite l'affiche aussi sur la ligne
    « Network ».
 3. Sur le téléphone, ouvre `http://192.168.1.16:5173` (avec ton IP).
-4. Le QR code affiché dans la ROOM utilise l'adresse de la page : crée donc la
-   ROOM depuis cette adresse (et non `localhost`) pour que le QR code fonctionne
-   sur les téléphones.
+4. Le QR code de la ROOM ne pointe jamais vers `localhost` : si tu as ouvert le
+   jeu en `localhost` sur le PC, le serveur détecte tout seul l'adresse Wi-Fi ou
+   Ethernet du PC (il ignore les cartes VPN comme NordLynx, WSL, Hyper-V,
+   VirtualBox). L'adresse est aussi écrite en clair sous le QR code, pour la
+   taper à la main.
+5. Si la détection se trompe (plusieurs réseaux, tunnel…), indique l'adresse à
+   utiliser dans `.env` : `PUBLIC_BASE_URL=http://192.168.1.16:5173`, puis
+   relance `pnpm dev`.
+
+### NordVPN
+
+NordVPN peut bloquer les connexions venant du réseau local. Si le téléphone
+n'arrive pas à joindre le PC : déconnecte NordVPN, ou désactive « Invisibilité
+sur le réseau local » dans ses paramètres. Test rapide depuis le téléphone :
+`http://192.168.1.16:5173/api/health` doit afficher `"ok":true`.
 
 Seul le port **5173** est nécessaire : l'API et le temps réel passent par lui.
 

@@ -34,7 +34,9 @@ describe('API ROOM', () => {
   it('crée une ROOM et renvoie session, lien et état public', async () => {
     const s = await create();
     expect(s.token).toBeDefined();
-    expect(s.joinUrl).toBe(`http://localhost:5173/r/${s.room.code}`);
+    expect(s.joinUrl).toBe(`http://musicover.test/r/${s.room.code}`);
+    const cfg = await app.inject({ method: 'GET', url: '/api/config' });
+    expect(cfg.json()).toEqual({ joinBaseUrl: 'http://musicover.test' });
     expect(s.room.players).toEqual([
       {
         id: s.playerId,

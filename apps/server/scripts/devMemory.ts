@@ -16,7 +16,8 @@ await migrate(db, { migrationsFolder: findMigrationsDir() });
 
 const port = Number(process.env.PORT ?? 3000);
 const { app } = await buildApp(db as unknown as Db, {
-  publicWebUrl: process.env.PUBLIC_WEB_URL ?? 'http://localhost:5173',
+  publicBaseUrl: process.env.PUBLIC_BASE_URL || undefined,
+  devWebPort: Number(process.env.DEV_WEB_PORT ?? 5173),
   corsOrigins: (process.env.CORS_ORIGINS ?? 'http://localhost:5173').split(','),
   maxPlayersPerRoom: 50,
   rateLimit: false,

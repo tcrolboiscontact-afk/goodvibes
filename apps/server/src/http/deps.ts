@@ -12,7 +12,8 @@ export interface HttpDeps {
   photos: PhotoService;
   selection: SelectionService;
   catalog: AppleMusicCatalog;
-  publicWebUrl: string;
+  /** Base des liens d'invitation (PUBLIC_BASE_URL ou IP locale), null si introuvable. */
+  joinBaseUrl: () => string | null;
   /** Diffuse l'état public de la ROOM et l'état privé de chacun de ses joueurs. */
   syncRoom: (roomId: string) => Promise<void>;
 }
