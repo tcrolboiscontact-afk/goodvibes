@@ -22,7 +22,7 @@ export function SelectionPanel({ code, session, privateState, onChange }: Props)
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
-  const [mode, setMode] = useState<'simulated' | 'apple' | null>(null);
+  const [mode, setMode] = useState<'demo' | 'itunes' | 'apple-music' | null>(null);
 
   const { selections, requiredSongCount, maliciousBonus } = privateState;
   const chosen = new Set(selections.map((s) => s.catalogId));
@@ -46,7 +46,7 @@ export function SelectionPanel({ code, session, privateState, onChange }: Props)
         })
         .catch((err: unknown) => !cancelled && setError(errorMessage(err)))
         .finally(() => !cancelled && setSearching(false));
-    }, 300);
+    }, 400);
     return () => {
       cancelled = true;
       clearTimeout(t);
@@ -106,7 +106,7 @@ export function SelectionPanel({ code, session, privateState, onChange }: Props)
         )}
       </Card>
 
-      {mode === 'simulated' && (
+      {mode === 'demo' && (
         <p className="rounded-lg border border-line px-3 py-2 text-xs text-muted">
           Catalogue de démonstration en attendant Apple Music (quelques centaines de titres connus).
         </p>
@@ -133,7 +133,7 @@ export function SelectionPanel({ code, session, privateState, onChange }: Props)
       {results && results.length === 0 && !searching && (
         <div className="flex flex-col gap-2 text-sm" role="status">
           <p>Aucun morceau trouvé pour « {term.trim()} ». Vérifie l’orthographe ou essaie le nom de l’artiste.</p>
-          {mode === 'simulated' && (
+          {mode === 'demo' && (
             <p className="text-muted">
               Exemples :{' '}
               {DEMO_EXAMPLES.map((ex, i) => (

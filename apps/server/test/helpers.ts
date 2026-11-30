@@ -17,6 +17,8 @@ export async function createTestDb(): Promise<{ db: Db; close: () => Promise<voi
 export const testConfig: AppConfig = {
   publicBaseUrl: 'http://musicover.test',
   devWebPort: 5173,
+  // Les tests n'appellent jamais le réseau.
+  music: { musicSource: 'demo' },
   corsOrigins: ['http://localhost:5173'],
   maxPlayersPerRoom: 50,
   rateLimit: false,

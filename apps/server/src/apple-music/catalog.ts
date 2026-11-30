@@ -11,7 +11,8 @@ import { buildIndex, searchIndex } from './search.js';
  * derrière cette même interface.
  */
 export interface AppleMusicCatalog {
-  readonly mode: 'simulated' | 'apple';
+  /** demo : catalogue de démonstration hors ligne ; itunes / apple-music : catalogue Apple réel. */
+  readonly mode: 'demo' | 'itunes' | 'apple-music';
   /** Recherche titre / artiste / album. Les morceaux sans extrait sont exclus. */
   search(term: string, limit?: number): Promise<CatalogSong[]>;
   /** Relit un morceau par identifiant (le serveur ne fait jamais confiance aux métadonnées client). */
@@ -39,7 +40,7 @@ export function createSimulatedCatalog(
   const index = buildIndex(entries.filter((e) => e.previewUrl !== null));
   const byId = new Map(entries.map((e) => [e.catalogId, e]));
   return {
-    mode: 'simulated',
+    mode: 'demo',
     async search(term, limit = MAX_SEARCH_RESULTS) {
       return searchIndex(index, term, Math.min(limit, MAX_SEARCH_RESULTS)).map(toCatalogSong);
     },

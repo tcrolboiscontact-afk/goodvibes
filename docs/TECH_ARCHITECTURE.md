@@ -71,6 +71,30 @@ ROOM fermée, purge planifiée.
 Le passage d'un état à l'autre doit être contrôlé côté serveur par une
 machine à états explicite.
 
+## 4 bis. Source des morceaux (module `apps/server/src/apple-music`)
+
+Une seule intégration Apple, isolée du moteur de jeu (qui ne connaît que
+l'interface `AppleMusicCatalog` : `search`, `getSong`). Variable
+`MUSIC_SOURCE` :
+
+-   `itunes` (défaut) : API publique iTunes Search d'Apple, sans clé, appelée
+    depuis le serveur (`country=FR`, `media=music`, `entity=song`,
+    `limit=25`). `trackId` = identifiant du catalogue Apple Music. Pochette
+    `artworkUrl100` agrandie en 300×300. Les résultats sans `previewUrl` sont
+    filtrés. Cache des recherches 10 min, limite de débit côté serveur
+    (18 requêtes/min, Apple tolère ~20/min/IP). PROPOSITION, développement.
+-   `apple-music` : API Apple Music officielle (`/v1/catalog/fr/search`),
+    jeton développeur JWT ES256 signé côté serveur depuis `APPLE_TEAM_ID`,
+    `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY_PATH` (fichier .p8 hors dépôt).
+    Choisie automatiquement si ces trois variables existent et que
+    `MUSIC_SOURCE` est vide. Inactive pour l'instant (pas de compte).
+-   `demo` : catalogue de démonstration hors ligne (métadonnées de morceaux
+    connus, sans audio). Utilisé par tous les tests automatiques : aucun test
+    n'appelle le réseau.
+
+La durée de l'extrait n'est pas fournie par iTunes : elle sera mesurée par
+le lecteur du MDJ au chargement (à défaut, 30 s).
+
 ## 5. Lecteur audio
 
 -   Le lecteur est présent uniquement dans l'interface MDJ.

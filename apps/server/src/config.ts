@@ -1,5 +1,6 @@
 import { DEFAULT_MAX_PLAYERS_PER_ROOM } from '@musicover/shared';
 import { z } from 'zod';
+import { MUSIC_SOURCES, type MusicSourceConfig } from './apple-music/source.js';
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -11,6 +12,12 @@ const envSchema = z.object({
   DEV_WEB_PORT: z.coerce.number().int().positive().default(5173),
   CORS_ORIGINS: z.string().default('http://localhost:5173'),
   MAX_PLAYERS_PER_ROOM: z.coerce.number().int().min(3).default(DEFAULT_MAX_PLAYERS_PER_ROOM),
+  /** Source des morceaux : itunes (défaut), apple-music, demo (hors ligne). */
+  MUSIC_SOURCE: z.union([z.literal(''), z.enum(MUSIC_SOURCES)]).optional(),
+  /** Apple Music API (Apple Developer Program). Aucune valeur par défaut : jamais de secret inventé. */
+  APPLE_TEAM_ID: z.string().optional(),
+  APPLE_KEY_ID: z.string().optional(),
+  APPLE_PRIVATE_KEY_PATH: z.string().optional(),
   /** Dossier du build du front à servir (production). Vide = non servi. */
   WEB_DIST_DIR: z.string().optional(),
 });
@@ -18,6 +25,7 @@ const envSchema = z.object({
 export interface AppConfig {
   publicBaseUrl?: string;
   devWebPort: number;
+  music: MusicSourceConfig;
   corsOrigins: string[];
   maxPlayersPerRoom: number;
   rateLimit: boolean;
@@ -44,6 +52,13 @@ export function loadEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
     host: e.HOST,
     publicBaseUrl: e.PUBLIC_BASE_URL || undefined,
     devWebPort: e.DEV_WEB_PORT,
+    music: {
+      musicSource: e.MUSIC_SOURCE || undefined,
+      apple:
+        e.APPLE_TEAM_ID && e.APPLE_KEY_ID && e.APPLE_PRIVATE_KEY_PATH
+          ? { teamId: e.APPLE_TEAM_ID, keyId: e.APPLE_KEY_ID, privateKeyPath: e.APPLE_PRIVATE_KEY_PATH }
+          : undefined,
+    },
     corsOrigins: e.CORS_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean),
     maxPlayersPerRoom: e.MAX_PLAYERS_PER_ROOM,
     rateLimit: e.NODE_ENV !== 'test',

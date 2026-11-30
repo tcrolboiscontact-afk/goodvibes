@@ -49,6 +49,19 @@ jouer « pour de vrai ».
 
 Pour arrêter : `Ctrl + C` dans la fenêtre PowerShell.
 
+## 4 bis. Recherche de morceaux
+
+Par défaut, la recherche interroge le catalogue Apple réel (API publique
+iTunes Search, sans compte ni clé) : le PC doit avoir accès à internet.
+Apple limite à environ 20 recherches par minute ; en cas de message
+« réessaie dans une minute », patiente un peu.
+
+- Hors ligne : ajoute `MUSIC_SOURCE=demo` dans `.env` (catalogue de
+  démonstration d'environ 550 titres connus, sans son).
+- Plus tard, avec un compte Apple Developer : renseigne `APPLE_TEAM_ID`,
+  `APPLE_KEY_ID` et `APPLE_PRIVATE_KEY_PATH` (chemin du fichier .p8, à garder
+  hors du dossier du projet) ; l'API Apple Music officielle sera utilisée.
+
 ## 5. Jouer depuis un téléphone
 
 1. Le téléphone doit être sur **le même wifi** que le PC.

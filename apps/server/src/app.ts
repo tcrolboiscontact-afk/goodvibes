@@ -6,7 +6,8 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ZodError } from 'zod';
-import { createSimulatedCatalog, type AppleMusicCatalog } from './apple-music/catalog.js';
+import type { AppleMusicCatalog } from './apple-music/catalog.js';
+import { createCatalog } from './apple-music/source.js';
 import type { AppConfig } from './config.js';
 import type { Db } from './db/types.js';
 import { DomainError } from './errors.js';
@@ -40,7 +41,7 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
     trustProxy: true,
   });
 
-  const catalog = overrides.catalog ?? createSimulatedCatalog();
+  const catalog = overrides.catalog ?? createCatalog(config.music);
   const rooms = createRoomService(db, { maxPlayersPerRoom: config.maxPlayersPerRoom, randomInt: overrides.randomInt });
   const photos = createPhotoService(db);
   const selection = createSelectionService(db, catalog);

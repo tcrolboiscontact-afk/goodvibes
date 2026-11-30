@@ -19,6 +19,16 @@ avant mise en production. Construire l'intégration derrière un module
 clairement isolé du moteur de jeu, sans créer pour autant une
 architecture multi-provider.
 
+**PROPOSITION (développement, 30/11/2026)** : en attendant un compte Apple
+Developer, la recherche utilise l'API publique **iTunes Search** d'Apple
+(sans clé, appelée par le serveur uniquement ; identifiants = ceux du
+catalogue Apple Music ; extraits `previewUrl` fournis par Apple, jamais
+téléchargés ni réhébergés). L'API Apple Music officielle (jeton développeur
+JWT) est prête et s'active dès que les identifiants Apple sont configurés.
+Le risque juridique ci-dessus reste **ouvert** : rien n'est publié ni
+déployé. Vérifier aussi les conditions d'usage de l'API iTunes Search
+(limite d'environ 20 requêtes par minute) avant toute mise en ligne.
+
 ### 2. Stack technique
 
 **Statut : VALIDÉ (Tim, 30/11/2026)**

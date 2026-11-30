@@ -74,13 +74,35 @@ export const api = {
   setComposition: (code: string, s: StoredSession, items: CompositionItem[]) =>
     request<{ ok: true }>('PUT', `${room(code)}/players/me/composition`, { session: s, body: { items } }),
   search: (code: string, s: StoredSession, term: string) =>
-    request<{ results: CatalogSong[]; mode: 'simulated' | 'apple' }>('GET', `${room(code)}/catalog/search?term=${encodeURIComponent(term)}`, {
+    request<{ results: CatalogSong[]; mode: 'demo' | 'itunes' | 'apple-music' }>('GET', `${room(code)}/catalog/search?term=${encodeURIComponent(term)}`, {
       session: s,
     }),
   addSong: (code: string, s: StoredSession, catalogId: string) =>
     request<PrivatePlayerState>('POST', `${room(code)}/songs`, { session: s, body: { catalogId } }),
   removeSong: (code: string, s: StoredSession, selectionId: string) =>
     request<PrivatePlayerState>('DELETE', `${room(code)}/songs/${encodeURIComponent(selectionId)}`, { session: s }),
+
+  // ---------- Partie ----------
+  startGame: (code: string, s: StoredSession) => request<{ ok: true }>('POST', `${room(code)}/start`, { session: s }),
+  vote: (code: string, s: StoredSession, guessedPlayerId: string) =>
+    request<PrivatePlayerState>('PUT', `${room(code)}/rounds/current/vote`, { session: s, body: { guessedPlayerId } }),
+  confirmVote: (code: string, s: StoredSession, guessedPlayerId?: string) =>
+    request<PrivatePlayerState>('POST', `${room(code)}/rounds/current/vote/confirm`, {
+      session: s,
+      body: guessedPlayerId ? { guessedPlayerId } : {},
+    }),
+  hostCommand: (code: string, s: StoredSession, command: 'pause' | 'resume' | 'restart' | 'skip') =>
+    request<{ ok: true }>(
+      'POST',
+      `${room(code)}${command === 'restart' || command === 'skip' ? `/rounds/current/${command}` : `/${command}`}`,
+      { session: s },
+    ),
+  excludePlayer: (code: string, s: StoredSession, playerId: string) =>
+    request<{ ok: true; status: string }>('POST', `${room(code)}/players/${encodeURIComponent(playerId)}/exclude`, {
+      session: s,
+    }),
+  adjustScore: (code: string, s: StoredSession, playerId: string, delta: number, reason: string) =>
+    request<{ ok: true }>('POST', `${room(code)}/scores/adjust`, { session: s, body: { playerId, delta, reason } }),
 };
 
 export function errorMessage(err: unknown): string {

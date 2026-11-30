@@ -8,6 +8,7 @@ import { migrate } from 'drizzle-orm/pglite/migrator';
 import { buildApp } from '../src/app.js';
 import { findMigrationsDir } from '../src/db/migrationsDir.js';
 import { schema } from '../src/db/schema.js';
+import type { MusicSource } from '../src/apple-music/source.js';
 import type { Db } from '../src/db/types.js';
 
 const client = new PGlite();
@@ -18,6 +19,7 @@ const port = Number(process.env.PORT ?? 3000);
 const { app } = await buildApp(db as unknown as Db, {
   publicBaseUrl: process.env.PUBLIC_BASE_URL || undefined,
   devWebPort: Number(process.env.DEV_WEB_PORT ?? 5173),
+  music: { musicSource: (process.env.MUSIC_SOURCE as MusicSource | undefined) || 'itunes' },
   corsOrigins: (process.env.CORS_ORIGINS ?? 'http://localhost:5173').split(','),
   maxPlayersPerRoom: 50,
   rateLimit: false,

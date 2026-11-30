@@ -16,6 +16,8 @@ export type ErrorCode =
   | 'SONG_UNAVAILABLE'
   | 'START_CONDITIONS'
   | 'VOTE_REJECTED'
+  | 'CATALOG_UNAVAILABLE'
+  | 'CATALOG_RATE_LIMITED'
   | 'INTERNAL';
 
 const HTTP_STATUS: Record<ErrorCode, number> = {
@@ -36,6 +38,8 @@ const HTTP_STATUS: Record<ErrorCode, number> = {
   SONG_UNAVAILABLE: 409,
   START_CONDITIONS: 409,
   VOTE_REJECTED: 409,
+  CATALOG_UNAVAILABLE: 503,
+  CATALOG_RATE_LIMITED: 429,
   INTERNAL: 500,
 };
 
