@@ -1,9 +1,8 @@
-import { COSMETICS, MAX_COMPOSITION_ITEMS, cosmeticGlyph, type CompositionItem } from '@musicover/shared';
-import { useRef, useState, type PointerEvent } from 'react';
+import { COSMETICS, MAX_COMPOSITION_ITEMS, cosmeticGlyph, type CompositionItem, type Cosmetic } from '@musicover/shared';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { haptic } from '../lib/motion.js';
 import { Avatar } from './Avatar.js';
 import { Button } from './ui.js';
-
-const VIEW = 260;
 
 interface Props {
   nickname: string;
@@ -12,39 +11,164 @@ interface Props {
   onSave: (items: CompositionItem[]) => Promise<void>;
 }
 
-/** Ajout, déplacement, taille et rotation des accessoires sur la photo. */
+const CATEGORIES: Array<{ key: Cosmetic['category']; label: string }> = [
+  { key: 'chapeaux', label: 'Chapeaux' },
+  { key: 'lunettes', label: 'Lunettes' },
+  { key: 'visage', label: 'Visage' },
+  { key: 'déco', label: 'Déco' },
+  { key: 'fête', label: 'Fête' },
+];
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+interface Gesture {
+  index: number;
+  start: CompositionItem;
+  pointers: Map<number, { x: number; y: number }>;
+  /** Positions au début du geste (pour calculer déplacement, écart et angle). */
+  origin: Map<number, { x: number; y: number }>;
+}
+
+/**
+ * Accessoires au doigt : glisser pour déplacer, pincer pour agrandir, tourner à deux doigts.
+ * Pointer Events + touch-action: none : la page ne défile ni ne zoome pendant les gestes.
+ */
 export function AccessoryEditor({ nickname, photoUrl, initial, onSave }: Props) {
   const [items, setItems] = useState<CompositionItem[]>(initial);
+  const [history, setHistory] = useState<CompositionItem[][]>([]);
   const [selected, setSelected] = useState<number | null>(null);
+  const [tab, setTab] = useState<Cosmetic['category']>('chapeaux');
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [view, setView] = useState(300);
   const areaRef = useRef<HTMLDivElement>(null);
-  const dragging = useRef<number | null>(null);
+  const gesture = useRef<Gesture | null>(null);
 
-  const update = (i: number, patch: Partial<CompositionItem>) => {
+  useEffect(() => {
+    const update = () => setView(Math.min(340, window.innerWidth - 48));
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
+
+  function commit(next: CompositionItem[]) {
+    setHistory((h) => [...h.slice(-20), items]);
+    setItems(next);
     setSaved(false);
-    setItems((list) => list.map((it, j) => (j === i ? { ...it, ...patch } : it)));
-  };
+  }
 
   function add(key: string) {
     if (items.length >= MAX_COMPOSITION_ITEMS) return;
-    setSaved(false);
-    setItems((list) => [...list, { key, x: 0.5, y: 0.35, scale: 1, rotation: 0 }]);
+    haptic(8);
+    commit([...items, { key, x: 0.5, y: 0.3, scale: 1, rotation: 0 }]);
     setSelected(items.length);
   }
 
   function remove(i: number) {
-    setSaved(false);
-    setItems((list) => list.filter((_, j) => j !== i));
+    commit(items.filter((_, j) => j !== i));
     setSelected(null);
   }
 
+  function bringToFront(i: number) {
+    const it = items[i];
+    if (!it) return;
+    commit([...items.filter((_, j) => j !== i), it]);
+    setSelected(items.length - 1);
+  }
+
+  function undo() {
+    const prev = history.at(-1);
+    if (!prev) return;
+    setHistory((h) => h.slice(0, -1));
+    setItems(prev);
+    setSelected(null);
+    setSaved(false);
+  }
+
+  /** Capture du pointeur sur la zone (ignore les pointeurs que le navigateur refuse de capturer). */
+  function capture(pointerId: number) {
+    try {
+      areaRef.current?.setPointerCapture(pointerId);
+    } catch {
+      /* pointeur déjà relâché */
+    }
+  }
+
+  function onItemPointerDown(e: PointerEvent<HTMLElement>, index: number) {
+    e.stopPropagation();
+    capture(e.pointerId);
+    const g = gesture.current;
+    if (g && g.index === index) {
+      // Deuxième doigt sur le même accessoire : on repart de l'état courant.
+      g.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      g.origin = new Map(g.pointers);
+      g.start = items[index]!;
+      return;
+    }
+    setHistory((h) => [...h.slice(-20), items]);
+    setSelected(index);
+    gesture.current = {
+      index,
+      start: items[index]!,
+      pointers: new Map([[e.pointerId, { x: e.clientX, y: e.clientY }]]),
+      origin: new Map([[e.pointerId, { x: e.clientX, y: e.clientY }]]),
+    };
+  }
+
+  function onAreaPointerDown(e: PointerEvent<HTMLDivElement>) {
+    // Deuxième doigt posé à côté de l'accessoire en cours : pincement / rotation.
+    const g = gesture.current;
+    if (g && g.pointers.size === 1) {
+      capture(e.pointerId);
+      g.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      g.origin = new Map(g.pointers);
+      g.start = items[g.index]!;
+    } else if (!g) {
+      setSelected(null);
+    }
+  }
+
   function onPointerMove(e: PointerEvent<HTMLDivElement>) {
-    const i = dragging.current;
-    const rect = areaRef.current?.getBoundingClientRect();
-    if (i === null || !rect) return;
-    const clamp = (v: number) => Math.min(1, Math.max(0, v));
-    update(i, { x: clamp((e.clientX - rect.left) / rect.width), y: clamp((e.clientY - rect.top) / rect.height) });
+    const g = gesture.current;
+    if (!g || !g.pointers.has(e.pointerId)) return;
+    g.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const ids = [...g.pointers.keys()];
+    const next = { ...g.start };
+    if (ids.length === 1) {
+      const p = g.pointers.get(ids[0]!)!;
+      const o = g.origin.get(ids[0]!)!;
+      next.x = clamp(g.start.x + (p.x - o.x) / view, 0, 1);
+      next.y = clamp(g.start.y + (p.y - o.y) / view, 0, 1);
+    } else {
+      const [a, b] = ids.slice(0, 2).map((id) => g.pointers.get(id)!);
+      const [oa, ob] = ids.slice(0, 2).map((id) => g.origin.get(id)!);
+      const dist = Math.hypot(b!.x - a!.x, b!.y - a!.y);
+      const odist = Math.hypot(ob!.x - oa!.x, ob!.y - oa!.y) || 1;
+      const angle = Math.atan2(b!.y - a!.y, b!.x - a!.x);
+      const oangle = Math.atan2(ob!.y - oa!.y, ob!.x - oa!.x);
+      next.scale = clamp(g.start.scale * (dist / odist), 0.3, 3);
+      let rot = g.start.rotation + ((angle - oangle) * 180) / Math.PI;
+      rot = ((rot + 540) % 360) - 180;
+      next.rotation = clamp(rot, -180, 180);
+      // Le centre suit le milieu des deux doigts.
+      const mid = { x: (a!.x + b!.x) / 2, y: (a!.y + b!.y) / 2 };
+      const omid = { x: (oa!.x + ob!.x) / 2, y: (oa!.y + ob!.y) / 2 };
+      next.x = clamp(g.start.x + (mid.x - omid.x) / view, 0, 1);
+      next.y = clamp(g.start.y + (mid.y - omid.y) / view, 0, 1);
+    }
+    setItems((list) => list.map((it, j) => (j === g.index ? next : it)));
+    setSaved(false);
+  }
+
+  function onPointerUp(e: PointerEvent<HTMLDivElement>) {
+    const g = gesture.current;
+    if (!g) return;
+    g.pointers.delete(e.pointerId);
+    if (g.pointers.size === 0) gesture.current = null;
+    else {
+      g.origin = new Map(g.pointers);
+      g.start = items[g.index]!;
+    }
   }
 
   async function save() {
@@ -52,6 +176,7 @@ export function AccessoryEditor({ nickname, photoUrl, initial, onSave }: Props) 
     try {
       await onSave(items);
       setSaved(true);
+      haptic([10, 30, 10]);
     } finally {
       setBusy(false);
     }
@@ -63,34 +188,64 @@ export function AccessoryEditor({ nickname, photoUrl, initial, onSave }: Props) 
     <div className="flex flex-col gap-4">
       <div
         ref={areaRef}
-        className="relative mx-auto touch-none"
-        style={{ width: VIEW, height: VIEW }}
+        className="relative mx-auto touch-none select-none"
+        style={{ width: view, height: view }}
+        onPointerDown={onAreaPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={() => (dragging.current = null)}
-        onPointerCancel={() => (dragging.current = null)}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
       >
-        <Avatar nickname={nickname} photoUrl={photoUrl} size={VIEW} />
-        {items.map((it, i) => (
-          <button
-            key={i}
-            type="button"
-            aria-label={`Accessoire ${i + 1}, sélectionner pour modifier`}
-            onPointerDown={(e) => {
-              e.currentTarget.setPointerCapture(e.pointerId);
-              dragging.current = i;
-              setSelected(i);
-            }}
-            className={`absolute leading-none select-none ${selected === i ? 'outline-2 outline-dashed outline-accent' : ''}`}
-            style={{
-              left: `${it.x * 100}%`,
-              top: `${it.y * 100}%`,
-              fontSize: VIEW * 0.32 * it.scale,
-              transform: `translate(-50%, -50%) rotate(${it.rotation}deg)`,
-            }}
-          >
-            {cosmeticGlyph(it.key)}
-          </button>
-        ))}
+        <Avatar nickname={nickname} photoUrl={photoUrl} size={view} />
+        {items.map((it, i) => {
+          const size = view * 0.32 * it.scale;
+          return (
+            <button
+              key={i}
+              type="button"
+              aria-label={`Accessoire ${i + 1} : toucher pour sélectionner, glisser pour déplacer`}
+              onPointerDown={(e) => onItemPointerDown(e, i)}
+              className={`absolute flex items-center justify-center leading-none ${
+                selected === i ? 'rounded-lg outline-2 outline-offset-4 outline-dashed outline-accent' : ''
+              }`}
+              style={{
+                left: `${it.x * 100}%`,
+                top: `${it.y * 100}%`,
+                width: size,
+                height: size,
+                fontSize: size,
+                transform: `translate(-50%, -50%) rotate(${it.rotation}deg)`,
+              }}
+            >
+              {cosmeticGlyph(it.key)}
+            </button>
+          );
+        })}
+      </div>
+
+      <p className="text-center text-xs text-muted">
+        Un doigt : déplacer · Deux doigts : agrandir et tourner
+      </p>
+
+      <div className="flex flex-wrap justify-center gap-2">
+        <button type="button" className="min-h-11 rounded-lg border border-line px-3 text-sm disabled:opacity-40" disabled={!history.length} onClick={undo}>
+          ↶ Annuler
+        </button>
+        <button
+          type="button"
+          className="min-h-11 rounded-lg border border-line px-3 text-sm disabled:opacity-40"
+          disabled={selected === null}
+          onClick={() => selected !== null && bringToFront(selected)}
+        >
+          Mettre devant
+        </button>
+        <button
+          type="button"
+          className="min-h-11 rounded-lg border border-danger/50 px-3 text-sm text-danger disabled:opacity-40"
+          disabled={selected === null}
+          onClick={() => selected !== null && remove(selected)}
+        >
+          Supprimer
+        </button>
       </div>
 
       {current && selected !== null && (
@@ -103,7 +258,7 @@ export function AccessoryEditor({ nickname, photoUrl, initial, onSave }: Props) 
               max={3}
               step={0.05}
               value={current.scale}
-              onChange={(e) => update(selected, { scale: Number(e.target.value) })}
+              onChange={(e) => setItems((l) => l.map((x, j) => (j === selected ? { ...x, scale: Number(e.target.value) } : x)))}
               className="flex-1"
             />
           </label>
@@ -115,22 +270,30 @@ export function AccessoryEditor({ nickname, photoUrl, initial, onSave }: Props) 
               max={180}
               step={1}
               value={current.rotation}
-              onChange={(e) => update(selected, { rotation: Number(e.target.value) })}
+              onChange={(e) => setItems((l) => l.map((x, j) => (j === selected ? { ...x, rotation: Number(e.target.value) } : x)))}
               className="flex-1"
             />
           </label>
-          <button type="button" onClick={() => remove(selected)} className="min-h-11 text-sm text-danger underline">
-            Retirer cet accessoire
-          </button>
         </div>
       )}
 
       <div>
-        <p className="mb-2 text-sm text-muted">
-          Touche un accessoire pour l’ajouter ({items.length}/{MAX_COMPOSITION_ITEMS}), puis fais-le glisser.
-        </p>
-        <div className="grid grid-cols-6 gap-1">
-          {COSMETICS.map((c) => (
+        <div className="mb-2 flex gap-1 overflow-x-auto" role="tablist" aria-label="Catégories d’accessoires">
+          {CATEGORIES.map((c) => (
+            <button
+              key={c.key}
+              type="button"
+              role="tab"
+              aria-selected={tab === c.key}
+              onClick={() => setTab(c.key)}
+              className={`min-h-10 shrink-0 rounded-full px-3 text-sm ${tab === c.key ? 'bg-fg text-bg' : 'border border-line'}`}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
+        <div className="grid grid-cols-5 gap-2" role="tabpanel">
+          {COSMETICS.filter((c) => c.category === tab).map((c) => (
             <button
               key={c.key}
               type="button"
@@ -138,16 +301,19 @@ export function AccessoryEditor({ nickname, photoUrl, initial, onSave }: Props) 
               aria-label={`Ajouter : ${c.label}`}
               disabled={items.length >= MAX_COMPOSITION_ITEMS}
               onClick={() => add(c.key)}
-              className="flex aspect-square items-center justify-center rounded-lg text-2xl hover:bg-surface disabled:opacity-40"
+              className="flex aspect-square items-center justify-center rounded-xl border border-line text-3xl active:scale-95 disabled:opacity-40"
             >
               {cosmeticGlyph(c.key)}
             </button>
           ))}
         </div>
+        <p className="mt-2 text-xs text-muted">
+          {items.length}/{MAX_COMPOSITION_ITEMS} accessoires
+        </p>
       </div>
 
       <Button onClick={save} busy={busy} variant="secondary">
-        {saved ? 'Accessoires enregistrés' : 'Enregistrer les accessoires'}
+        {saved ? 'Accessoires enregistrés ✓' : 'Enregistrer les accessoires'}
       </Button>
     </div>
   );
