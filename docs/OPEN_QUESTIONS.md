@@ -174,3 +174,9 @@ facilement. Aucune n'est VALIDÉE tant que Tim ne l'a pas confirmée.
 | Même morceau chez deux joueurs | Joué deux fois (une manche par sélection). |
 | Déconnexion du MDJ | Pause automatique si le MDJ se déconnecte pendant l'écoute ou le vote. |
 | Presets MDJ (6) | Non implémentés. |
+| Points en mode +18 | Les points du mode Basique sont aussi comptés en mode +18 (classement), les gorgées s'ajoutent. |
+| Vote non confirmé à l'échéance | Ne compte pas (non-vote, donc mauvaise réponse). |
+| Durée de la révélation | 8 s de révélation, puis 20 s de transition (validé) avant la manche suivante. |
+| Relancer une manche | Efface les votes de la manche et relance l'écoute depuis le début. |
+| Lancement sans signal du lecteur | Si le lecteur du MDJ ne signale pas le début de lecture en 10 s, le compte à rebours démarre quand même. |
+| Lecture des extraits en développement | Élément audio du navigateur du MDJ avec l'URL d'extrait fournie par Apple (jamais téléchargée ni réhébergée) ; MusicKit en phase 4. |

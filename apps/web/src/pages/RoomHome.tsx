@@ -5,6 +5,8 @@ import { QrCode } from '../components/QrCode.js';
 import { SelectionPanel } from '../components/SelectionPanel.js';
 import { SettingsPanel } from '../components/SettingsPanel.js';
 import { Button, Card, Notice, Title } from '../components/ui.js';
+import { GameView } from '../components/game/GameView.js';
+import { api, errorMessage } from '../lib/api.js';
 import { useJoinUrl } from '../lib/joinUrl.js';
 import { useRoom } from './RoomLayout.js';
 
@@ -19,6 +21,7 @@ export function RoomHome() {
   const { url: joinUrl, loading: joinLoading } = useJoinUrl(code);
 
   if (!state) return <Notice>Chargement…</Notice>;
+  if (state.game) return <GameView room={room} />;
 
   const playerCount = state.players.length;
   const canClose = isHost && state.registrationOpen && playerCount >= state.minPlayers;
@@ -29,6 +32,18 @@ export function RoomHome() {
     const res = await room.socket.closeRegistration();
     if (!res.ok) setActionError(res.message);
     setBusy(false);
+  }
+
+  async function onStart() {
+    setBusy(true);
+    setActionError(null);
+    try {
+      await api.startGame(code, session);
+    } catch (err) {
+      setActionError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function onCopy() {
@@ -96,8 +111,18 @@ export function RoomHome() {
         <SettingsPanel code={code} session={session} settings={state.settings} status={state.status} editable={isHost} />
       )}
 
-      {state.status !== 'LOBBY' && state.status !== 'SELECTION' && (
-        <Notice>La partie a commencé.</Notice>
+      {isHost && state.status === 'SELECTION' && (
+        <div className="flex flex-col gap-2">
+          {actionError && <Notice tone="error">{actionError}</Notice>}
+          <p className="text-center text-sm text-muted">
+            {state.players.every((p) => p.selectionComplete && p.photoUrl)
+              ? 'Tout le monde est prêt.'
+              : 'Le lancement est possible quand chaque joueur a sa photo et une sélection complète.'}
+          </p>
+          <Button onClick={onStart} busy={busy}>
+            Lancer la partie
+          </Button>
+        </div>
       )}
 
       <Card>

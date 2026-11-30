@@ -1,4 +1,10 @@
-import { socketAuthSchema, type ClientToServerEvents, type ServerToClientEvents } from '@musicover/shared';
+import {
+  playbackEventSchema,
+  socketAuthSchema,
+  type ClientToServerEvents,
+  type PlaybackEvent,
+  type ServerToClientEvents,
+} from '@musicover/shared';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Server as HttpServer } from 'node:http';
 import { Server, type Socket } from 'socket.io';
@@ -17,6 +23,8 @@ export interface SocketServerDeps {
   rooms: RoomService;
   corsOrigins: string[];
   log: FastifyBaseLogger;
+  /** Événements de lecture du MDJ, transmis au moteur de jeu. */
+  onPlayback?: (roomId: string, playerId: string, event: PlaybackEvent) => Promise<void>;
 }
 
 /** Canal public de la ROOM : reçoit uniquement des DTO publics. */
@@ -92,6 +100,25 @@ export function createSocketServer(httpServer: HttpServer, deps: SocketServerDep
         });
     });
 
+    socket.on('game.playback', (event, ack) => {
+      if (typeof ack !== 'function') return;
+      const parsed = playbackEventSchema.safeParse(event);
+      if (!parsed.success || !deps.onPlayback) {
+        ack({ ok: false, error: 'VALIDATION', message: 'Événement invalide.' });
+        return;
+      }
+      deps
+        .onPlayback(roomId, playerId, parsed.data)
+        .then(() => ack({ ok: true }))
+        .catch((err: unknown) => {
+          if (err instanceof DomainError) ack({ ok: false, error: err.code, message: err.message });
+          else {
+            log.error({ err }, 'playback event failed');
+            ack({ ok: false, error: 'INTERNAL', message: 'Erreur interne.' });
+          }
+        });
+    });
+
     socket.on('disconnect', () => {
       const remaining = (openSockets.get(playerId) ?? 1) - 1;
       if (remaining > 0) {
@@ -123,7 +150,13 @@ export function createSocketServer(httpServer: HttpServer, deps: SocketServerDep
     presenceListeners.push(listener);
   }
 
-  return { io, syncRoom, emitPrivate, onPresence, close };
+  /** Révoque la session d'un joueur (exclusion) : prévient ses onglets puis les déconnecte. */
+  function revoke(playerId: string): void {
+    io.to(playerChannel(playerId)).emit('session.revoked', { reason: 'EXCLUDED' });
+    io.in(playerChannel(playerId)).disconnectSockets(true);
+  }
+
+  return { io, syncRoom, emitPrivate, onPresence, revoke, close };
 }
 
 export type SocketServer = ReturnType<typeof createSocketServer>;

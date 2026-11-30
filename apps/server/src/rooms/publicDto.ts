@@ -65,6 +65,7 @@ export function toPublicRoomState(s: RoomSnapshot, maxPlayers: number): PublicRo
           s.selectionCounts.get(p.id) ?? 0,
         ),
       ),
+    game: null,
     version: s.room.version,
   };
 }
@@ -86,6 +87,8 @@ export function toPrivatePlayerState(p: PlayerRow, own: SongSelectionRow[]): Pri
     requiredSongCount: p.requiredSongCount,
     maliciousBonus: p.isMaliciousBonusSelected,
     selections: [...own].sort((a, b) => a.selectionOrder - b.selectionOrder).map(toOwnSelection),
+    currentVote: null,
+    hostPlayback: null,
   };
 }
 

@@ -97,6 +97,13 @@ Au premier lancement, Windows peut demander d'autoriser **Node.js** : coche
 - Paramètres → Confidentialité et sécurité → Sécurité Windows → Pare-feu →
   Autoriser une application → Node.js → coche « Privé ».
 
+### Le son pendant la partie
+
+Seul l'appareil du MDJ joue la musique (extraits Apple d'environ 30 s). Monte
+le volume du téléphone ou de l'ordinateur du MDJ. Si le navigateur bloque le
+son, un bouton « Activer le son sur cet appareil » apparaît : touche-le une
+fois. Avec `MUSIC_SOURCE=demo`, la partie se joue sans son.
+
 ### Photo depuis le téléphone
 
 Le bouton « Prendre une photo » ouvre l'appareil photo du téléphone, même en

@@ -1,5 +1,9 @@
 # Plan d'implémentation --- Musicover
 
+> **Avancement (30/11/2026)** : phases 1, 2 et 3 réalisées (lecture des extraits Apple
+> en développement via un élément audio du navigateur MDJ ; MusicKit en phase 4).
+> Les comportements marqués PROPOSITION sont listés dans `OPEN_QUESTIONS.md`.
+
 ## 1. Règle générale
 
 Développer par étapes verticales et testables. Ne pas construire toutes
@@ -22,53 +26,53 @@ Livrable : décisions techniques et risques levés.
 
 ## 3. Phase 1 --- Squelette et ROOM
 
--   [ ] Initialiser le dépôt et l'environnement.
+-   [x] Initialiser le dépôt et l'environnement.
 -   [ ] Mettre en place les environnements dev/test/prod.
--   [ ] Créer les entités ROOM et Player.
--   [ ] Créer une ROOM avec code à 6 caractères.
--   [ ] Générer QR code et lien.
--   [ ] Rejoindre une ROOM.
--   [ ] Créer sessions temporaires et reconnexion.
--   [ ] Implémenter le lobby et la présence temps réel.
--   [ ] Tester la limite minimale de 3 joueurs.
+-   [x] Créer les entités ROOM et Player.
+-   [x] Créer une ROOM avec code à 6 caractères.
+-   [x] Générer QR code et lien.
+-   [x] Rejoindre une ROOM.
+-   [x] Créer sessions temporaires et reconnexion.
+-   [x] Implémenter le lobby et la présence temps réel.
+-   [x] Tester la limite minimale de 3 joueurs.
 
 Livrable : plusieurs appareils peuvent rejoindre une salle et rester
 synchronisés.
 
 ## 4. Phase 2 --- Identité et sélection musicale
 
--   [ ] Pseudo et photo obligatoire.
--   [ ] Capture/import photo.
--   [ ] Recadrage.
--   [ ] Accessoires photo (bibliothèque initiale visée : 30--50).
--   [ ] Intégration Apple Music Catalog.
--   [ ] Recherche titre/artiste/album.
--   [ ] Affichage pochettes et métadonnées.
--   [ ] Masquage des titres sans preview.
--   [ ] Ajout/suppression/remplacement.
--   [ ] Interdiction de doublon dans la sélection d'un joueur.
--   [ ] Autorisation du même morceau chez plusieurs joueurs.
+-   [x] Pseudo et photo obligatoire.
+-   [x] Capture/import photo.
+-   [x] Recadrage.
+-   [x] Accessoires photo (bibliothèque initiale visée : 30--50).
+-   [x] Intégration Apple Music Catalog (recherche iTunes Search en développement ; API Apple Music préparée).
+-   [x] Recherche titre/artiste/album.
+-   [x] Affichage pochettes et métadonnées.
+-   [x] Masquage des titres sans preview.
+-   [x] Ajout/suppression/remplacement.
+-   [x] Interdiction de doublon dans la sélection d'un joueur.
+-   [x] Autorisation du même morceau chez plusieurs joueurs.
 
 Livrable : chaque joueur peut compléter sa sélection privée.
 
 ## 5. Phase 3 --- Moteur de jeu
 
--   [ ] Machine à états de ROOM.
--   [ ] Validation des préconditions de lancement.
--   [ ] Tirage Malicieux.
--   [ ] Génération de la file aléatoire avec contrainte finale.
--   [ ] Début/fin de lecture.
--   [ ] Vote modifiable avant confirmation.
--   [ ] Verrouillage à confirmation.
--   [ ] Échéance serveur de 20 secondes.
--   [ ] Vote leurre du propriétaire.
--   [ ] Calcul mode Basique.
--   [ ] Calcul mode +18.
--   [ ] Journal de score.
--   [ ] Classement en direct.
--   [ ] Révélation progressive.
--   [ ] Pause/reprise.
--   [ ] Redémarrage et passage de morceau par MDJ.
+-   [x] Machine à états de ROOM.
+-   [x] Validation des préconditions de lancement.
+-   [x] Tirage Malicieux.
+-   [x] Génération de la file aléatoire avec contrainte finale.
+-   [x] Début/fin de lecture.
+-   [x] Vote modifiable avant confirmation.
+-   [x] Verrouillage à confirmation.
+-   [x] Échéance serveur de 20 secondes.
+-   [x] Vote leurre du propriétaire.
+-   [x] Calcul mode Basique.
+-   [x] Calcul mode +18.
+-   [x] Journal de score.
+-   [x] Classement en direct.
+-   [x] Révélation progressive.
+-   [x] Pause/reprise.
+-   [x] Redémarrage et passage de morceau par MDJ.
 
 Livrable : partie complète jouable avec données de test et audio simulé.
 

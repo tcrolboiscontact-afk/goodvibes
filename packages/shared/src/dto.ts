@@ -1,5 +1,6 @@
 import type { OwnSelection } from './catalog.js';
 import type { CompositionItem } from './cosmetics.js';
+import type { CurrentVote, HostPlayback, PublicGameState } from './gameDto.js';
 import type { RoomSettings } from './settings.js';
 
 /**
@@ -44,6 +45,8 @@ export interface PublicRoomState {
   minPlayers: number;
   maxPlayers: number;
   settings: RoomSettings;
+  /** Partie en cours ou terminée ; null avant le lancement. */
+  game: PublicGameState | null;
   players: PublicPlayer[];
   version: number;
 }
@@ -54,6 +57,10 @@ export interface PrivatePlayerState {
   requiredSongCount: number;
   maliciousBonus: boolean;
   selections: OwnSelection[];
+  /** Vote du joueur pour la manche en cours. */
+  currentVote: CurrentVote | null;
+  /** MDJ uniquement : morceau à lire sur son appareil. */
+  hostPlayback: HostPlayback | null;
 }
 
 /** Infos minimales renvoyées avant inscription (GET /api/rooms/:code). */

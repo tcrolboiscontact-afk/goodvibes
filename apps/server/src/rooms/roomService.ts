@@ -9,6 +9,7 @@ import {
   roomSettingsSchema,
   sample,
   type PrivatePlayerState,
+  type PublicGameState,
   type PublicRoomState,
   type RandomInt,
   type RoomPreview,
@@ -28,6 +29,16 @@ export interface RoomServiceOptions {
   generateCode?: () => string;
   /** Injectable pour les tests (tirage Malicieux). */
   randomInt?: RandomInt;
+  /** Lecture de l'état de partie (moteur de jeu), injectée pour éviter une dépendance circulaire. */
+  game?: GameReader;
+}
+
+export interface GameReader {
+  getPublicGame(room: RoomRow, players: PlayerRow[]): Promise<PublicGameState | null>;
+  getPrivateGame(
+    room: RoomRow,
+    player: PlayerRow,
+  ): Promise<Pick<PrivatePlayerState, 'currentVote' | 'hostPlayback'>>;
 }
 
 export interface NewSession {
@@ -180,19 +191,27 @@ export function createRoomService(db: Db, opts: RoomServiceOptions) {
       .where(and(eq(players.id, playerId), eq(players.roomId, room.id)))
       .limit(1);
     if (!player || !verifyToken(token, player.reconnectTokenHash)) throw unauthorized;
-    if (player.status === 'EXCLUDED') throw new DomainError('FORBIDDEN', 'Tu as été exclu de cette ROOM.');
+    if (player.status === 'EXCLUDED' || player.status === 'LEFT') {
+      throw new DomainError('FORBIDDEN', 'Tu as été exclu de cette ROOM.');
+    }
     return { room, player };
   }
 
   async function getRoomState(roomId: string): Promise<PublicRoomState> {
-    return toPublicRoomState(await loadSnapshot(roomId), opts.maxPlayersPerRoom);
+    const snap = await loadSnapshot(roomId);
+    const state = toPublicRoomState(snap, opts.maxPlayersPerRoom);
+    state.game = opts.game ? await opts.game.getPublicGame(snap.room, snap.players) : null;
+    return state;
   }
 
   async function getPrivateState(playerId: string): Promise<PrivatePlayerState> {
     const [player] = await db.select().from(players).where(eq(players.id, playerId)).limit(1);
     if (!player) throw new DomainError('NOT_FOUND', 'Joueur introuvable.');
     const own = await db.select().from(songSelections).where(eq(songSelections.ownerPlayerId, playerId));
-    return toPrivatePlayerState(player, own);
+    const base = toPrivatePlayerState(player, own);
+    if (!opts.game) return base;
+    const [room] = await db.select().from(rooms).where(eq(rooms.id, player.roomId)).limit(1);
+    return room ? { ...base, ...(await opts.game.getPrivateGame(room, player)) } : base;
   }
 
   async function getRoomPreview(code: string): Promise<RoomPreview> {

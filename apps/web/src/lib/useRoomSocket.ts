@@ -1,6 +1,7 @@
 import type {
   AckResponse,
   ClientToServerEvents,
+  PlaybackEvent,
   PrivatePlayerState,
   PublicRoomState,
   ServerToClientEvents,
@@ -68,5 +69,26 @@ export function useRoomSocket(code: string, session: StoredSession | null) {
     [emitWithAck],
   );
 
-  return { state, privateState, setPrivateState, status, closeRegistration, emitWithAck, socketRef };
+  const sendPlayback = useCallback(
+    (event: PlaybackEvent) => emitWithAck((s, cb) => s.timeout(10_000).emit('game.playback', event, cb)),
+    [emitWithAck],
+  );
+
+  /** Décalage horloge serveur − horloge locale (ms), mis à jour à chaque état reçu. */
+  const [clockOffset, setClockOffset] = useState(0);
+  useEffect(() => {
+    if (state?.game?.serverNow) setClockOffset(Date.parse(state.game.serverNow) - Date.now());
+  }, [state?.game?.serverNow]);
+
+  return {
+    state,
+    privateState,
+    setPrivateState,
+    status,
+    closeRegistration,
+    sendPlayback,
+    clockOffset,
+    emitWithAck,
+    socketRef,
+  };
 }

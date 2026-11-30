@@ -39,6 +39,13 @@ export const rooms = pgTable(
     finishedAt: timestamp('finished_at', { withTimezone: true }),
     closedAt: timestamp('closed_at', { withTimezone: true }),
     expiresAt: timestamp('expires_at', { withTimezone: true }),
+    /** Numéro de la manche en cours (1..N), 0 avant le lancement. */
+    currentRoundNumber: integer('current_round_number').notNull().default(0),
+    /** Échéance serveur de la phase en cours (écoute, vote, révélation, transition). */
+    phaseDeadlineAt: timestamp('phase_deadline_at', { withTimezone: true }),
+    /** Pause : phase interrompue et temps restant figé. */
+    pausedPhase: text('paused_phase').$type<RoomStatus>(),
+    pausedRemainingMs: integer('paused_remaining_ms'),
   },
   (t) => [
     // Code unique parmi les ROOM non fermées : un code peut être réutilisé après fermeture.
@@ -67,6 +74,8 @@ export const players = pgTable(
     requiredSongCount: integer('required_song_count').notNull().default(0),
     /** Privé : tiré au sort en mode Malicieux. Jamais exposé aux autres joueurs. */
     isMaliciousBonusSelected: boolean('is_malicious_bonus_selected').notNull().default(false),
+    /** Total des points (somme des score_events), maintenu atomiquement. */
+    scoreTotal: integer('score_total').notNull().default(0),
   },
   (t) => [
     index('players_room_idx').on(t.roomId),
@@ -156,7 +165,87 @@ export const songSelections = pgTable(
   ],
 );
 
-export const schema = { rooms, players, roomEvents, photoAssets, photoCompositionItems, songSelections };
+export const ROUND_STATUSES = ['pending', 'playing', 'voting', 'revealed', 'skipped'] as const;
+export type RoundStatus = (typeof ROUND_STATUSES)[number];
+
+/** Manche : une par sélection, ordre fixé au lancement (file de lecture). */
+export const gameRounds = pgTable(
+  'game_rounds',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    roomId: uuid('room_id')
+      .notNull()
+      .references(() => rooms.id, { onDelete: 'cascade' }),
+    roundNumber: integer('round_number').notNull(),
+    songSelectionId: uuid('song_selection_id')
+      .notNull()
+      .references(() => songSelections.id, { onDelete: 'cascade' }),
+    /** PRIVÉ : jamais exposé avant la révélation. */
+    ownerPlayerId: uuid('owner_player_id').notNull(),
+    status: text('status').$type<RoundStatus>().notNull().default('pending'),
+    playbackStartedAt: timestamp('playback_started_at', { withTimezone: true }),
+    listeningStartedAt: timestamp('listening_started_at', { withTimezone: true }),
+    votingStartedAt: timestamp('voting_started_at', { withTimezone: true }),
+    votingDeadlineAt: timestamp('voting_deadline_at', { withTimezone: true }),
+    revealedAt: timestamp('revealed_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('game_rounds_room_number_uq').on(t.roomId, t.roundNumber)],
+);
+
+/** Vote : un par joueur et par manche. Modifiable tant que non confirmé. */
+export const votes = pgTable(
+  'votes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    roundId: uuid('round_id')
+      .notNull()
+      .references(() => gameRounds.id, { onDelete: 'cascade' }),
+    voterPlayerId: uuid('voter_player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    guessedPlayerId: uuid('guessed_player_id').notNull(),
+    confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
+    /** Déterminé côté serveur : vote du propriétaire, ignoré par le calcul. */
+    isOwnerDecoy: boolean('is_owner_decoy').notNull().default(false),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('votes_round_voter_uq').on(t.roundId, t.voterPlayerId)],
+);
+
+/** Journal des points (calculs automatiques et corrections MDJ). */
+export const scoreEvents = pgTable(
+  'score_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    roomId: uuid('room_id')
+      .notNull()
+      .references(() => rooms.id, { onDelete: 'cascade' }),
+    roundId: uuid('round_id').references(() => gameRounds.id, { onDelete: 'cascade' }),
+    playerId: uuid('player_id')
+      .notNull()
+      .references(() => players.id, { onDelete: 'cascade' }),
+    pointsDelta: integer('points_delta').notNull(),
+    reason: text('reason').notNull(),
+    actorPlayerId: uuid('actor_player_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('score_events_room_idx').on(t.roomId)],
+);
+
+export const schema = {
+  rooms,
+  players,
+  roomEvents,
+  photoAssets,
+  photoCompositionItems,
+  songSelections,
+  gameRounds,
+  votes,
+  scoreEvents,
+};
+export type GameRoundRow = typeof gameRounds.$inferSelect;
+export type VoteRow = typeof votes.$inferSelect;
 export type RoomRow = typeof rooms.$inferSelect;
 export type PlayerRow = typeof players.$inferSelect;
 export type SongSelectionRow = typeof songSelections.$inferSelect;

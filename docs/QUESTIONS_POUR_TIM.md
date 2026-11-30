@@ -6,7 +6,8 @@ comportement par défaut (PROPOSITION) en attendant ; voir aussi
 
 ## Environnement
 
-- Installer Node 22 et PostgreSQL 17 (je n'ai pas le droit de les installer moi-même sur le PC).
+- (Réglé) Node 22 et PostgreSQL 17 installés.
+- Pour `pnpm dev` : créer la base et le fichier `.env` (voir DEMARRAGE.md).
 
 ## Propositions à valider (comportement par défaut déjà codé ou prévu)
 
@@ -22,3 +23,7 @@ comportement par défaut (PROPOSITION) en attendant ; voir aussi
 10. File de lecture : seule contrainte = les deux dernières musiques ont des propriétaires différents. OK ?
 11. Un choix de vote non confirmé à la fin des 20 s ne compte pas (= non-vote). OK ?
 12. Pseudos uniques dans une ROOM (sans tenir compte des majuscules). OK ?
+13. Mode +18 : les points sont-ils aussi comptés (classement) en plus des gorgées ? (codé : oui)
+14. Révélation : 8 s puis 20 s de transition, OK ? Ou la révélation fait-elle partie des 20 s ?
+15. Vote : la phase dure toujours 20 s, même si tout le monde a confirmé. Faut-il l'écourter ?
+16. Relancer une manche efface les votes de cette manche. OK ?

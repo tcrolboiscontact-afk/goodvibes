@@ -11,7 +11,9 @@ import { createCatalog } from './apple-music/source.js';
 import type { AppConfig } from './config.js';
 import type { Db } from './db/types.js';
 import { DomainError } from './errors.js';
-import type { HttpDeps } from './http/deps.js';
+import { createGameScheduler, type GameScheduler } from './game/scheduler.js';
+import { createGameService, type GameService } from './game/gameService.js';
+import { registerGameRoutes, type GameRoutesDeps } from './http/gameRoutes.js';
 import { registerPlayerRoutes } from './http/playerRoutes.js';
 import { resolveJoinBaseUrl } from './network.js';
 import { registerRoomRoutes } from './http/roomRoutes.js';
@@ -24,12 +26,18 @@ import { createSelectionService } from './selection/selectionService.js';
 export interface BuildOverrides {
   catalog?: AppleMusicCatalog;
   randomInt?: RandomInt;
+  /** Horloge injectable (tests du moteur de jeu). */
+  now?: () => Date;
+  /** Désactive les minuteurs automatiques (tests : on appelle game.tick à la main). */
+  manualTimers?: boolean;
 }
 
 export interface BuiltApp {
   app: FastifyInstance;
   io: MusicoverIo;
   rooms: RoomService;
+  game: GameService;
+  scheduler: GameScheduler;
 }
 
 export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverrides = {}): Promise<BuiltApp> {
@@ -42,7 +50,12 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
   });
 
   const catalog = overrides.catalog ?? createCatalog(config.music);
-  const rooms = createRoomService(db, { maxPlayersPerRoom: config.maxPlayersPerRoom, randomInt: overrides.randomInt });
+  const game = createGameService(db, { catalog, now: overrides.now, randomInt: overrides.randomInt });
+  const rooms = createRoomService(db, {
+    maxPlayersPerRoom: config.maxPlayersPerRoom,
+    randomInt: overrides.randomInt,
+    game,
+  });
   const photos = createPhotoService(db);
   const selection = createSelectionService(db, catalog);
 
@@ -67,16 +80,49 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
     return reply.code(500).send({ error: 'INTERNAL', message: 'Erreur interne.' });
   });
 
-  const sockets = createSocketServer(app.server, { rooms, corsOrigins: config.corsOrigins, log: app.log });
-  app.addHook('onClose', async () => sockets.close());
+  // Les minuteurs ont besoin de la diffusion temps réel, et inversement : liaison tardive.
+  const sockets = createSocketServer(app.server, {
+    rooms,
+    corsOrigins: config.corsOrigins,
+    log: app.log,
+    onPlayback: async (roomId, playerId, event) => {
+      if (await game.playbackEvent(roomId, playerId, event)) {
+        await sockets.syncRoom(roomId);
+        await scheduler.refresh(roomId);
+      }
+    },
+  });
+  const scheduler: GameScheduler = overrides.manualTimers
+    ? { refresh: async () => undefined, recover: async () => undefined, stop: () => undefined }
+    : createGameScheduler(game, sockets.syncRoom, app.log);
+  sockets.onPresence((roomId, playerId, connected) => {
+    if (connected) return;
+    void game
+      .autoPauseIfHost(roomId, playerId)
+      .then(async (paused) => {
+        if (paused) {
+          await sockets.syncRoom(roomId);
+          await scheduler.refresh(roomId);
+        }
+      })
+      .catch((err: unknown) => app.log.error({ err }, 'auto-pause failed'));
+  });
+  app.addHook('onReady', async () => scheduler.recover());
+  app.addHook('onClose', async () => {
+    scheduler.stop();
+    await sockets.close();
+  });
 
-  const deps: HttpDeps = {
+  const deps: GameRoutesDeps = {
     rooms,
     photos,
     selection,
     catalog,
     joinBaseUrl: () => resolveJoinBaseUrl({ publicBaseUrl: config.publicBaseUrl, devWebPort: config.devWebPort }),
     syncRoom: sockets.syncRoom,
+    game,
+    scheduler,
+    revoke: sockets.revoke,
   };
 
   app.get('/api/health', async () => ({ ok: true, catalog: catalog.mode }));
@@ -85,6 +131,7 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
   await registerRoomRoutes(app, deps);
   await registerPlayerRoutes(app, deps);
   await registerSelectionRoutes(app, deps);
+  await registerGameRoutes(app, deps);
 
   // Production : le serveur sert aussi le front (SPA).
   if (config.webDistDir) {
@@ -102,5 +149,5 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
     }
   }
 
-  return { app, io: sockets.io, rooms };
+  return { app, io: sockets.io, rooms, game, scheduler };
 }
