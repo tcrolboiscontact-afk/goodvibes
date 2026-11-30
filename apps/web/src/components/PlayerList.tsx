@@ -1,0 +1,34 @@
+import type { PublicPlayer } from '@musicover/shared';
+import { Avatar } from './Avatar.js';
+
+interface Props {
+  players: PublicPlayer[];
+  meId: string;
+  /** Affiche l'état de la sélection (phase SELECTION). */
+  showSelection?: boolean;
+}
+
+export function PlayerList({ players, meId, showSelection }: Props) {
+  return (
+    <ul className="flex flex-col gap-2">
+      {players.map((p) => (
+        <li key={p.id} className="flex min-h-12 items-center gap-3">
+          <Avatar nickname={p.nickname} photoUrl={p.photoUrl} composition={p.composition} size={40} />
+          <span className="flex min-w-0 flex-1 items-center gap-2">
+            <span className="truncate">{p.nickname}</span>
+            {p.id === meId && <span className="text-xs text-muted">(toi)</span>}
+            {p.isHost && <span className="rounded-md border border-line px-1.5 text-xs">MDJ</span>}
+          </span>
+          <span className="flex flex-col items-end gap-0.5 text-xs text-muted">
+            <span className="flex items-center gap-1.5">
+              <span aria-hidden className={`size-2 rounded-full ${p.connected ? 'bg-success' : 'bg-line'}`} />
+              {p.connected ? 'connecté' : 'déconnecté'}
+            </span>
+            {!p.photoUrl && <span>sans photo</span>}
+            {showSelection && <span>{p.selectionComplete ? 'sélection prête ✓' : 'choisit…'}</span>}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}

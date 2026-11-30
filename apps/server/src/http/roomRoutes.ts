@@ -2,28 +2,15 @@ import {
   createRoomBodySchema,
   joinRoomBodySchema,
   reconnectBodySchema,
-  roomCodeSchema,
+  roomSettingsPatchSchema,
   type SessionResponse,
 } from '@musicover/shared';
 import type { FastifyInstance } from 'fastify';
-import { z } from 'zod';
-import type { RoomService } from '../rooms/roomService.js';
-import { readBearer } from './auth.js';
+import { codeParams, requirePlayer, strictLimit, type HttpDeps } from './deps.js';
 
-export interface RoomRoutesDeps {
-  rooms: RoomService;
-  publicWebUrl: string;
-  /** Diffuse l'état à jour du lobby aux sockets de la ROOM. */
-  broadcastRoomState: (roomId: string) => Promise<void>;
-}
-
-const codeParams = z.object({ code: roomCodeSchema });
-
-export async function registerRoomRoutes(app: FastifyInstance, deps: RoomRoutesDeps): Promise<void> {
+export async function registerRoomRoutes(app: FastifyInstance, deps: HttpDeps): Promise<void> {
   const { rooms } = deps;
   const joinUrl = (code: string) => `${deps.publicWebUrl}/r/${code}`;
-  // Limite stricte sur les routes sensibles (sans effet si le plugin n'est pas enregistré, ex. en test).
-  const strictLimit = { rateLimit: { max: 20, timeWindow: '1 minute' } };
 
   app.post('/api/rooms', { config: strictLimit }, async (req, reply) => {
     const body = createRoomBodySchema.parse(req.body);
@@ -46,7 +33,7 @@ export async function registerRoomRoutes(app: FastifyInstance, deps: RoomRoutesD
     const { code } = codeParams.parse(req.params);
     const body = joinRoomBodySchema.parse(req.body);
     const session = await rooms.joinRoom(code, body.nickname);
-    await deps.broadcastRoomState(session.room.id);
+    await deps.syncRoom(session.room.id);
     const res: SessionResponse = {
       playerId: session.player.id,
       token: session.token,
@@ -69,11 +56,17 @@ export async function registerRoomRoutes(app: FastifyInstance, deps: RoomRoutesD
   });
 
   app.post('/api/rooms/:code/close-registration', async (req) => {
-    const { code } = codeParams.parse(req.params);
-    const { playerId, token } = readBearer(req);
-    const { room, player } = await rooms.authenticate(code, playerId, token);
+    const { room, player } = await requirePlayer(deps, req);
     await rooms.closeRegistration(room.id, player.id);
-    await deps.broadcastRoomState(room.id);
+    await deps.syncRoom(room.id);
+    return rooms.getRoomState(room.id);
+  });
+
+  app.patch('/api/rooms/:code/settings', async (req) => {
+    const { room, player } = await requirePlayer(deps, req);
+    const patch = roomSettingsPatchSchema.parse(req.body);
+    await rooms.updateSettings(room.id, player.id, patch);
+    await deps.syncRoom(room.id);
     return rooms.getRoomState(room.id);
   });
 }

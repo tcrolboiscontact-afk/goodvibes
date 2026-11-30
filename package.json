@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "pnpm --parallel --filter @musicover/server --filter @musicover/web dev",
+    "dev:memory": "pnpm --parallel --filter @musicover/server --filter @musicover/web dev:memory",
     "build": "pnpm --filter @musicover/web build && pnpm --filter @musicover/server build",
     "start": "pnpm --filter @musicover/server start",
     "lint": "eslint .",

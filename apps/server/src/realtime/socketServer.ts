@@ -11,7 +11,7 @@ interface SocketData {
 }
 
 export type MusicoverIo = Server<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>;
-type MusicoverSocket = Socket<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>;
+export type MusicoverSocket = Socket<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>;
 
 export interface SocketServerDeps {
   rooms: RoomService;
@@ -19,7 +19,10 @@ export interface SocketServerDeps {
   log: FastifyBaseLogger;
 }
 
-const roomChannel = (roomId: string) => `room:${roomId}`;
+/** Canal public de la ROOM : reçoit uniquement des DTO publics. */
+export const roomChannel = (roomId: string) => `room:${roomId}`;
+/** Canal privé d'un joueur : ses propres données (sélection, bonus Malicieux…). */
+export const playerChannel = (playerId: string) => `player:${playerId}`;
 
 export function createSocketServer(httpServer: HttpServer, deps: SocketServerDeps) {
   const { rooms, log } = deps;
@@ -30,10 +33,18 @@ export function createSocketServer(httpServer: HttpServer, deps: SocketServerDep
 
   /** Nombre de sockets ouverts par joueur (plusieurs onglets possibles). */
   const openSockets = new Map<string, number>();
+  /** Écouteurs de connexion / déconnexion (moteur de jeu : pause auto du MDJ, etc.). */
+  const presenceListeners: Array<(roomId: string, playerId: string, connected: boolean) => void> = [];
 
-  async function broadcastRoomState(roomId: string): Promise<void> {
-    const state = await rooms.getRoomState(roomId);
-    io.to(roomChannel(roomId)).emit('room.state', state);
+  async function emitPrivate(playerId: string): Promise<void> {
+    io.to(playerChannel(playerId)).emit('player.private', await rooms.getPrivateState(playerId));
+  }
+
+  /** Diffuse l'état public à la ROOM et l'état privé à chaque joueur connecté. */
+  async function syncRoom(roomId: string): Promise<void> {
+    const snapshot = await rooms.getRoomState(roomId);
+    io.to(roomChannel(roomId)).emit('room.state', snapshot);
+    await Promise.all(snapshot.players.filter((p) => openSockets.has(p.id)).map((p) => emitPrivate(p.id)));
   }
 
   // Authentification à la connexion : code de ROOM + identifiant joueur + jeton.
@@ -53,13 +64,14 @@ export function createSocketServer(httpServer: HttpServer, deps: SocketServerDep
 
   io.on('connection', (socket: MusicoverSocket) => {
     const { roomId, playerId } = socket.data;
-    void socket.join(roomChannel(roomId));
+    void socket.join([roomChannel(roomId), playerChannel(playerId)]);
     openSockets.set(playerId, (openSockets.get(playerId) ?? 0) + 1);
 
     void (async () => {
       try {
-        await rooms.setPresence(playerId, true);
-        await broadcastRoomState(roomId);
+        const changed = await rooms.setPresence(playerId, true);
+        if (changed) for (const l of presenceListeners) l(roomId, playerId, true);
+        await syncRoom(roomId);
       } catch (err) {
         log.error({ err }, 'socket connection handling failed');
       }
@@ -69,7 +81,7 @@ export function createSocketServer(httpServer: HttpServer, deps: SocketServerDep
       if (typeof ack !== 'function') return;
       rooms
         .closeRegistration(roomId, playerId)
-        .then(() => broadcastRoomState(roomId))
+        .then(() => syncRoom(roomId))
         .then(() => ack({ ok: true }))
         .catch((err: unknown) => {
           if (err instanceof DomainError) ack({ ok: false, error: err.code, message: err.message });
@@ -91,7 +103,10 @@ export function createSocketServer(httpServer: HttpServer, deps: SocketServerDep
         try {
           // Un autre socket a pu se reconnecter entre-temps.
           if (openSockets.has(playerId)) return;
-          if (await rooms.setPresence(playerId, false)) await broadcastRoomState(roomId);
+          if (await rooms.setPresence(playerId, false)) {
+            for (const l of presenceListeners) l(roomId, playerId, false);
+            await syncRoom(roomId);
+          }
         } catch (err) {
           log.error({ err }, 'socket disconnect handling failed');
         }
@@ -104,5 +119,11 @@ export function createSocketServer(httpServer: HttpServer, deps: SocketServerDep
     io.engine.close();
   }
 
-  return { io, broadcastRoomState, close };
+  function onPresence(listener: (roomId: string, playerId: string, connected: boolean) => void): void {
+    presenceListeners.push(listener);
+  }
+
+  return { io, syncRoom, emitPrivate, onPresence, close };
 }
+
+export type SocketServer = ReturnType<typeof createSocketServer>;

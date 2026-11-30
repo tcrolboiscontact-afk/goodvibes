@@ -1,29 +1,91 @@
-import { MIN_PLAYERS, type PublicPlayer, type PublicRoomState, type RoomPreview } from '@musicover/shared';
-import type { PlayerRow, RoomRow } from '../db/schema.js';
+import {
+  MIN_PLAYERS,
+  parseStoredSettings,
+  type CompositionItem,
+  type OwnSelection,
+  type PrivatePlayerState,
+  type PublicPlayer,
+  type PublicRoomState,
+  type RoomPreview,
+} from '@musicover/shared';
+import type { CompositionItemRow, PlayerRow, RoomRow, SongSelectionRow } from '../db/schema.js';
 
 /**
  * Construction explicite des DTO publics : chaque champ exposé est listé ici.
- * Ne jamais renvoyer directement une ligne de base (reconnect_token_hash, etc.).
+ * Ne jamais renvoyer directement une ligne de base (reconnect_token_hash, owner_player_id, etc.).
  */
-export function toPublicPlayer(p: PlayerRow): PublicPlayer {
+
+export const photoUrl = (photoAssetId: string | null) => (photoAssetId ? `/api/photos/${photoAssetId}` : null);
+
+export function toCompositionItems(rows: CompositionItemRow[]): CompositionItem[] {
+  return [...rows]
+    .sort((a, b) => a.layerOrder - b.layerOrder)
+    .map((r) => ({ key: r.cosmeticKey, x: r.positionX, y: r.positionY, scale: r.scale, rotation: r.rotation }));
+}
+
+export function isSelectionComplete(player: PlayerRow, selectedCount: number): boolean {
+  return player.requiredSongCount > 0 && selectedCount === player.requiredSongCount;
+}
+
+export function toPublicPlayer(p: PlayerRow, composition: CompositionItemRow[], selectedCount: number): PublicPlayer {
   return {
     id: p.id,
     nickname: p.nickname,
     isHost: p.isHost,
     connected: p.status === 'CONNECTED',
     status: p.status,
+    photoUrl: photoUrl(p.photoAssetId),
+    composition: toCompositionItems(composition),
+    selectionComplete: isSelectionComplete(p, selectedCount),
   };
 }
 
-export function toPublicRoomState(room: RoomRow, players: PlayerRow[], maxPlayers: number): PublicRoomState {
+export interface RoomSnapshot {
+  room: RoomRow;
+  players: PlayerRow[];
+  compositions: CompositionItemRow[];
+  /** Nombre de sélections par joueur (jamais exposé tel quel). */
+  selectionCounts: Map<string, number>;
+}
+
+export function toPublicRoomState(s: RoomSnapshot, maxPlayers: number): PublicRoomState {
   return {
-    code: room.joinCode,
-    status: room.status,
-    registrationOpen: room.status === 'LOBBY',
+    code: s.room.joinCode,
+    status: s.room.status,
+    registrationOpen: s.room.status === 'LOBBY',
     minPlayers: MIN_PLAYERS,
     maxPlayers,
-    players: players.filter((p) => p.status !== 'EXCLUDED').map(toPublicPlayer),
-    version: room.version,
+    settings: parseStoredSettings(s.room.settings),
+    players: s.players
+      .filter((p) => p.status !== 'EXCLUDED')
+      .map((p) =>
+        toPublicPlayer(
+          p,
+          s.compositions.filter((c) => c.playerId === p.id),
+          s.selectionCounts.get(p.id) ?? 0,
+        ),
+      ),
+    version: s.room.version,
+  };
+}
+
+export function toOwnSelection(r: SongSelectionRow): OwnSelection {
+  return {
+    id: r.id,
+    catalogId: r.appleCatalogSongId,
+    title: r.title,
+    artistName: r.artistName,
+    albumName: r.albumName,
+    artworkUrl: r.artworkUrl,
+  };
+}
+
+export function toPrivatePlayerState(p: PlayerRow, own: SongSelectionRow[]): PrivatePlayerState {
+  return {
+    playerId: p.id,
+    requiredSongCount: p.requiredSongCount,
+    maliciousBonus: p.isMaliciousBonusSelected,
+    selections: [...own].sort((a, b) => a.selectionOrder - b.selectionOrder).map(toOwnSelection),
   };
 }
 

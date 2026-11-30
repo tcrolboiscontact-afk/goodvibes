@@ -36,8 +36,24 @@ describe('API ROOM', () => {
     expect(s.token).toBeDefined();
     expect(s.joinUrl).toBe(`http://localhost:5173/r/${s.room.code}`);
     expect(s.room.players).toEqual([
-      { id: s.playerId, nickname: 'Tim', isHost: true, connected: false, status: 'DISCONNECTED' },
+      {
+        id: s.playerId,
+        nickname: 'Tim',
+        isHost: true,
+        connected: false,
+        status: 'DISCONNECTED',
+        photoUrl: null,
+        composition: [],
+        selectionComplete: false,
+      },
     ]);
+    expect(s.room.settings).toEqual({
+      songsPerPlayer: 3,
+      mode: 'BASIC',
+      adultVariant: 'PETITE_SOIF',
+      malicious: false,
+      display: 'PHONES',
+    });
   });
 
   it('ne divulgue jamais le hash du jeton ni de champ interne', async () => {

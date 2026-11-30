@@ -22,7 +22,7 @@ export function HomePage() {
     try {
       const res = await api.createRoom(parsed.data);
       sessions.set(res.room.code, { playerId: res.playerId, token: res.token! });
-      navigate(`/room/${res.room.code}`);
+      navigate(`/room/${res.room.code}/profil`);
     } catch (err) {
       setError(err instanceof ApiRequestError ? err.message : 'Une erreur est survenue.');
     } finally {

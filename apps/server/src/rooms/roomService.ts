@@ -1,17 +1,33 @@
 import { randomInt } from 'node:crypto';
-import { MIN_PLAYERS, generateRoomCode, nicknameKey, type PublicRoomState, type RoomPreview } from '@musicover/shared';
-import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
+import {
+  DEFAULT_ROOM_SETTINGS,
+  MIN_PLAYERS,
+  generateRoomCode,
+  maliciousDrawCount,
+  nicknameKey,
+  parseStoredSettings,
+  roomSettingsSchema,
+  sample,
+  type PrivatePlayerState,
+  type PublicRoomState,
+  type RandomInt,
+  type RoomPreview,
+  type RoomSettingsPatch,
+} from '@musicover/shared';
+import { and, asc, count, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { PlayerRow, RoomRow } from '../db/schema.js';
-import { players, roomEvents, rooms } from '../db/schema.js';
+import { photoCompositionItems, players, roomEvents, rooms, songSelections } from '../db/schema.js';
 import type { Db } from '../db/types.js';
 import { DomainError } from '../errors.js';
 import { generateReconnectToken, hashToken, verifyToken } from '../security/tokens.js';
-import { toPublicRoomState, toRoomPreview } from './publicDto.js';
+import { toPrivatePlayerState, toPublicRoomState, toRoomPreview, type RoomSnapshot } from './publicDto.js';
 
 export interface RoomServiceOptions {
   maxPlayersPerRoom: number;
   /** Injectable pour les tests (collisions de code). */
   generateCode?: () => string;
+  /** Injectable pour les tests (tirage Malicieux). */
+  randomInt?: RandomInt;
 }
 
 export interface NewSession {
@@ -27,13 +43,21 @@ export interface AuthContext {
 }
 
 const MAX_CODE_ATTEMPTS = 20;
+/** Statuts avant lancement : identité, réglages et sélection encore modifiables. */
+export const PRE_LAUNCH_STATUSES = ['LOBBY', 'SELECTION'] as const;
 
-function activeCount(list: PlayerRow[]): number {
-  return list.filter((p) => p.status !== 'EXCLUDED').length;
+export const isActivePlayer = (p: PlayerRow) => p.status !== 'EXCLUDED';
+const activeCount = (list: PlayerRow[]) => list.filter(isActivePlayer).length;
+
+export function assertPreLaunch(room: RoomRow, message = 'La partie est déjà lancée.'): void {
+  if (!(PRE_LAUNCH_STATUSES as readonly string[]).includes(room.status)) {
+    throw new DomainError('INVALID_STATE', message);
+  }
 }
 
 export function createRoomService(db: Db, opts: RoomServiceOptions) {
   const generateCode = opts.generateCode ?? (() => generateRoomCode(randomInt));
+  const rand = opts.randomInt ?? randomInt;
 
   async function findActiveRoomByCode(code: string): Promise<RoomRow | undefined> {
     const [room] = await db
@@ -52,13 +76,38 @@ export function createRoomService(db: Db, opts: RoomServiceOptions) {
       .orderBy(asc(players.joinedAt), asc(players.id));
   }
 
+  async function loadSnapshot(roomId: string): Promise<RoomSnapshot> {
+    const [room] = await db.select().from(rooms).where(eq(rooms.id, roomId)).limit(1);
+    if (!room) throw new DomainError('ROOM_NOT_FOUND', 'ROOM introuvable.');
+    const list = await listPlayers(roomId);
+    const ids = list.map((p) => p.id);
+    const compositions = ids.length
+      ? await db.select().from(photoCompositionItems).where(inArray(photoCompositionItems.playerId, ids))
+      : [];
+    const counts = await db
+      .select({ playerId: songSelections.ownerPlayerId, n: count() })
+      .from(songSelections)
+      .where(eq(songSelections.roomId, roomId))
+      .groupBy(songSelections.ownerPlayerId);
+    return {
+      room,
+      players: list,
+      compositions,
+      selectionCounts: new Map(counts.map((c) => [c.playerId, Number(c.n)])),
+    };
+  }
+
   async function createRoom(nickname: string): Promise<NewSession> {
     const token = generateReconnectToken();
     return db.transaction(async (tx) => {
       let room: RoomRow | undefined;
       for (let attempt = 0; attempt < MAX_CODE_ATTEMPTS && !room; attempt++) {
         // L'index unique partiel (codes des ROOM non fermées) rend l'unicité atomique.
-        [room] = await tx.insert(rooms).values({ joinCode: generateCode() }).onConflictDoNothing().returning();
+        [room] = await tx
+          .insert(rooms)
+          .values({ joinCode: generateCode(), settings: { ...DEFAULT_ROOM_SETTINGS } })
+          .onConflictDoNothing()
+          .returning();
       }
       if (!room) throw new DomainError('INTERNAL', 'Impossible de générer un code de ROOM, réessaie.');
 
@@ -102,7 +151,7 @@ export function createRoomService(db: Db, opts: RoomServiceOptions) {
       if (activeCount(current) >= opts.maxPlayersPerRoom) {
         throw new DomainError('ROOM_FULL', 'La ROOM est complète.');
       }
-      if (current.some((p) => p.status !== 'EXCLUDED' && p.nicknameKey === key)) {
+      if (current.some((p) => isActivePlayer(p) && p.nicknameKey === key)) {
         throw new DomainError('NICKNAME_TAKEN', 'Ce pseudo est déjà pris dans cette ROOM.');
       }
 
@@ -136,15 +185,27 @@ export function createRoomService(db: Db, opts: RoomServiceOptions) {
   }
 
   async function getRoomState(roomId: string): Promise<PublicRoomState> {
-    const [room] = await db.select().from(rooms).where(eq(rooms.id, roomId)).limit(1);
-    if (!room) throw new DomainError('ROOM_NOT_FOUND', 'ROOM introuvable.');
-    return toPublicRoomState(room, await listPlayers(roomId), opts.maxPlayersPerRoom);
+    return toPublicRoomState(await loadSnapshot(roomId), opts.maxPlayersPerRoom);
+  }
+
+  async function getPrivateState(playerId: string): Promise<PrivatePlayerState> {
+    const [player] = await db.select().from(players).where(eq(players.id, playerId)).limit(1);
+    if (!player) throw new DomainError('NOT_FOUND', 'Joueur introuvable.');
+    const own = await db.select().from(songSelections).where(eq(songSelections.ownerPlayerId, playerId));
+    return toPrivatePlayerState(player, own);
   }
 
   async function getRoomPreview(code: string): Promise<RoomPreview> {
     const room = await findActiveRoomByCode(code);
     if (!room) throw new DomainError('ROOM_NOT_FOUND', 'Aucune ROOM ouverte avec ce code.');
     return toRoomPreview(room, activeCount(await listPlayers(room.id)));
+  }
+
+  async function bumpVersion(tx: Pick<Db, 'update'>, roomId: string): Promise<void> {
+    await tx
+      .update(rooms)
+      .set({ version: sql`${rooms.version} + 1`, lastActivityAt: new Date() })
+      .where(eq(rooms.id, roomId));
   }
 
   /** Met à jour la présence. Sans effet sur un joueur exclu ou parti. Renvoie true si l'état a changé. */
@@ -163,15 +224,63 @@ export function createRoomService(db: Db, opts: RoomServiceOptions) {
         )
         .returning();
       if (!updated) return false;
-      await tx
-        .update(rooms)
-        .set({ version: sql`${rooms.version} + 1`, lastActivityAt: new Date() })
-        .where(eq(rooms.id, updated.roomId));
+      await bumpVersion(tx, updated.roomId);
       return true;
     });
   }
 
-  /** Commande MDJ : ferme les inscriptions (LOBBY → SELECTION). Minimum de joueurs vérifié ici. */
+  /** Modifie le pseudo avant le lancement. */
+  async function updateNickname(roomId: string, playerId: string, nickname: string): Promise<void> {
+    const key = nicknameKey(nickname);
+    await db.transaction(async (tx) => {
+      const [room] = await tx.select().from(rooms).where(eq(rooms.id, roomId)).limit(1).for('update');
+      if (!room) throw new DomainError('ROOM_NOT_FOUND', 'ROOM introuvable.');
+      assertPreLaunch(room, 'Le pseudo ne peut plus être modifié.');
+      const list = await tx.select().from(players).where(eq(players.roomId, roomId));
+      if (list.some((p) => p.id !== playerId && isActivePlayer(p) && p.nicknameKey === key)) {
+        throw new DomainError('NICKNAME_TAKEN', 'Ce pseudo est déjà pris dans cette ROOM.');
+      }
+      await tx.update(players).set({ nickname, nicknameKey: key }).where(eq(players.id, playerId));
+      await bumpVersion(tx, roomId);
+    });
+  }
+
+  /** Commande MDJ : réglages de la partie, modifiables jusqu'au lancement. */
+  async function updateSettings(roomId: string, actorPlayerId: string, patch: RoomSettingsPatch): Promise<void> {
+    await db.transaction(async (tx) => {
+      const [room] = await tx.select().from(rooms).where(eq(rooms.id, roomId)).limit(1).for('update');
+      if (!room) throw new DomainError('ROOM_NOT_FOUND', 'ROOM introuvable.');
+      if (room.hostPlayerId !== actorPlayerId) throw new DomainError('FORBIDDEN', 'Réservé au MDJ.');
+      assertPreLaunch(room, 'Les réglages sont figés après le lancement.');
+      const current = parseStoredSettings(room.settings);
+      // Le tirage Malicieux a lieu à la fermeture des inscriptions : on ne peut plus le changer ensuite.
+      if (patch.malicious !== undefined && patch.malicious !== current.malicious && room.status !== 'LOBBY') {
+        throw new DomainError('INVALID_STATE', 'Le mode Malicieux se règle avant la fermeture des inscriptions.');
+      }
+      const next = roomSettingsSchema.parse({ ...current, ...patch });
+      await tx.update(rooms).set({ settings: next }).where(eq(rooms.id, roomId));
+      if (room.status === 'SELECTION' && next.songsPerPlayer !== current.songsPerPlayer) {
+        await tx
+          .update(players)
+          .set({
+            requiredSongCount: sql`${next.songsPerPlayer} + CASE WHEN ${players.isMaliciousBonusSelected} THEN 1 ELSE 0 END`,
+          })
+          .where(and(eq(players.roomId, roomId), ne(players.status, 'EXCLUDED')));
+      }
+      await tx.insert(roomEvents).values({
+        roomId,
+        actorPlayerId,
+        eventType: 'room.settings_updated',
+        payload: { ...patch },
+      });
+      await bumpVersion(tx, roomId);
+    });
+  }
+
+  /**
+   * Commande MDJ : ferme les inscriptions (LOBBY → SELECTION). Minimum de joueurs vérifié ici.
+   * Fixe le nombre de musiques de chaque joueur et effectue le tirage Malicieux (GAME_RULES §4).
+   */
   async function closeRegistration(roomId: string, actorPlayerId: string): Promise<void> {
     await db.transaction(async (tx) => {
       const [room] = await tx.select().from(rooms).where(eq(rooms.id, roomId)).limit(1).for('update');
@@ -180,23 +289,36 @@ export function createRoomService(db: Db, opts: RoomServiceOptions) {
         throw new DomainError('FORBIDDEN', 'Seul le MDJ peut fermer les inscriptions.');
       }
       if (room.status !== 'LOBBY') throw new DomainError('INVALID_STATE', 'Les inscriptions sont déjà fermées.');
-      const list = await tx.select().from(players).where(eq(players.roomId, roomId));
-      const count = activeCount(list);
-      if (count < MIN_PLAYERS) {
+      const list = (await tx.select().from(players).where(eq(players.roomId, roomId))).filter(isActivePlayer);
+      if (list.length < MIN_PLAYERS) {
         throw new DomainError(
           'NOT_ENOUGH_PLAYERS',
-          `Il faut au moins ${MIN_PLAYERS} joueurs (actuellement ${count}).`,
+          `Il faut au moins ${MIN_PLAYERS} joueurs (actuellement ${list.length}).`,
         );
+      }
+      const settings = parseStoredSettings(room.settings);
+      const drawn = new Set(
+        settings.malicious ? sample(list.map((p) => p.id), maliciousDrawCount(list.length), rand) : [],
+      );
+      for (const p of list) {
+        await tx
+          .update(players)
+          .set({
+            isMaliciousBonusSelected: drawn.has(p.id),
+            requiredSongCount: settings.songsPerPlayer + (drawn.has(p.id) ? 1 : 0),
+          })
+          .where(eq(players.id, p.id));
       }
       await tx
         .update(rooms)
         .set({ status: 'SELECTION', version: sql`${rooms.version} + 1`, lastActivityAt: new Date() })
         .where(eq(rooms.id, roomId));
+      // Journal : nombre de joueurs tirés seulement (l'identité reste privée).
       await tx.insert(roomEvents).values({
         roomId,
         actorPlayerId,
         eventType: 'room.registration_closed',
-        payload: { playerCount: count },
+        payload: { playerCount: list.length, maliciousDrawn: drawn.size },
       });
     });
   }
@@ -205,10 +327,15 @@ export function createRoomService(db: Db, opts: RoomServiceOptions) {
     createRoom,
     joinRoom,
     authenticate,
+    loadSnapshot,
     getRoomState,
+    getPrivateState,
     getRoomPreview,
     setPresence,
+    updateNickname,
+    updateSettings,
     closeRegistration,
+    listPlayers,
   };
 }
 

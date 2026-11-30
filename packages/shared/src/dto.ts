@@ -1,3 +1,7 @@
+import type { OwnSelection } from './catalog.js';
+import type { CompositionItem } from './cosmetics.js';
+import type { RoomSettings } from './settings.js';
+
 /**
  * DTO publics échangés avec les clients. Ils sont construits explicitement côté serveur :
  * ne jamais sérialiser directement une ligne de base de données.
@@ -26,6 +30,11 @@ export interface PublicPlayer {
   isHost: boolean;
   connected: boolean;
   status: PlayerStatus;
+  /** URL de la photo (capacité non devinable) ou null si pas encore envoyée. */
+  photoUrl: string | null;
+  composition: CompositionItem[];
+  /** Sélection complète (aucun nombre exposé : il révélerait le bonus Malicieux). */
+  selectionComplete: boolean;
 }
 
 export interface PublicRoomState {
@@ -34,8 +43,17 @@ export interface PublicRoomState {
   registrationOpen: boolean;
   minPlayers: number;
   maxPlayers: number;
+  settings: RoomSettings;
   players: PublicPlayer[];
   version: number;
+}
+
+/** État privé d'un joueur : envoyé uniquement à ce joueur. */
+export interface PrivatePlayerState {
+  playerId: string;
+  requiredSongCount: number;
+  maliciousBonus: boolean;
+  selections: OwnSelection[];
 }
 
 /** Infos minimales renvoyées avant inscription (GET /api/rooms/:code). */

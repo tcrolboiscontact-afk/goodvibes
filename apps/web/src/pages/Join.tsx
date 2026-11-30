@@ -37,7 +37,7 @@ export function JoinPage() {
     try {
       const res = await api.joinRoom(code, parsed.data);
       sessions.set(code, { playerId: res.playerId, token: res.token! });
-      navigate(`/room/${code}`);
+      navigate(`/room/${code}/profil`);
     } catch (err) {
       setError(err instanceof ApiRequestError ? err.message : 'Une erreur est survenue.');
     } finally {

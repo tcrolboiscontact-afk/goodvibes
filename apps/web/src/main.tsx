@@ -4,7 +4,9 @@ import { BrowserRouter, Route, Routes } from 'react-router';
 import './index.css';
 import { HomePage } from './pages/Home.js';
 import { JoinPage } from './pages/Join.js';
-import { LobbyPage } from './pages/Lobby.js';
+import { ProfilePage } from './pages/Profile.js';
+import { RoomHome } from './pages/RoomHome.js';
+import { RoomLayout } from './pages/RoomLayout.js';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('#root manquant');
@@ -15,7 +17,10 @@ createRoot(root).render(
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/r/:code" element={<JoinPage />} />
-        <Route path="/room/:code" element={<LobbyPage />} />
+        <Route path="/room/:code" element={<RoomLayout />}>
+          <Route index element={<RoomHome />} />
+          <Route path="profil" element={<ProfilePage />} />
+        </Route>
         <Route path="*" element={<HomePage />} />
       </Routes>
     </BrowserRouter>

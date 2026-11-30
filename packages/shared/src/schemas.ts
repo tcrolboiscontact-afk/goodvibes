@@ -18,6 +18,8 @@ export const roomCodeSchema = z
 export const createRoomBodySchema = z.object({ nickname: nicknameSchema }).strict();
 export const joinRoomBodySchema = z.object({ nickname: nicknameSchema }).strict();
 
+export const updateProfileBodySchema = z.object({ nickname: nicknameSchema }).strict();
+
 export const uuidSchema = z.string().uuid();
 
 /** Jeton de reconnexion : base64url de 32 octets → 43 caractères. */

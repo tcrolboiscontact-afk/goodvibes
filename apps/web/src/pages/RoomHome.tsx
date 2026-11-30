@@ -1,0 +1,107 @@
+import { useState } from 'react';
+import { Link } from 'react-router';
+import { PlayerList } from '../components/PlayerList.js';
+import { QrCode } from '../components/QrCode.js';
+import { SelectionPanel } from '../components/SelectionPanel.js';
+import { SettingsPanel } from '../components/SettingsPanel.js';
+import { Button, Card, Notice, Title } from '../components/ui.js';
+import { useRoom } from './RoomLayout.js';
+
+/** Écran principal d'une ROOM avant lancement : lobby (LOBBY) puis sélection (SELECTION). */
+export function RoomHome() {
+  const room = useRoom();
+  const { code, session, state, privateState, me, isHost } = room;
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const joinUrl = `${window.location.origin}/r/${code}`;
+
+  if (!state) return <Notice>Chargement…</Notice>;
+
+  const playerCount = state.players.length;
+  const canClose = isHost && state.registrationOpen && playerCount >= state.minPlayers;
+
+  async function onClose() {
+    setBusy(true);
+    setActionError(null);
+    const res = await room.socket.closeRegistration();
+    if (!res.ok) setActionError(res.message);
+    setBusy(false);
+  }
+
+  async function onCopy() {
+    try {
+      await navigator.clipboard.writeText(joinUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  return (
+    <>
+      <Title subtitle={isHost ? 'Tu es le maître du jeu' : me ? `Connecté en tant que ${me.nickname}` : undefined}>
+        ROOM <span className="font-mono tracking-widest">{code}</span>
+      </Title>
+
+      {me && !me.photoUrl && (
+        <Notice tone="error">
+          La photo est obligatoire.{' '}
+          <Link to="profil" className="underline">
+            Ajouter ma photo
+          </Link>
+        </Notice>
+      )}
+      {me?.photoUrl && (
+        <Link to="profil" className="text-sm text-muted underline">
+          Modifier mon pseudo, ma photo, mes accessoires
+        </Link>
+      )}
+
+      {state.status === 'LOBBY' && (
+        <Card className="flex flex-col items-center gap-3">
+          <QrCode value={joinUrl} label={`QR code pour rejoindre la ROOM ${code}`} />
+          <p className="font-mono text-3xl tracking-[0.3em]">{code}</p>
+          <button type="button" onClick={onCopy} className="min-h-11 text-sm text-muted underline">
+            {copied ? 'Lien copié' : 'Copier le lien d’invitation'}
+          </button>
+        </Card>
+      )}
+
+      {state.status === 'SELECTION' && privateState && (
+        <SelectionPanel code={code} session={session} privateState={privateState} onChange={room.setPrivateState} />
+      )}
+
+      {(state.status === 'LOBBY' || state.status === 'SELECTION') && (
+        <SettingsPanel code={code} session={session} settings={state.settings} status={state.status} editable={isHost} />
+      )}
+
+      {state.status !== 'LOBBY' && state.status !== 'SELECTION' && (
+        <Notice>La partie a commencé.</Notice>
+      )}
+
+      <Card>
+        <h2 className="mb-3 text-sm font-medium text-muted">
+          Joueurs ({playerCount} · minimum {state.minPlayers})
+        </h2>
+        <PlayerList players={state.players} meId={session.playerId} showSelection={state.status === 'SELECTION'} />
+      </Card>
+
+      {isHost && state.registrationOpen && (
+        <div className="flex flex-col gap-2">
+          {actionError && <Notice tone="error">{actionError}</Notice>}
+          {!canClose && (
+            <p className="text-center text-sm text-muted">
+              Encore {Math.max(0, state.minPlayers - playerCount)} joueur(s) pour pouvoir fermer les inscriptions.
+            </p>
+          )}
+          <Button onClick={onClose} disabled={!canClose || room.status !== 'connected'} busy={busy}>
+            Fermer les inscriptions
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}

@@ -1,15 +1,22 @@
-import type { AckResponse, ClientToServerEvents, PublicRoomState, ServerToClientEvents } from '@musicover/shared';
+import type {
+  AckResponse,
+  ClientToServerEvents,
+  PrivatePlayerState,
+  PublicRoomState,
+  ServerToClientEvents,
+} from '@musicover/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import type { StoredSession } from './session.js';
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'unauthorized';
 
-type RoomSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
+export type RoomSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
-/** Connexion temps réel à la ROOM : état public du lobby + statut de connexion. */
+/** Connexion temps réel à la ROOM : état public, état privé du joueur et statut de connexion. */
 export function useRoomSocket(code: string, session: StoredSession | null) {
   const [state, setState] = useState<PublicRoomState | null>(null);
+  const [privateState, setPrivateState] = useState<PrivatePlayerState | null>(null);
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
   const socketRef = useRef<RoomSocket | null>(null);
 
@@ -34,26 +41,32 @@ export function useRoomSocket(code: string, session: StoredSession | null) {
       // Ignore un état plus ancien reçu en retard.
       setState((prev) => (prev && prev.version > s.version ? prev : s));
     });
+    socket.on('player.private', setPrivateState);
     return () => {
       socket.disconnect();
       socketRef.current = null;
     };
   }, [code, session]);
 
-  const closeRegistration = useCallback(
-    () =>
+  const emitWithAck = useCallback(
+    (send: (socket: RoomSocket, cb: (err: Error | null, res?: AckResponse) => void) => void) =>
       new Promise<AckResponse>((resolve) => {
         const socket = socketRef.current;
         if (!socket?.connected) {
           resolve({ ok: false, error: 'NETWORK', message: 'Connexion perdue, réessaie.' });
           return;
         }
-        socket.timeout(10_000).emit('room.close_registration', (err: Error | null, res?: AckResponse) => {
-          resolve(err || !res ? { ok: false, error: 'TIMEOUT', message: 'Le serveur ne répond pas.' } : res);
-        });
+        send(socket, (err, res) =>
+          resolve(err || !res ? { ok: false, error: 'TIMEOUT', message: 'Le serveur ne répond pas.' } : res),
+        );
       }),
     [],
   );
 
-  return { state, status, closeRegistration };
+  const closeRegistration = useCallback(
+    () => emitWithAck((s, cb) => s.timeout(10_000).emit('room.close_registration', cb)),
+    [emitWithAck],
+  );
+
+  return { state, privateState, setPrivateState, status, closeRegistration, emitWithAck, socketRef };
 }

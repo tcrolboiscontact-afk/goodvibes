@@ -4,3 +4,8 @@ export * from './events.js';
 export * from './nickname.js';
 export * from './roomCode.js';
 export * from './schemas.js';
+export * from './catalog.js';
+export * from './cosmetics.js';
+export * from './photo.js';
+export * from './settings.js';
+export * from './random.js';
