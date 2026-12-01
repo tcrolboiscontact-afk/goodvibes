@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { AccessoryEditor } from '../components/AccessoryEditor.js';
 import { AccountStatsPanel } from '../components/AccountStatsPanel.js';
 import { Avatar } from '../components/Avatar.js';
+import { InstallAppCard } from '../components/InstallAppCard.js';
 import { SiteHeader } from '../components/SiteHeader.js';
 import { PhotoCropper } from '../components/PhotoCropper.js';
 import { Button, Card, Notice, Screen, Tabs, TextField, Title } from '../components/ui.js';
@@ -216,7 +217,8 @@ export function AccountPage() {
       )}
 
       {tab === 'compte' && (
-        <div role="tabpanel" id="panel-compte" aria-labelledby="tab-compte" className="max-w-2xl">
+        <div role="tabpanel" id="panel-compte" aria-labelledby="tab-compte" className="flex max-w-2xl flex-col gap-4">
+          <InstallAppCard />
           <Card className="flex flex-col gap-3 text-sm">
             <h2 className="font-medium">Ce qui est conservé</h2>
             <p className="text-muted">

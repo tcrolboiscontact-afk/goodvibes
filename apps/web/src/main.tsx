@@ -5,6 +5,7 @@ import './index.css';
 import './cosmetics.css';
 import { InvitationBanner } from './components/InvitationBanner.js';
 import { FriendsProvider } from './lib/friends.js';
+import { setupInstallApp } from './lib/installApp.js';
 import { AccountPage } from './pages/Account.js';
 import { AddFriendPage } from './pages/AddFriend.js';
 import { FriendProfilePage } from './pages/FriendProfile.js';
@@ -15,6 +16,8 @@ import { PrivacyPage, TermsPage } from './pages/Legal.js';
 import { ProfilePage } from './pages/Profile.js';
 import { RoomHome } from './pages/RoomHome.js';
 import { RoomLayout } from './pages/RoomLayout.js';
+
+setupInstallApp();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('#root manquant');

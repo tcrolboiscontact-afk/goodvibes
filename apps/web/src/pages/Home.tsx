@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { SiteHeader } from '../components/SiteHeader.js';
 import { GoogleSignIn, LegalLinks } from '../components/GoogleSignIn.js';
 import { accountApi, useAccount } from '../lib/account.js';
+import { InstallAppCard } from '../components/InstallAppCard.js';
 import { Button, Card, Notice, Screen, TextField } from '../components/ui.js';
 import { api, ApiRequestError } from '../lib/api.js';
 import { sessions } from '../lib/session.js';
@@ -252,6 +253,7 @@ export function HomePage() {
         <Button type="button" onClick={openPlay} className="md:max-w-sm">
           Lancer une partie
         </Button>
+        <InstallAppCard className="w-full md:max-w-sm" />
         <LegalLinks />
       </footer>
     </Screen>

@@ -231,7 +231,20 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
   if (config.webDistDir) {
     const root = resolve(config.webDistDir);
     if (existsSync(root)) {
-      await app.register(fastifyStatic, { root, wildcard: false });
+      await app.register(fastifyStatic, {
+        root,
+        wildcard: false,
+        // Appli installable : le service worker, le manifeste et les pages sont toujours
+        // revérifiés, pour qu'une mise à jour du site ne reste jamais bloquée sur un téléphone.
+        // Les fichiers de assets/ portent une empreinte dans leur nom (Vite) : cache long sans risque.
+        cacheControl: false,
+        setHeaders(res, path) {
+          const p = path.replaceAll('\\', '/');
+          if (p.includes('/assets/')) res.setHeader('cache-control', 'public, max-age=31536000, immutable');
+          else if (/(?:sw\.js|\.html|\.webmanifest)$/.test(p)) res.setHeader('cache-control', 'no-cache');
+          else res.setHeader('cache-control', 'public, max-age=0');
+        },
+      });
       app.setNotFoundHandler((req, reply) => {
         if (req.method === 'GET' && !req.url.startsWith('/api/') && !req.url.startsWith('/socket.io/')) {
           return reply.sendFile('index.html');
