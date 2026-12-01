@@ -99,7 +99,7 @@ export function HomePage() {
         <section className="flex flex-col items-center gap-8 pt-4 text-center lg:items-start lg:text-left">
           <div className="flex flex-col items-center gap-3 lg:items-start">
             <Equalizer />
-            <h1 className="mc-gradient-text text-5xl font-black tracking-tight lg:text-7xl">Musicover</h1>
+            <h1 className="mc-gradient-text text-5xl font-black tracking-tight lg:text-7xl">Goodvibes</h1>
             <p className="text-xl font-semibold lg:text-2xl">À qui appartient cette musique ?</p>
             <p className="max-w-sm text-muted lg:text-lg">
               Chacun glisse ses sons en secret. À vous de deviner qui écoute quoi.

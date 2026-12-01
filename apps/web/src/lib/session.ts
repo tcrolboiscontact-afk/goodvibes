@@ -1,4 +1,4 @@
-/** Session joueur conservée localement, une par code de ROOM. Jamais envoyée ailleurs qu'au serveur Musicover. */
+/** Session joueur conservée localement, une par code de ROOM. Jamais envoyée ailleurs qu'au serveur Goodvibes. */
 export interface StoredSession {
   playerId: string;
   token: string;

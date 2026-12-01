@@ -250,6 +250,10 @@ export const users = pgTable('users', {
   email: varchar('email', { length: 320 }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   lastLoginAt: timestamp('last_login_at', { withTimezone: true }).notNull().defaultNow(),
+  /** Code ami unique (8 caractères), partagé pour s'ajouter en ami (demande de Tim, 01/12/2026). */
+  friendCode: varchar('friend_code', { length: 12 }).notNull().unique(),
+  /** Dernière activité (présence « en ligne » vue par les amis). */
+  lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
 });
 
 /** Profil par défaut du compte : prérempli en rejoignant une ROOM, modifiable à tout moment. */
@@ -361,6 +365,50 @@ export const userAchievements = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.achievementKey] })],
 );
 
+/**
+ * Amitiés (demande de Tim, 01/12/2026) : une demande (PENDING) devient une amitié (ACCEPTED)
+ * quand le destinataire l'accepte. Une seule ligne par paire, dans un sens ou dans l'autre.
+ */
+export const friendships = pgTable(
+  'friendships',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    requesterId: uuid('requester_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    addresseeId: uuid('addressee_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    status: varchar('status', { length: 10 }).$type<'PENDING' | 'ACCEPTED'>().notNull().default('PENDING'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    respondedAt: timestamp('responded_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('friendships_pair_uq').on(sql`least(${t.requesterId}, ${t.addresseeId})`, sql`greatest(${t.requesterId}, ${t.addresseeId})`),
+    index('friendships_addressee_idx').on(t.addresseeId),
+  ],
+);
+
+/** Invitation d'un ami dans une ROOM : supprimée avec la ROOM, expire après quelques minutes. */
+export const roomInvitations = pgTable(
+  'room_invitations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    roomId: uuid('room_id')
+      .notNull()
+      .references(() => rooms.id, { onDelete: 'cascade' }),
+    fromUserId: uuid('from_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    toUserId: uuid('to_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [uniqueIndex('room_invitations_room_to_uq').on(t.roomId, t.toUserId), index('room_invitations_to_idx').on(t.toUserId)],
+);
+
 export const schema = {
   rooms,
   players,
@@ -377,8 +425,11 @@ export const schema = {
   userGames,
   userGameSongs,
   userAchievements,
+  friendships,
+  roomInvitations,
 };
 export type UserRow = typeof users.$inferSelect;
+export type FriendshipRow = typeof friendships.$inferSelect;
 export type UserGameRow = typeof userGames.$inferSelect;
 export type UserGameSongRow = typeof userGameSongs.$inferSelect;
 export type UserProfileRow = typeof userProfiles.$inferSelect;

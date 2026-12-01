@@ -1,4 +1,4 @@
-import { nicknameSchema } from '@musicover/shared';
+import { formatFriendCode, nicknameSchema } from '@musicover/shared';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { AccessoryEditor } from '../components/AccessoryEditor.js';
@@ -82,14 +82,13 @@ export function AccountPage() {
           {error && <Notice tone="error">{error}</Notice>}
           <Card className="flex flex-col gap-3">
             <p className="text-sm">
-              Retrouve ton pseudo, ta photo et tes accessoires à chaque partie. Suis tes stats et débloque des succès. Rien de public.
-          </p>
+              Retrouve ton pseudo, ta photo et tes accessoires à chaque partie. Suis tes stats et débloque des succès.
+              Rien de public.
+            </p>
             {googleEnabled ? (
               <>
                 <GoogleSignIn />
-                <p className="text-xs text-muted">
-                  Pas de compte ? Il est créé à ta première connexion.
-                </p>
+                <p className="text-xs text-muted">Pas de compte ? Il est créé à ta première connexion.</p>
               </>
             ) : (
               <Notice>La connexion Google n’est pas encore activée sur ce serveur.</Notice>
@@ -107,9 +106,22 @@ export function AccountPage() {
   return (
     <Screen width="wide">
       {header}
-      <div className="flex flex-col items-center gap-4 md:flex-row md:gap-6">
-        <Avatar nickname={account.nickname} photoUrl={account.photoUrl} composition={account.composition} size={120} />
-        <div className="flex flex-col items-center gap-2 md:items-start">
+      <div className="flex items-center gap-4 md:gap-6">
+        <Avatar
+          nickname={account.nickname}
+          photoUrl={account.photoUrl}
+          composition={account.composition}
+          size={72}
+          className="shrink-0 md:hidden"
+        />
+        <Avatar
+          nickname={account.nickname}
+          photoUrl={account.photoUrl}
+          composition={account.composition}
+          size={120}
+          className="hidden shrink-0 md:block"
+        />
+        <div className="flex min-w-0 flex-col items-start gap-2">
           <Title subtitle={account.email ?? undefined}>Mon compte</Title>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xl">
@@ -117,6 +129,12 @@ export function AccountPage() {
             </span>
             <TitleTag titleKey={account.equipped.title} size="sm" />
           </div>
+          <Link to="/amis" className="text-sm text-muted">
+            Code ami{' '}
+            <span className="font-mono font-semibold tracking-widest text-fg">
+              {formatFriendCode(account.friendCode)}
+            </span>
+          </Link>
         </div>
       </div>
       {error && <Notice tone="error">{error}</Notice>}
@@ -130,7 +148,12 @@ export function AccountPage() {
       )}
 
       {(tab === 'succes' || tab === 'style') && (
-        <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="grid items-start gap-6 lg:grid-cols-2">
+        <div
+          role="tabpanel"
+          id={`panel-${tab}`}
+          aria-labelledby={`tab-${tab}`}
+          className="grid items-start gap-6 lg:grid-cols-2"
+        >
           <Wardrobe
             key={`garde-robe-${statsKey}`}
             view={tab === 'style' ? 'wardrobe' : 'achievements'}
@@ -192,9 +215,9 @@ export function AccountPage() {
             <h2 className="font-medium">Ce qui est conservé</h2>
             <p className="text-muted">
               Ton identifiant Google, ton e-mail, ton pseudo, ta photo et tes accessoires par défaut, tes succès et ta
-              garde-robe, ainsi que l’historique de tes parties terminées (ton score, ton rang, tes votes et les morceaux que tu as apportés,
-              rien sur les autres joueurs), tant que le compte existe. Les photos utilisées dans une ROOM sont des
-              copies supprimées avec la ROOM.
+              garde-robe, ainsi que l’historique de tes parties terminées (ton score, ton rang, tes votes et les
+              morceaux que tu as apportés, rien sur les autres joueurs), tant que le compte existe. Les photos utilisées
+              dans une ROOM sont des copies supprimées avec la ROOM.
             </p>
             <Button
               variant="secondary"

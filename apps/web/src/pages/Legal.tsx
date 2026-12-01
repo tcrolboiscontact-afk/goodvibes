@@ -51,8 +51,8 @@ export function TermsPage() {
     <LegalLayout title="Conditions générales d’utilisation">
       <S title="1. Objet">
         <p>
-          Musicover est un jeu musical gratuit, à jouer à plusieurs dans un même lieu, depuis un navigateur web. Les
-          présentes conditions encadrent l’utilisation du site et du jeu. En utilisant Musicover, en invité comme avec
+          Goodvibes est un jeu musical gratuit, à jouer à plusieurs dans un même lieu, depuis un navigateur web. Les
+          présentes conditions encadrent l’utilisation du site et du jeu. En utilisant Goodvibes, en invité comme avec
           un compte, tu les acceptes.
         </p>
       </S>
@@ -82,7 +82,8 @@ export function TermsPage() {
       <S title="4. Le compte">
         <p>
           Le compte garde ton pseudo, ta photo et tes accessoires par défaut, ainsi que l’historique de tes parties
-          terminées pour tes statistiques. Tu peux effacer ton historique ou supprimer ton compte à tout moment depuis
+          terminées pour tes statistiques. Tu peux ajouter des amis avec leur code : ils voient alors ta présence, tes
+          statistiques et tes succès. Tu peux effacer ton historique ou supprimer ton compte à tout moment depuis
           la page « Mon compte » ; la suppression est définitive. Tu es responsable de l’accès à ton compte Google.
         </p>
       </S>
@@ -117,7 +118,7 @@ export function TermsPage() {
         <p>
           La recherche de morceaux, les pochettes et les extraits proviennent du catalogue d’Apple (Apple Music /
           iTunes). Les extraits sont lus sur l’appareil du maître du jeu et, en mode téléphones seuls, sur les téléphones des joueurs, dans le cadre d’une partie privée.
-          Les droits sur les morceaux, pochettes et marques appartiennent à leurs titulaires ; Musicover n’est ni
+          Les droits sur les morceaux, pochettes et marques appartiennent à leurs titulaires ; Goodvibes n’est ni
           affilié à Apple ni approuvé par Apple. Les extraits ne doivent pas être enregistrés ni rediffusés.
         </p>
       </S>
@@ -173,7 +174,7 @@ export function PrivacyPage() {
 
       <S title="1. Responsable du traitement">
         <p>
-          {LEGAL.publisher}, éditeur de Musicover. Contact pour toute question ou demande : <Mail />.
+          {LEGAL.publisher}, éditeur de Goodvibes. Contact pour toute question ou demande : <Mail />.
         </p>
       </S>
 
@@ -205,6 +206,10 @@ export function PrivacyPage() {
             l’historique de tes parties terminées : score, rang, bonnes réponses, titres obtenus et morceaux apportés.
             Rien n’est conservé sur les autres joueurs de la partie.
           </li>
+          <li>
+            tes amis : ton code ami, tes demandes d’amis, ta dernière activité (pour afficher « en ligne ») et les
+            invitations reçues dans une partie.
+          </li>
         </List>
         <p>
           <strong>Données techniques</strong> : adresse IP et informations de connexion, utilisées pour faire
@@ -232,6 +237,7 @@ export function PrivacyPage() {
             compte, photo, accessoires et historique. Tu peux aussi effacer seulement ton historique.
           </li>
           <li>Session de connexion : 30 jours, ou jusqu’à la déconnexion.</li>
+          <li>Invitation dans une partie : 15 minutes au plus.</li>
         </List>
       </S>
 
@@ -241,7 +247,12 @@ export function PrivacyPage() {
             Les autres joueurs de ta ROOM voient ton pseudo et ta photo. Tes votes et tes morceaux restent secrets
             jusqu’à la révélation de chaque manche.
           </li>
-          <li>Personne d’autre n’a accès à ton compte ou à tes statistiques : il n’y a pas de profil public.</li>
+          <li>
+            Tes amis, et eux seuls, voient ton pseudo, ta photo, ton titre, si tu es en ligne ou en partie (avec le code
+            de la ROOM), tes statistiques et tes succès. Ils ne voient ni ton e-mail ni ton historique détaillé. Retirer
+            un ami coupe cet accès aussitôt.
+          </li>
+          <li>Il n’y a pas de profil public : sans être ton ami, personne n’accède à ton compte.</li>
           <li>
             Prestataires techniques : l’hébergeur du site (Render, serveurs en Europe, à Francfort), la base de données
             (Neon), Google pour la connexion, et Apple, dont les serveurs fournissent la recherche de morceaux, les
@@ -254,7 +265,7 @@ export function PrivacyPage() {
 
       <S title="6. Cookies et stockage local">
         <p>
-          Musicover n’utilise que des éléments strictement nécessaires au fonctionnement, sans mesure d’audience ni
+          Goodvibes n’utilise que des éléments strictement nécessaires au fonctionnement, sans mesure d’audience ni
           publicité :
         </p>
         <List>

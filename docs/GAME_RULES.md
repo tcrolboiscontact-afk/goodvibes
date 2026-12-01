@@ -1,4 +1,4 @@
-# Règles de jeu --- Musicover
+# Règles de jeu --- Goodvibes
 
 Ce document est la référence des règles métier. Les calculs doivent être
 implémentés côté serveur et couverts par des tests unitaires.

@@ -1,4 +1,4 @@
-# Game Design --- Musicover
+# Game Design --- Goodvibes
 
 ## 1. Acteurs
 
@@ -63,6 +63,15 @@ l'historique est effacé (la suppression du compte efface tout). Un succès
 déjà rempli par un historique antérieur est débloqué à la première visite
 de la page. Liste, seuils, raretés et styles : PROPOSITION
 (`packages/shared/src/achievements.ts`).
+
+Amis (demande de Tim, 01/12/2026) : chaque compte a un code ami de 8
+caractères (page « Amis », lien de partage `/ami/CODE`). Une demande
+acceptée rend deux comptes amis ; deux demandes croisées suffisent. La
+liste d'amis montre qui est en partie (avec le code de la ROOM), en ligne
+(activité dans les 90 dernières secondes) ou hors ligne, et donne accès à
+leurs statistiques et succès. Dans le lobby, un joueur connecté peut
+inviter ses amis : l'invité voit un bandeau « X t'invite dans sa partie »
+(15 min) et rejoint en un geste. Les invités sans compte n'ont pas d'amis.
 
 PROPOSITION : en rejoignant une ROOM avec un compte, le pseudo et la photo
 du compte sont préremplis et restent modifiables pour la partie sans

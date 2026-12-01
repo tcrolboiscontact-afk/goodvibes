@@ -1,4 +1,4 @@
-# UX / UI --- Musicover
+# UX / UI --- Goodvibes
 
 ## 1. Principes
 
@@ -123,6 +123,20 @@ une colonne fine d'icônes discrètes pour les commandes MDJ (infobulle,
 confirmation des actions destructrices) ; à droite le classement en grand
 avec hiérarchie (podium or, argent, bronze). Dans le lobby : code de salle
 et QR code bien visibles. C'est lui qui diffuse la musique.
+
+## 8 bis bis bis. Amis (demande de Tim, 01/12/2026)
+
+-   Lien « Amis » dans l'en-tête, avec une pastille (demandes reçues +
+    invitations).
+-   Page `/amis` : demandes reçues, liste d'amis (pastille de présence,
+    « Rejoindre » si sa ROOM est ouverte, ligne cliquable vers son profil),
+    code ami avec bouton de partage, ajout par code, demandes envoyées.
+-   Profil d'un ami `/amis/:id` : onglets Stats et Succès, en lecture
+    seule ; « Retirer de mes amis ».
+-   Lobby : carte « Inviter des amis » (Inviter, Invité, Déjà là).
+-   Bandeau d'invitation en bas de l'écran hors partie : « Plus tard » ou
+    « Rejoindre ».
+-   Rafraîchissement toutes les 30 s tant que la page est visible.
 
 ## 8 bis bis. Succès et cosmétiques de pseudo
 

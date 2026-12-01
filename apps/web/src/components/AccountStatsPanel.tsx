@@ -34,7 +34,12 @@ function Tile({ label, value, hint }: { label: string; value: string; hint?: str
 }
 
 /** Statistiques de toutes les parties terminées du compte (demande de Tim, 01/12/2026). */
-export function AccountStatsPanel() {
+/** `source` : par défaut les stats du compte connecté ; sinon celles d'un ami (profil d'ami). */
+export function AccountStatsPanel({
+  source = accountApi.stats,
+  friend,
+}: { source?: () => Promise<AccountStats>; friend?: string } = {}) {
+  const heading = friend ? 'Statistiques' : 'Mes statistiques';
   const [stats, setStats] = useState<AccountStats | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -43,7 +48,7 @@ export function AccountStatsPanel() {
     setLoading(true);
     setError(null);
     try {
-      setStats(await accountApi.stats());
+      setStats(await source());
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -70,10 +75,11 @@ export function AccountStatsPanel() {
   if (stats.gamesPlayed === 0) {
     return (
       <Card className="flex flex-col gap-2 text-sm">
-        <h2 className="font-medium">Mes statistiques</h2>
+        <h2 className="font-medium">{heading}</h2>
         <p className="text-muted">
-          Aucune partie terminée pour l’instant. Rejoins une ROOM en étant connecté : à la fin de chaque partie, tes
-          résultats s’ajoutent ici.
+          {friend
+            ? `${friend} n’a pas encore terminé de partie.`
+            : 'Aucune partie terminée pour l’instant. Rejoins une ROOM en étant connecté : à la fin de chaque partie, tes résultats s’ajoutent ici.'}
         </p>
       </Card>
     );
@@ -85,7 +91,7 @@ export function AccountStatsPanel() {
   return (
     <div className="grid items-start gap-6 lg:grid-cols-2">
       <Card className="flex flex-col gap-3 lg:col-span-2">
-        <h2 className="text-sm font-medium">Mes statistiques</h2>
+        <h2 className="text-sm font-medium">{heading}</h2>
         <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-5">
           <Tile
             label="Parties jouées"

@@ -1,4 +1,4 @@
-# Démarrer Musicover sur ton PC
+# Démarrer Goodvibes sur ton PC
 
 Guide pas à pas pour lancer le jeu en local et y jouer depuis des téléphones
 connectés au même wifi. Les commandes se tapent dans PowerShell, dans le dossier
@@ -67,9 +67,9 @@ Apple limite à environ 20 recherches par minute ; en cas de message
 Sans cette étape, le jeu marche en mode invité et le bouton Google est
 caché.
 
-1. Va sur https://console.cloud.google.com, crée un projet « Musicover ».
+1. Va sur https://console.cloud.google.com, crée un projet « Goodvibes ».
 2. **API et services → Écran de consentement OAuth** : type « Externe »,
-   nom de l'application « Musicover », ton e-mail. Champs d'application :
+   nom de l'application « Goodvibes », ton e-mail. Champs d'application :
    `openid`, `email`, `profile` (rien d'autre). En mode « Test », ajoute
    les adresses Google des personnes qui pourront se connecter.
 3. **API et services → Identifiants → Créer des identifiants → ID client

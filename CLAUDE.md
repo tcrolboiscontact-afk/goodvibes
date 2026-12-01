@@ -1,6 +1,6 @@
-# Instructions pour Claude Code --- Musicover
+# Instructions pour Claude Code --- Goodvibes
 
-Tu interviens comme ingénieur logiciel principal sur Musicover. Les
+Tu interviens comme ingénieur logiciel principal sur Goodvibes. Les
 documents Markdown du dépôt sont la référence du produit.
 
 ## Avant chaque tâche

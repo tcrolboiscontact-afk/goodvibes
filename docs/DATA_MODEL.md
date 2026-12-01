@@ -1,4 +1,4 @@
-# Modèle de données --- Musicover
+# Modèle de données --- Goodvibes
 
 Ce document décrit les entités logiques. Les types SQL/ORM exacts seront
 définis après choix de la stack et de la base.
@@ -86,6 +86,21 @@ Ne pas exposer `reconnect_token_hash` au client.
     dans `user_profiles` à chaque état de ROOM et exposés dans le DTO
     joueur (`title`, `nameEffect` : clés seulement, jamais l'identifiant du
     compte).
+
+### Friendship et RoomInvitation (amis, demande de Tim, 01/12/2026)
+
+-   `users.friend_code` : code ami unique de 8 caractères (A-Z, 0-9, affiché
+    `ABCD-EFGH`), tiré au hasard à la création du compte (migration 0006,
+    rempli pour les comptes existants). Plus simple à taper qu'un UUID ;
+    l'identifiant interne reste l'UUID du compte.
+-   `users.last_seen_at` : dernière activité du compte (mise à jour au plus
+    toutes les 20 s), sert à la présence « en ligne » (90 s).
+-   `friendships` : `requester_id`, `addressee_id`, `status` (`PENDING` ou
+    `ACCEPTED`), dates. Une seule ligne par paire (index unique sur
+    min/max des deux identifiants). Supprimée en cascade avec un compte.
+-   `room_invitations` : ROOM, auteur, destinataire, `expires_at` (15 min).
+    Une invitation par ROOM et destinataire ; purgée à expiration, à
+    l'entrée dans la ROOM et avec la ROOM.
 
 ### UserSession
 
@@ -221,6 +236,8 @@ corrections.
     par le MDJ), suppression de toutes les données 24 h après la fermeture
     (tâche périodique toutes les 10 min). Constantes dans
     `packages/shared/src/defaults.ts`.
+-   Invitations entre amis : purgées 15 min après leur envoi (tâche
+    périodique), ou dès que l'invité entre dans la ROOM.
 -   Purge automatique des photos, compositions, sélections, votes,
     événements et données de ROOM.
 -   Les sauvegardes doivent respecter une durée de conservation définie

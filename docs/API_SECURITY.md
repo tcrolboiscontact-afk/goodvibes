@@ -1,4 +1,4 @@
-# API et sécurité --- Musicover
+# API et sécurité --- Goodvibes
 
 ## 1. Principes de sécurité
 
@@ -40,6 +40,19 @@
 -   Statistiques : calculées côté serveur à partir de l'historique du seul
     compte connecté ; aucun identifiant de compte n'apparaît dans les DTO
     de ROOM.
+-   Amis (demande de Tim, 01/12/2026) : `GET /api/friends` (amis,
+    demandes, invitations), `POST /api/friends/requests` (`{code}`, limité
+    à 20/min ; deux demandes croisées = amis directement),
+    `POST /api/friends/requests/:id/accept`, `DELETE
+    /api/friends/requests/:id`, `GET /api/friends/:userId` (stats et succès,
+    403 si pas amis), `GET /api/friends/:userId/photo`, `DELETE
+    /api/friends/:userId`, `DELETE /api/friends/invitations/:id`,
+    `POST /api/rooms/:code/invitations` (compte + joueur de la ROOM, ROOM en
+    LOBBY, destinataire ami ; 409 s'il est déjà dans la ROOM) et
+    `GET /api/rooms/:code/invitations`. Mutations protégées par le jeton
+    CSRF. Un ami ne voit jamais l'e-mail ni l'historique détaillé ; la
+    présence ne révèle que le code de la ROOM (non fermée). Aucun lien
+    joueur ↔ compte n'apparaît dans les DTO de ROOM.
 -   Le jeton de reconnexion de ROOM est inchangé (un compte ne remplace
     pas la session de ROOM).
 -   Connexion depuis une invitation (demande de Tim, 01/12/2026) :

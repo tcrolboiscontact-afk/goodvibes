@@ -1,4 +1,4 @@
-# Plan d'implémentation --- Musicover
+# Plan d'implémentation --- Goodvibes
 
 > **Avancement (30/11/2026)** : phases 1 à 5 réalisées (phase 4 en développement isolé) (lecture des extraits Apple
 > en développement via un élément audio du navigateur MDJ ; MusicKit en phase 4).

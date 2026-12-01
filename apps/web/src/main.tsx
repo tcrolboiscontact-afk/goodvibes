@@ -2,7 +2,12 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Route, Routes } from 'react-router';
 import './index.css';
+import { InvitationBanner } from './components/InvitationBanner.js';
+import { FriendsProvider } from './lib/friends.js';
 import { AccountPage } from './pages/Account.js';
+import { AddFriendPage } from './pages/AddFriend.js';
+import { FriendProfilePage } from './pages/FriendProfile.js';
+import { FriendsPage } from './pages/Friends.js';
 import { HomePage } from './pages/Home.js';
 import { JoinPage } from './pages/Join.js';
 import { PrivacyPage, TermsPage } from './pages/Legal.js';
@@ -16,18 +21,24 @@ if (!root) throw new Error('#root manquant');
 createRoot(root).render(
   <StrictMode>
     <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/compte" element={<AccountPage />} />
-        <Route path="/CGU" element={<TermsPage />} />
-        <Route path="/confidentialites" element={<PrivacyPage />} />
-        <Route path="/r/:code" element={<JoinPage />} />
-        <Route path="/room/:code" element={<RoomLayout />}>
-          <Route index element={<RoomHome />} />
-          <Route path="profil" element={<ProfilePage />} />
-        </Route>
-        <Route path="*" element={<HomePage />} />
-      </Routes>
+      <FriendsProvider>
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/compte" element={<AccountPage />} />
+          <Route path="/amis" element={<FriendsPage />} />
+          <Route path="/amis/:id" element={<FriendProfilePage />} />
+          <Route path="/ami/:code" element={<AddFriendPage />} />
+          <Route path="/CGU" element={<TermsPage />} />
+          <Route path="/confidentialites" element={<PrivacyPage />} />
+          <Route path="/r/:code" element={<JoinPage />} />
+          <Route path="/room/:code" element={<RoomLayout />}>
+            <Route index element={<RoomHome />} />
+            <Route path="profil" element={<ProfilePage />} />
+          </Route>
+          <Route path="*" element={<HomePage />} />
+        </Routes>
+        <InvitationBanner />
+      </FriendsProvider>
     </BrowserRouter>
   </StrictMode>,
 );

@@ -1,11 +1,11 @@
-# Musicover --- Documentation de développement
+# Goodvibes --- Documentation de développement
 
 Cette documentation constitue la référence produit et technique de
-Musicover. Elle est destinée aux développeurs et à Claude Code.
+Goodvibes. Elle est destinée aux développeurs et à Claude Code.
 
 ## Présentation
 
-Musicover est un jeu musical multijoueur en présentiel. Un joueur crée
+Goodvibes est un jeu musical multijoueur en présentiel. Un joueur crée
 une ROOM et devient maître du jeu (MDJ). Chaque participant choisit des
 musiques via Apple Music. Les extraits sont diffusés uniquement depuis
 l'appareil du MDJ. Après chaque écoute, les joueurs devinent à qui

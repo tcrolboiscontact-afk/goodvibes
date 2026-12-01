@@ -10,12 +10,14 @@ export interface Account {
   composition: CompositionItem[];
   /** Titre et effet de pseudo équipés (garde-robe). */
   equipped: EquippedCosmetics;
+  /** Code ami à partager (8 caractères). */
+  friendCode: string;
 }
 
 /** Jeton CSRF de la session de compte (en mémoire uniquement). */
 let csrfToken: string | null = null;
 
-async function call<T>(method: string, url: string, body?: BodyInit, contentType?: string, extra: Record<string, string> = {}) {
+export async function call<T>(method: string, url: string, body?: BodyInit, contentType?: string, extra: Record<string, string> = {}) {
   const headers: Record<string, string> = { ...extra };
   if (contentType) headers['content-type'] = contentType;
   if (method !== 'GET' && csrfToken) headers['x-csrf-token'] = csrfToken;

@@ -1,4 +1,4 @@
-# Mettre Musicover en ligne — guide pas à pas
+# Mettre Goodvibes en ligne — guide pas à pas
 
 Cible validée par Tim (30/11/2026) : **Render** (offre gratuite) pour le jeu,
 **Neon** (offre gratuite) pour la base PostgreSQL, adresse

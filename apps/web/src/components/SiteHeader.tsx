@@ -1,5 +1,6 @@
 import { Link, NavLink } from 'react-router';
 import type { Account } from '../lib/account.js';
+import { useFriends } from '../lib/friends.js';
 import { Avatar } from './Avatar.js';
 
 interface Props {
@@ -14,10 +15,12 @@ interface Props {
  */
 export function SiteHeader({ account, googleEnabled, loading }: Props) {
   const navLink = 'rounded-full px-3 py-2 text-muted transition hover:bg-surface hover:text-fg';
+  const { data } = useFriends();
+  const pending = data ? data.incoming.length + data.invitations.length : 0;
   return (
     <nav aria-label="Navigation principale" className="flex min-h-10 items-center justify-between gap-3 text-sm">
       <Link to="/" className="text-base font-semibold tracking-tight">
-        Musicover
+        Goodvibes
       </Link>
       <div className="hidden items-center gap-1 md:flex">
         <Link to="/#regles" className={navLink}>
@@ -32,18 +35,35 @@ export function SiteHeader({ account, googleEnabled, loading }: Props) {
       </div>
       <div className="flex min-w-0 items-center justify-end gap-2">
         {loading ? null : account ? (
-          <Link
-            to="/compte"
-            className="flex items-center gap-2 rounded-full border border-line py-1 pr-3 pl-1 hover:bg-surface"
-          >
-            <Avatar
-              nickname={account.nickname}
-              photoUrl={account.photoUrl}
-              composition={account.composition}
-              size={28}
-            />
-            Mon compte
-          </Link>
+          <>
+            <Link
+              to="/amis"
+              className="relative flex min-h-9 items-center rounded-full px-3 text-muted hover:bg-surface hover:text-fg"
+            >
+              Amis
+              {pending > 0 && (
+                <span
+                  aria-label={`${pending} en attente`}
+                  className="ml-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-xs font-semibold text-white"
+                >
+                  {pending}
+                </span>
+              )}
+            </Link>
+            <Link
+              to="/compte"
+              className="flex shrink-0 items-center gap-2 rounded-full border border-line py-1 pr-3 pl-1 whitespace-nowrap hover:bg-surface"
+            >
+              <Avatar
+                nickname={account.nickname}
+                photoUrl={account.photoUrl}
+                composition={account.composition}
+                size={28}
+              />
+              <span className="hidden sm:inline">Mon compte</span>
+              <span className="sm:hidden">Compte</span>
+            </Link>
+          </>
         ) : googleEnabled ? (
           <>
             <a href="/api/auth/google" className="rounded-full px-3 py-2 hover:bg-surface">

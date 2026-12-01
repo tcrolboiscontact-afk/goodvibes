@@ -1,6 +1,7 @@
 import { usesSongRange } from '@musicover/shared';
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { InviteFriendsCard } from '../components/InviteFriendsCard.js';
 import { PlayerList } from '../components/PlayerList.js';
 import { QrCode } from '../components/QrCode.js';
 import { SelectionPanel } from '../components/SelectionPanel.js';
@@ -144,6 +145,8 @@ export function RoomHome() {
         </h2>
         <PlayerList players={state.players} meId={session.playerId} showSelection={state.status === 'SELECTION'} />
       </Card>
+
+      {state.status === 'LOBBY' && <InviteFriendsCard code={code} session={session} />}
 
       {isHost && state.registrationOpen && (
         <div className="flex flex-col gap-2">

@@ -13,3 +13,4 @@ export * from './random.js';
 export * from './game/index.js';
 export * from './gameDto.js';
 export * from './emotes.js';
+export * from './friends.js';

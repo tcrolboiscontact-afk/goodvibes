@@ -1,5 +1,5 @@
-import { PHOTO_MAX_BYTES, nicknameSchema, sniffImageType, type CompositionItem, type EquippedCosmetics } from '@musicover/shared';
-import { randomBytes } from 'node:crypto';
+import { PHOTO_MAX_BYTES, generateFriendCode, nicknameSchema, sniffImageType, type CompositionItem, type EquippedCosmetics } from '@musicover/shared';
+import { randomBytes, randomInt } from 'node:crypto';
 import { and, eq, gt, lt, sql } from 'drizzle-orm';
 import { userProfiles, userSessions, users, type UserProfileRow, type UserRow } from '../db/schema.js';
 import type { Db } from '../db/types.js';
@@ -16,6 +16,8 @@ export interface AccountView {
   photoUrl: string | null;
   composition: CompositionItem[];
   equipped: EquippedCosmetics;
+  /** Code ami à partager (demande de Tim, 01/12/2026). */
+  friendCode: string;
 }
 
 export function toAccountView(user: UserRow, profile: UserProfileRow): AccountView {
@@ -25,6 +27,7 @@ export function toAccountView(user: UserRow, profile: UserProfileRow): AccountVi
     photoUrl: profile.photoData ? `/api/account/photo?v=${profile.photoVersion}` : null,
     composition: profile.composition,
     equipped: { title: profile.equippedTitle, nameEffect: profile.equippedNameEffect },
+    friendCode: user.friendCode,
   };
 }
 
@@ -47,7 +50,7 @@ export function createAccountService(db: Db, now: () => Date = () => new Date())
           .returning();
         return u ?? existing;
       }
-      const [u] = await tx.insert(users).values({ googleSub: id.sub, email: id.email }).returning();
+      const [u] = await tx.insert(users).values({ googleSub: id.sub, email: id.email, friendCode: generateFriendCode(randomInt) }).returning();
       if (!u) throw new DomainError('INTERNAL', 'Création du compte impossible.');
       await tx.insert(userProfiles).values({ userId: u.id, nickname: initialNickname(id.name) });
       return u;

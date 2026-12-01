@@ -1,4 +1,4 @@
-# Points à décider --- Musicover
+# Points à décider --- Goodvibes
 
 Ce document évite que Claude Code invente des décisions produit ou
 techniques.
@@ -130,7 +130,7 @@ monde ou personne) ; coupure conservée après un redémarrage du serveur
 
 ## Décisions déjà validées --- rappel
 
--   Nom : Musicover.
+-   Nom : Goodvibes.
 -   Webapp mobile-first.
 -   Minimum 3 joueurs.
 -   ROOM avec code à 6 caractères et QR code.

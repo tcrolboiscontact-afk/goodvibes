@@ -1,4 +1,4 @@
-# Architecture technique --- Musicover
+# Architecture technique --- Goodvibes
 
 ## 1. Objectif
 

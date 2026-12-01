@@ -4,6 +4,7 @@ import { registerAccountRoutes } from './accounts/accountRoutes.js';
 import { createAccountService } from './accounts/accountService.js';
 import { createAchievementService } from './accounts/achievementService.js';
 import { createHistoryService } from './accounts/historyService.js';
+import { createFriendService } from './accounts/friendService.js';
 import { createGoogleAuth, type GoogleAuth } from './accounts/google.js';
 import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
@@ -128,10 +129,12 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
   });
   // Rétention : fermeture automatique et purge périodiques (PROPOSITION).
   const retention = createRetentionService(db, overrides.now);
+  let purgeInvitations: (() => Promise<void>) | null = null;
   const runRetention = async () => {
     try {
       const { closedRoomIds } = await retention.run();
       await accounts.purgeExpiredSessions();
+      await purgeInvitations?.();
       for (const id of closedRoomIds) sockets.closeRoomChannel(id);
     } catch (err) {
       app.log.error({ err }, 'retention run failed');
@@ -187,11 +190,15 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
         ? createGoogleAuth({ ...config.google, redirectUri: `${googleBase}/api/auth/google/callback` })
         : null;
   const history = createHistoryService();
+  const achievements = createAchievementService(db, history);
+  const friends = createFriendService(db, { history, achievements }, overrides.now);
+  purgeInvitations = friends.purgeExpiredInvitations;
   await registerAccountRoutes(app, {
     ...deps,
     accounts,
     history,
-    achievements: createAchievementService(db, history),
+    achievements,
+    friends,
     db,
     photos,
     google,

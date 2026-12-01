@@ -59,7 +59,7 @@ export function createMusicKitPlayer(fetchDeveloperToken: () => Promise<string>)
     instance ??= (async () => {
       const mk = await loadMusicKit();
       const developerToken = await fetchDeveloperToken();
-      await mk.configure({ developerToken, app: { name: 'Musicover', build: '0.1.0' } });
+      await mk.configure({ developerToken, app: { name: 'Goodvibes', build: '0.1.0' } });
       return mk.getInstance();
     })();
     return instance;

@@ -1,6 +1,8 @@
 import {
   PHOTO_MAX_BYTES,
+  addFriendBodySchema,
   compositionBodySchema,
+  inviteFriendBodySchema,
   equipCosmeticsBodySchema,
   isValidRoomCode,
   normalizeRoomCode,
@@ -16,6 +18,7 @@ import { toAccountView, type AccountService } from './accountService.js';
 import type { AchievementService } from './achievementService.js';
 import type { HistoryService } from './historyService.js';
 import type { GoogleAuth } from './google.js';
+import type { FriendService } from './friendService.js';
 
 export const SESSION_COOKIE = 'mc_session';
 const OAUTH_COOKIE = 'mc_oauth';
@@ -29,6 +32,7 @@ export interface AccountRoutesDeps extends HttpDeps {
   /** null : connexion Google non configurée (bouton masqué). */
   google: GoogleAuth | null;
   secureCookies: boolean;
+  friends: FriendService;
 }
 
 /**
@@ -51,8 +55,12 @@ export async function registerAccountRoutes(app: FastifyInstance, deps: AccountR
     if (mutation && req.headers['x-csrf-token'] !== row.session.csrfToken) {
       throw new DomainError('FORBIDDEN', 'Requête refusée (protection CSRF).');
     }
+    // Présence vue par les amis (mise à jour limitée côté service).
+    await deps.friends.touch(row.user.id, row.user.lastSeenAt);
     return row;
   }
+
+  const uuidParam = (req: FastifyRequest, key: string) => z.string().uuid().parse((req.params as Record<string, unknown>)[key]);
 
   app.get('/api/auth/config', async () => ({ google: deps.google !== null }));
 
@@ -180,6 +188,7 @@ export async function registerAccountRoutes(app: FastifyInstance, deps: AccountR
     const row = await requireAccount(req, true);
     const { room, player } = await requirePlayer(deps, req);
     await deps.rooms.linkAccount(player.id, row.user.id);
+    await deps.friends.clearInvitations(row.user.id, room.id);
     let applied = false;
     if (row.profile.photoData) {
       await deps.photos.uploadPhoto(room.id, player.id, row.profile.photoData);
@@ -188,5 +197,73 @@ export async function registerAccountRoutes(app: FastifyInstance, deps: AccountR
     }
     await deps.syncRoom(room.id);
     return { ok: true, applied };
+  });
+  // ---------- Amis (demande de Tim, 01/12/2026) ----------
+
+  /** Liste d'amis, demandes, invitations reçues. Sert aussi de signal de présence (toutes les 30 s). */
+  app.get('/api/friends', async (req) => {
+    const row = await requireAccount(req, false);
+    return deps.friends.overview(row.user.id);
+  });
+
+  app.post('/api/friends/requests', { config: authLimit }, async (req) => {
+    const row = await requireAccount(req, true);
+    const { code } = addFriendBodySchema.parse(req.body);
+    return deps.friends.addByCode(row.user.id, code);
+  });
+
+  app.post('/api/friends/requests/:id/accept', async (req) => {
+    const row = await requireAccount(req, true);
+    await deps.friends.accept(row.user.id, uuidParam(req, 'id'));
+    return { ok: true };
+  });
+
+  app.delete('/api/friends/requests/:id', async (req) => {
+    const row = await requireAccount(req, true);
+    await deps.friends.dropRequest(row.user.id, uuidParam(req, 'id'));
+    return { ok: true };
+  });
+
+  app.delete('/api/friends/invitations/:id', async (req) => {
+    const row = await requireAccount(req, true);
+    await deps.friends.dismissInvitation(row.user.id, uuidParam(req, 'id'));
+    return { ok: true };
+  });
+
+  app.get('/api/friends/:userId', async (req) => {
+    const row = await requireAccount(req, false);
+    return deps.friends.profile(row.user.id, uuidParam(req, 'userId'));
+  });
+
+  app.get('/api/friends/:userId/photo', async (req, reply) => {
+    const row = await requireAccount(req, false);
+    const p = await deps.friends.photo(row.user.id, uuidParam(req, 'userId'));
+    if (!p?.data || !p.mime) return reply.code(404).send({ error: 'NOT_FOUND', message: 'Pas de photo.' });
+    return reply
+      .header('content-type', p.mime)
+      .header('cache-control', 'private, max-age=3600')
+      .header('x-content-type-options', 'nosniff')
+      .send(p.data);
+  });
+
+  app.delete('/api/friends/:userId', async (req) => {
+    const row = await requireAccount(req, true);
+    await deps.friends.remove(row.user.id, uuidParam(req, 'userId'));
+    return { ok: true };
+  });
+
+  /** Inviter un ami dans la ROOM où l'on joue (inscriptions ouvertes). */
+  app.post('/api/rooms/:code/invitations', { config: authLimit }, async (req) => {
+    const row = await requireAccount(req, true);
+    const { room } = await requirePlayer(deps, req);
+    const { userId } = inviteFriendBodySchema.parse(req.body);
+    await deps.friends.invite(row.user.id, room.id, userId);
+    return { ok: true };
+  });
+
+  app.get('/api/rooms/:code/invitations', async (req) => {
+    const row = await requireAccount(req, false);
+    const { room } = await requirePlayer(deps, req);
+    return { invited: await deps.friends.invitedIn(row.user.id, room.id) };
   });
 }

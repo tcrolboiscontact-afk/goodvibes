@@ -1,8 +1,8 @@
-# Vision produit --- Musicover
+# Vision produit --- Goodvibes
 
 ## 1. Concept
 
-Musicover est un jeu de soirée musical multijoueur en présentiel. Chaque
+Goodvibes est un jeu de soirée musical multijoueur en présentiel. Chaque
 joueur constitue une sélection de morceaux. Le jeu diffuse ces morceaux
 dans un ordre aléatoire et les participants doivent identifier leur
 propriétaire.
@@ -85,7 +85,7 @@ statistique inter-sessions, aucun profil public.
 
 ## 6. Identité
 
--   Nom du produit : **Musicover**.
+-   Nom du produit : **Goodvibes**.
 -   Direction visuelle : minimaliste, sobre, moderne et premium.
 -   Thèmes : sombre par défaut, mode clair disponible.
 -   Animations : discrètes et fluides ; effets festifs réservés aux
