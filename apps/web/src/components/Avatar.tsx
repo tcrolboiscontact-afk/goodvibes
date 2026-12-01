@@ -1,4 +1,5 @@
 import { cosmeticGlyph, type CompositionItem } from '@musicover/shared';
+import { FrameOverlay } from './cosmetics/Frame.js';
 
 interface AvatarProps {
   nickname: string;
@@ -6,13 +7,17 @@ interface AvatarProps {
   composition?: CompositionItem[];
   size?: number;
   className?: string;
+  /** Contour de photo équipé (boutique). */
+  frame?: string | null;
+  /** Force l'anneau seul (listes très chargées). */
+  liteFrame?: boolean;
 }
 
 /** Photo du joueur avec ses accessoires superposés (coordonnées relatives). */
-export function Avatar({ nickname, photoUrl, composition = [], size = 48, className = '' }: AvatarProps) {
-  return (
+export function Avatar({ nickname, photoUrl, composition = [], size = 48, className = '', frame, liteFrame }: AvatarProps) {
+  const body = (
     <div
-      className={`relative shrink-0 overflow-hidden rounded-full bg-line ${className}`}
+      className={`relative shrink-0 overflow-hidden rounded-full bg-line ${frame ? '' : className}`}
       style={{ width: size, height: size }}
     >
       {photoUrl ? (
@@ -27,6 +32,13 @@ export function Avatar({ nickname, photoUrl, composition = [], size = 48, classN
         </span>
       )}
       <CompositionLayer items={composition} size={size} />
+    </div>
+  );
+  if (!frame) return body;
+  return (
+    <div className={`relative shrink-0 rounded-full ${className}`} style={{ width: size, height: size }}>
+      {body}
+      <FrameOverlay frameKey={frame} size={size} lite={liteFrame} />
     </div>
   );
 }

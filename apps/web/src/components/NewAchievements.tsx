@@ -1,10 +1,11 @@
-import { RARITY_LABEL, findAchievement, rewardOf } from '@musicover/shared';
+import { ACHIEVEMENT_CURRENCY, KIND_LABEL, RARITY_LABEL, findAchievement, rewardOf } from '@musicover/shared';
+import { Amount } from './cosmetics/Currency.js';
 import { Link } from 'react-router';
 import { TitleTag } from './PlayerName.js';
 
 /**
  * Fin de partie : succès débloqués par cette partie (compte Google uniquement, visible du seul
- * joueur concerné). Les récompenses s'équipent dans la garde-robe de la page « Mon compte ».
+ * joueur concerné). Les récompenses s'équipent dans la boutique de la page « Mon compte ».
  */
 export function NewAchievements({ keys }: { keys: readonly string[] }) {
   const defs = keys.map(findAchievement).filter((d) => d !== null);
@@ -25,9 +26,16 @@ export function NewAchievements({ keys }: { keys: readonly string[] }) {
                   <>
                     Nouveau titre <TitleTag titleKey={reward.key} />
                   </>
-                ) : (
+                ) : reward ? (
                   <>
-                    Nouvel effet de pseudo « {reward?.label} »{reward ? ` (${RARITY_LABEL[reward.rarity].toLowerCase()})` : ''}
+                    {KIND_LABEL[reward.kind].one} « {reward.label} » ({RARITY_LABEL[reward.rarity].toLowerCase()})
+                  </>
+                ) : null}
+                {reward && (
+                  <>
+                    <span aria-hidden>·</span>
+                    <Amount price={{ currency: 'gold', amount: ACHIEVEMENT_CURRENCY[reward.rarity].gold }} size={12} />
+                    <Amount price={{ currency: 'diamond', amount: ACHIEVEMENT_CURRENCY[reward.rarity].diamond }} size={12} />
                   </>
                 )}
               </span>
@@ -36,7 +44,7 @@ export function NewAchievements({ keys }: { keys: readonly string[] }) {
         })}
       </ul>
       <Link to="/compte?onglet=style" className="text-sm text-accent underline">
-        Ouvrir ma garde-robe
+        Ouvrir la boutique
       </Link>
     </section>
   );

@@ -1,7 +1,9 @@
-import { EMOTES, emoteGlyph, type EmoteKey } from '@musicover/shared';
+import { EMOTES, SHOP_EMOTES, emoteGlyph } from '@musicover/shared';
 import { useEffect, useRef, useState } from 'react';
 import type { EmotesApi } from '../../lib/emotes.js';
 import { haptic } from '../../lib/motion.js';
+import { shopApi } from '../../lib/shop.js';
+import { EmoteArt } from '../cosmetics/EmoteArt.js';
 
 interface Props {
   emotes: EmotesApi;
@@ -16,6 +18,8 @@ export function EmotePicker({ emotes, isHost, canSend }: Props) {
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  /** Emotes de boutique du compte connecté, lues à la première ouverture (aucune pour un invité). */
+  const [extra, setExtra] = useState<string[] | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const { enabled, hidden, setHidden, send, toggle, cooldownUntil } = emotes;
   const coolingDown = cooldownUntil > now;
@@ -40,7 +44,16 @@ export function EmotePicker({ emotes, isHost, canSend }: Props) {
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  async function pick(key: EmoteKey) {
+  useEffect(() => {
+    if (!open || extra !== null) return;
+    setExtra([]);
+    shopApi.state().then(
+      (st) => setExtra(SHOP_EMOTES.filter((m) => st.owned.includes(`emote:${m.key}`)).map((m) => m.key)),
+      () => setExtra([]),
+    );
+  }, [open, extra]);
+
+  async function pick(key: string) {
     haptic(8);
     const res = await send(key);
     setMessage(res.ok ? null : res.message);
@@ -81,6 +94,19 @@ export function EmotePicker({ emotes, isHost, canSend }: Props) {
                   className="flex aspect-square min-h-12 items-center justify-center rounded-xl bg-surface text-2xl transition active:scale-90 disabled:opacity-35 focus-visible:outline-2 focus-visible:outline-accent"
                 >
                   {emoteGlyph(m.key)}
+                </button>
+              ))}
+              {extra?.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => void pick(key)}
+                  disabled={coolingDown}
+                  aria-label={SHOP_EMOTES.find((m) => m.key === key)?.label ?? key}
+                  title={SHOP_EMOTES.find((m) => m.key === key)?.label}
+                  className="flex aspect-square min-h-12 items-center justify-center rounded-xl bg-accent/15 transition active:scale-90 disabled:opacity-35 focus-visible:outline-2 focus-visible:outline-accent"
+                >
+                  <EmoteArt emoteKey={key} size={24} />
                 </button>
               ))}
             </div>

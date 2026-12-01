@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
   customType,
   index,
   integer,
@@ -269,6 +270,10 @@ export const userProfiles = pgTable('user_profiles', {
   /** Garde-robe : titre et effet de pseudo équipés (clés de achievements.ts, débloqués uniquement). */
   equippedTitle: varchar('equipped_title', { length: 40 }),
   equippedNameEffect: varchar('equipped_name_effect', { length: 40 }),
+  /** Boutique : bannière, contour de photo et animation de podium équipés (clés de shop/catalog.ts). */
+  equippedBanner: varchar('equipped_banner', { length: 40 }),
+  equippedFrame: varchar('equipped_frame', { length: 40 }),
+  equippedPodium: varchar('equipped_podium', { length: 40 }),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -366,6 +371,62 @@ export const userAchievements = pgTable(
 );
 
 /**
+ * Porte-monnaie (demande de Tim, 01/12/2026) : Disques dorés et Disques de diamant. Le serveur seul
+ * le modifie, toujours dans la même transaction qu'une ligne de wallet_transactions.
+ */
+export const userWallets = pgTable(
+  'user_wallets',
+  {
+    userId: uuid('user_id')
+      .primaryKey()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    gold: integer('gold').notNull().default(0),
+    diamond: integer('diamond').notNull().default(0),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check('user_wallets_gold_check', sql`${t.gold} >= 0`), check('user_wallets_diamond_check', sql`${t.diamond} >= 0`)],
+);
+
+/**
+ * Journal des mouvements (gains et achats). L'unicité (compte, motif, référence) rend chaque gain
+ * idempotent : une partie ou un succès ne rapporte qu'une fois, même rejoué.
+ */
+export const walletTransactions = pgTable(
+  'wallet_transactions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** 'game' | 'achievement' | 'purchase' */
+    reason: varchar('reason', { length: 20 }).notNull(),
+    /** Partie (roomId:début), clé de succès ou cosmétique acheté (kind:key). */
+    ref: varchar('ref', { length: 120 }).notNull(),
+    gold: integer('gold').notNull().default(0),
+    diamond: integer('diamond').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('wallet_transactions_unique_idx').on(t.userId, t.reason, t.ref),
+    index('wallet_transactions_user_idx').on(t.userId, t.createdAt),
+  ],
+);
+
+/** Cosmétiques achetés en boutique (ceux des succès se déduisent de user_achievements). */
+export const userCosmetics = pgTable(
+  'user_cosmetics',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: varchar('kind', { length: 20 }).notNull(),
+    key: varchar('key', { length: 40 }).notNull(),
+    acquiredAt: timestamp('acquired_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.kind, t.key] })],
+);
+
+/**
  * Amitiés (demande de Tim, 01/12/2026) : une demande (PENDING) devient une amitié (ACCEPTED)
  * quand le destinataire l'accepte. Une seule ligne par paire, dans un sens ou dans l'autre.
  */
@@ -425,6 +486,9 @@ export const schema = {
   userGames,
   userGameSongs,
   userAchievements,
+  userWallets,
+  walletTransactions,
+  userCosmetics,
   friendships,
   roomInvitations,
 };

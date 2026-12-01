@@ -50,6 +50,9 @@ describe('API ROOM', () => {
         isPlaying: true,
         title: null,
         nameEffect: null,
+        banner: null,
+        frame: null,
+        podium: null,
       },
     ]);
     expect(s.room.settings).toEqual({

@@ -14,7 +14,7 @@ import type { AddressInfo } from 'node:net';
 import { io as connect, type Socket } from 'socket.io-client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
-import { roomEvents, rooms } from '../src/db/schema.js';
+import { players as playersTable, roomEvents, rooms, userCosmetics, users } from '../src/db/schema.js';
 import type { Db } from '../src/db/types.js';
 import { createTestDb, testConfig } from './helpers.js';
 
@@ -160,5 +160,24 @@ describe('emotes en direct', () => {
       .from(roomEvents)
       .where(and(eq(roomEvents.roomId, roomId), eq(roomEvents.eventType, 'emotes.toggled')));
     expect(logged.map((e) => e.payload)).toEqual([{ enabled: false }, { enabled: true }]);
+  });
+
+  it('emotes de boutique : réservées aux comptes qui les possèdent (contrôle serveur)', async () => {
+    const { host, lea, setStatus } = await setup();
+    await setStatus('PLAYING');
+    // Léa joue connectée à un compte qui a acheté « cool » ; l'hôte est invité.
+    const [user] = await db.insert(users).values({ googleSub: 'g-lea', friendCode: 'LEA00001' }).returning();
+    await db.update(playersTable).set({ userId: user!.id }).where(eq(playersTable.id, lea.playerId));
+    await db.insert(userCosmetics).values({ userId: user!.id, kind: 'emote', key: 'cool' });
+    const h = await open(host);
+    const l = await open(lea);
+    expect(await send(h.socket, 'cool')).toMatchObject({ ok: false, error: 'FORBIDDEN' });
+    expect(await send(l.socket, 'cool')).toEqual({ ok: true });
+    // Possédée par personne ici : refusée, même pour un compte.
+    expect(await send(l.socket, 'diamond')).toMatchObject({ ok: false, error: 'FORBIDDEN' });
+    // Emote de base : toujours permise.
+    expect(await send(h.socket, 'fire')).toEqual({ ok: true });
+    await settle();
+    expect(h.shown.map((e) => e.emote)).toEqual(['cool', 'fire']);
   });
 });

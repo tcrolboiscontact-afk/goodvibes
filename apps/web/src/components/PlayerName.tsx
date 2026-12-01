@@ -2,7 +2,7 @@ import { RARITY_LABEL, findNameEffect, findTitle } from '@musicover/shared';
 import type { CSSProperties } from 'react';
 
 /** Effets rendus par un dégradé découpé dans le texte. */
-const CLIPPED = new Set(['gold', 'ember', 'holo', 'rainbow']);
+const CLIPPED = new Set(['gold', 'ember', 'holo', 'rainbow', 'frost', 'cosmic']);
 
 /**
  * Pseudo avec son effet équipé (compte Google, voir achievements.ts). Sans effet : texte brut.

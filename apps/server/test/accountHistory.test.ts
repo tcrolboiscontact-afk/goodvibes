@@ -1,10 +1,17 @@
 import {
   computeAccountStats,
+  ACHIEVEMENT_CURRENCY,
+  DAILY_GAME_CAP,
+  RARITY_PRICE,
+  findAchievement,
+  gameReward,
+  rewardOf,
   type AccountAchievements,
   type AccountStats,
   type PrivatePlayerState,
   type PublicRoomState,
   type SessionResponse,
+  type ShopState,
 } from '@musicover/shared';
 import { asc, eq } from 'drizzle-orm';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
@@ -12,7 +19,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { addArtistImages } from '../src/accounts/historyService.js';
 import { buildApp } from '../src/app.js';
 import type { GoogleAuth, GoogleIdentity } from '../src/accounts/google.js';
-import { gameRounds, rooms, userAchievements, userGameSongs, userGames } from '../src/db/schema.js';
+import { gameRounds, rooms, userAchievements, userCosmetics, userGameSongs, userGames, userWallets, walletTransactions } from '../src/db/schema.js';
 import type { Db } from '../src/db/types.js';
 import type { GameService } from '../src/game/gameService.js';
 import { createTestDb, testConfig } from './helpers.js';
@@ -244,7 +251,7 @@ describe('succès et garde-robe (demande de Tim, 01/12/2026)', () => {
     const a = await achievements(tim);
     expect(unlocked(a)).toEqual([]);
     expect(a.achievements.find((x) => x.key === 'games_10')).toMatchObject({ current: 0, target: 10 });
-    expect(a.equipped).toEqual({ title: null, nameEffect: null });
+    expect(a.equipped).toEqual({ title: null, nameEffect: null, banner: null, frame: null, podium: null });
     expect((await equip(tim, { title: 'rookie', nameEffect: null })).statusCode).toBe(403);
   });
 
@@ -281,7 +288,7 @@ describe('succès et garde-robe (demande de Tim, 01/12/2026)', () => {
     expect((await equip(tim, { title: 'rookie', nameEffect: 'rookie' })).statusCode).toBe(400); // mauvais type
     expect((await equip(tim, { title: 'rookie', nameEffect: null, extra: 1 })).statusCode).toBe(400);
     expect((await equip(tim, { title: 'rookie', nameEffect: null })).statusCode).toBe(200);
-    expect((await achievements(tim)).equipped).toEqual({ title: 'rookie', nameEffect: null });
+    expect((await achievements(tim)).equipped).toEqual({ title: 'rookie', nameEffect: null, banner: null, frame: null, podium: null });
 
     const open = await stateOf(host, host.room.code);
     expect(open.players.find((p) => p.id === host.playerId)).toMatchObject({ title: 'rookie', nameEffect: null });
@@ -334,5 +341,133 @@ describe('photos des artistes favoris', () => {
 
   it('sans source de photos (iTunes, démo) : statistiques inchangées', async () => {
     expect(await addArtistImages(withArtists, undefined)).toBe(withArtists);
+  });
+});
+
+const shopOf = async (l: Login) =>
+  (await app.inject({ method: 'GET', url: '/api/account/shop', cookies: { mc_session: l.session } })).json<ShopState>();
+const buy = (l: Login, kind: string, key: string, csrf = true) =>
+  app.inject({
+    method: 'POST',
+    url: '/api/account/shop/purchase',
+    cookies: { mc_session: l.session },
+    headers: csrf ? { 'x-csrf-token': l.csrf } : {},
+    payload: { kind, key },
+  });
+const achievementGold = (keys: string[]) =>
+  keys.reduce(
+    (acc, k) => {
+      const r = rewardOf(findAchievement(k)!)!;
+      return { gold: acc.gold + ACHIEVEMENT_CURRENCY[r.rarity].gold, diamond: acc.diamond + ACHIEVEMENT_CURRENCY[r.rarity].diamond };
+    },
+    { gold: 0, diamond: 0 },
+  );
+
+describe('boutique et Disques (demande de Tim, 01/12/2026)', () => {
+  it('compte neuf : porte-monnaie vide, achat refusé sans débit', async () => {
+    expect((await app.inject({ method: 'GET', url: '/api/account/shop' })).statusCode).toBe(401);
+    const tim = await login('tim');
+    const s = await shopOf(tim);
+    expect(s.wallet).toEqual({ gold: 0, diamond: 0 });
+    expect(s.owned).toEqual([]);
+    expect(s.daily.cap).toEqual(DAILY_GAME_CAP);
+    const r = await buy(tim, 'banner', 'dusk');
+    expect(r.statusCode).toBe(409);
+    expect(r.json().error).toBe('INSUFFICIENT_FUNDS');
+    expect(await db.select().from(userCosmetics)).toHaveLength(0);
+    expect(await db.select().from(walletTransactions)).toHaveLength(0);
+  });
+
+  it('fin de partie : gains calculés par le serveur, une seule fois, succès compris', async () => {
+    const tim = await login('tim');
+    const { roomId } = await playGame([tim, null, null]);
+    const [g] = await db.select().from(userGames);
+    const unlockedKeys = (await db.select().from(userAchievements)).map((a) => a.achievementKey);
+    const fromGame = gameReward({ rank: g!.rank, correctGuesses: g!.correctGuesses });
+    const fromAch = achievementGold(unlockedKeys);
+    const expected = { gold: fromGame.gold + fromAch.gold, diamond: fromGame.diamond + fromAch.diamond };
+    const s = await shopOf(tim);
+    expect(s.wallet).toEqual(expected);
+    expect(s.daily.earned).toEqual(fromGame);
+    // Une correction de score réenregistre la partie : aucun double gain.
+    await db.transaction(async (tx) => {
+      const { createHistoryService } = await import('../src/accounts/historyService.js');
+      await createHistoryService().recordFinishedGame(tx as never, roomId);
+    });
+    expect((await shopOf(tim)).wallet).toEqual(expected);
+  });
+
+  it('plafond de 24 h sur les gains de partie', async () => {
+    const tim = await login('tim');
+    await playGame([tim, null, null]);
+    const [first] = await db.select().from(walletTransactions).where(eq(walletTransactions.reason, 'game'));
+    // Presque au plafond : la partie suivante ne rapporte que le reste (5 dorés, aucun diamant).
+    await db.insert(walletTransactions).values({
+      userId: first!.userId,
+      reason: 'game',
+      ref: 'simulé',
+      gold: DAILY_GAME_CAP.gold - 5 - first!.gold,
+      diamond: DAILY_GAME_CAP.diamond - first!.diamond,
+      createdAt: new Date(clock),
+    });
+    clock += 60_000;
+    await playGame([tim, null, null]);
+    const games = await db.select().from(walletTransactions).where(eq(walletTransactions.reason, 'game'));
+    const second = games.find((t) => t.ref !== 'simulé' && t.ref !== first!.ref);
+    expect(second).toMatchObject({ gold: 5, diamond: 0 });
+    expect((await shopOf(tim)).daily.earned).toEqual(DAILY_GAME_CAP);
+    // 24 h plus tard, le compteur repart.
+    clock += 24 * 3600_000 + 1;
+    expect((await shopOf(tim)).daily.earned).toEqual({ gold: 0, diamond: 0 });
+  });
+
+  it('achat : prix fixé par le serveur, débit unique, possession, équipement visible en partie', async () => {
+    const tim = await login('tim');
+    await playGame([tim, null, null]);
+    const w0 = (await shopOf(tim)).wallet;
+    expect(w0.gold).toBeGreaterThanOrEqual(RARITY_PRICE.common.amount);
+
+    expect((await buy(tim, 'banner', 'dusk', false)).statusCode).toBe(403); // CSRF
+    expect((await buy(tim, 'banner', 'inconnue')).statusCode).toBe(400);
+    expect((await buy(tim, 'frame', 'laurel')).statusCode).toBe(403); // exclusivité de succès
+    expect((await buy(tim, 'frame', 'diamond_core')).json().error).toBe('INSUFFICIENT_FUNDS');
+    const r = await app.inject({
+      method: 'POST',
+      url: '/api/account/shop/purchase',
+      cookies: { mc_session: tim.session },
+      headers: { 'x-csrf-token': tim.csrf },
+      payload: { kind: 'banner', key: 'dusk', price: 0 },
+    });
+    expect(r.statusCode).toBe(400); // le client ne fixe pas le prix
+
+    // Double clic : un seul débit.
+    const [a, b] = await Promise.all([buy(tim, 'banner', 'dusk'), buy(tim, 'banner', 'dusk')]);
+    expect([a.statusCode, b.statusCode].sort()).toEqual([200, 409]);
+    const s = await shopOf(tim);
+    expect(s.wallet.gold).toBe(w0.gold - RARITY_PRICE.common.amount);
+    expect(s.owned).toContain('banner:dusk');
+    expect(s.owned).toContain('title:rookie'); // récompense de succès
+    expect((await db.select().from(walletTransactions)).filter((t) => t.reason === 'purchase')).toHaveLength(1);
+
+    // Équiper : seulement ce qui est possédé ; les autres catégories restent inchangées.
+    const host = (await app.inject({ method: 'POST', url: '/api/rooms', payload: { nickname: 'Tim' } })).json<SessionResponse>();
+    await link(host.room.code, host, tim);
+    expect((await equip(tim, { frame: 'mint' })).statusCode).toBe(403);
+    expect((await equip(tim, { title: 'rookie' })).statusCode).toBe(200);
+    expect((await equip(tim, { banner: 'dusk' })).statusCode).toBe(200);
+    expect((await shopOf(tim)).equipped).toMatchObject({ title: 'rookie', banner: 'dusk', frame: null });
+    expect((await stateOf(host, host.room.code)).players[0]).toMatchObject({ banner: 'dusk', title: 'rookie', frame: null, podium: null });
+    expect((await equip(tim, { banner: null })).statusCode).toBe(200);
+    expect((await stateOf(host, host.room.code)).players[0]).toMatchObject({ banner: null, title: 'rookie' });
+  });
+
+  it('suppression du compte : porte-monnaie, journal et achats effacés', async () => {
+    const tim = await login('tim');
+    await playGame([tim, null, null]);
+    expect((await buy(tim, 'banner', 'dusk')).statusCode).toBe(200);
+    await app.inject({ method: 'DELETE', url: '/api/account', cookies: { mc_session: tim.session }, headers: { 'x-csrf-token': tim.csrf } });
+    expect(await db.select().from(userWallets)).toHaveLength(0);
+    expect(await db.select().from(walletTransactions)).toHaveLength(0);
+    expect(await db.select().from(userCosmetics)).toHaveLength(0);
   });
 });

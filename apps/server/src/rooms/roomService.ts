@@ -22,6 +22,7 @@ import { photoCompositionItems, players, roomEvents, rooms, songSelections, user
 import type { Db } from '../db/types.js';
 import { DomainError } from '../errors.js';
 import { generateReconnectToken, hashToken, verifyToken } from '../security/tokens.js';
+import { equippedFromProfile } from '../accounts/achievementService.js';
 import { toPrivatePlayerState, toPublicRoomState, toRoomPreview, type RoomSnapshot } from './publicDto.js';
 
 export interface RoomServiceOptions {
@@ -106,11 +107,11 @@ export function createRoomService(db: Db, opts: RoomServiceOptions) {
     const userIds = [...new Set(list.map((p) => p.userId).filter((id): id is string => id !== null))];
     const profiles = userIds.length
       ? await db
-          .select({ userId: userProfiles.userId, title: userProfiles.equippedTitle, nameEffect: userProfiles.equippedNameEffect })
+          .select()
           .from(userProfiles)
           .where(inArray(userProfiles.userId, userIds))
       : [];
-    const byUser = new Map(profiles.map((p) => [p.userId, { title: p.title, nameEffect: p.nameEffect }]));
+    const byUser = new Map(profiles.map((p) => [p.userId, equippedFromProfile(p)]));
     return {
       room,
       players: list,

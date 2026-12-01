@@ -29,7 +29,7 @@ export function RoundRecap({ reveal, players, meId, variant = 'phone' }: Props) 
     <div className="mc-fade-in flex w-full flex-col gap-2" aria-label={`Récapitulatif de la manche ${reveal.roundNumber}`}>
       {owner && (
         <div className={`flex items-center gap-3 rounded-xl bg-accent/15 px-3 py-2 ${text}`}>
-          <Avatar nickname={owner.nickname} photoUrl={owner.photoUrl} composition={owner.composition} size={size} />
+          <Avatar nickname={owner.nickname} photoUrl={owner.photoUrl} composition={owner.composition} size={size} frame={owner.frame} />
           <span className="min-w-0 flex-1 truncate">
             <span className="font-semibold">{owner.id === meId ? 'Toi' : <StyledName nickname={owner.nickname} effect={owner.nameEffect} />}</span>
             <span className="text-muted"> (propriétaire du morceau)</span>

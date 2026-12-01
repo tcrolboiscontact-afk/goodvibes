@@ -38,3 +38,9 @@ comportement par défaut (PROPOSITION) en attendant ; voir aussi
 
 20. Liste des 22 succès, seuils, raretés et styles codés (voir `packages/shared/src/achievements.ts` et la garde-robe). À ajuster selon tes envies.
 21. Un succès acquis reste acquis même si tu effaces ton historique. OK ?
+
+## Boutique et Disques (01/12/2026)
+
+22. Gains et prix proposés (`packages/shared/src/shop/economy.ts`) : partie 20 dorés + 3 par bonne réponse + 30/20/10 pour le podium, 1 diamant par victoire, plafond 400 dorés et 3 diamants par 24 h ; prix 150 / 400 / 1 000 dorés, 25 et 60 diamants. À ajuster.
+23. Conversion dorés vers diamants : aucune pour l'instant. En veux-tu une ?
+24. Les invités ne gagnent rien. OK ?

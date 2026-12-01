@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { RoomStatus } from './dto.js';
+import { SHOP_EMOTES } from './shop/catalog.js';
 
 /**
  * Emotes en direct pendant la partie (demande de Tim, 01/12/2026).
@@ -30,7 +31,11 @@ export type EmoteKey = (typeof EMOTES)[number]['key'];
 
 export const EMOTE_KEYS = EMOTES.map((m) => m.key) as [EmoteKey, ...EmoteKey[]];
 
-const emoteByKey = new Map<string, Emote>(EMOTES.map((m) => [m.key, m]));
+/** Emotes de base (tout le monde) et emotes de boutique (comptes qui les possèdent, voir shop/catalog.ts). */
+const emoteByKey = new Map<string, Emote>([
+  ...EMOTES.map((m) => [m.key, m] as const),
+  ...SHOP_EMOTES.map((m) => [m.key, { key: m.key, label: m.label, codePoints: m.glyph }] as const),
+]);
 
 export function emoteGlyph(key: string): string {
   const m = emoteByKey.get(key);
@@ -41,7 +46,19 @@ export function emoteLabel(key: string): string {
   return emoteByKey.get(key)?.label ?? key;
 }
 
-export const emoteSendSchema = z.object({ emote: z.enum(EMOTE_KEYS) }).strict();
+/** Emote de base, accessible à tous (invités compris). */
+export function isBaseEmote(key: string): key is EmoteKey {
+  return (EMOTE_KEYS as readonly string[]).includes(key);
+}
+
+export function isKnownEmote(key: string): boolean {
+  return emoteByKey.has(key);
+}
+
+/** Le serveur vérifie ensuite que l'emote est de base ou possédée par le compte du joueur. */
+export const emoteSendSchema = z
+  .object({ emote: z.string().min(1).max(40).refine(isKnownEmote, 'Emote inconnue') })
+  .strict();
 export type EmoteSend = z.infer<typeof emoteSendSchema>;
 
 export const emoteToggleSchema = z.object({ enabled: z.boolean() }).strict();
@@ -52,7 +69,8 @@ export interface EmoteShown {
   /** Identifiant unique de diffusion (clé d'affichage côté client). */
   id: string;
   playerId: string;
-  emote: EmoteKey;
+  /** Emote de base ou de boutique. */
+  emote: string;
 }
 
 /** Réglage en direct des emotes (coupure par le MDJ). */

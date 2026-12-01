@@ -12,18 +12,8 @@
 import { z } from 'zod';
 import { computeAccountStats, type PlayerGameRecord } from './game/history.js';
 import type { StatKey } from './game/stats.js';
-
-export const RARITIES = ['common', 'rare', 'epic', 'legendary'] as const;
-export type Rarity = (typeof RARITIES)[number];
-
-export const RARITY_LABEL: Record<Rarity, string> = {
-  common: 'Commun',
-  rare: 'Rare',
-  epic: 'Épique',
-  legendary: 'Légendaire',
-};
-
-export type CosmeticKind = 'title' | 'nameEffect';
+import { cosmeticId, type CosmeticKind, type Rarity } from './shop/types.js';
+import { findCosmetic, type AnyCosmetic } from './shop/index.js';
 
 /** Titre affiché à côté du pseudo ; son style dépend de sa rareté. */
 export interface TitleCosmetic {
@@ -31,6 +21,8 @@ export interface TitleCosmetic {
   key: string;
   label: string;
   rarity: Rarity;
+  /** Prix particulier en boutique (sinon prix de la rareté ; les récompenses de succès ne sont pas en vente). */
+  forSale?: boolean;
 }
 
 /** Effet appliqué au pseudo (couleur, dégradé, animation). Rendu par une classe CSS côté client. */
@@ -40,6 +32,7 @@ export interface NameEffectCosmetic {
   label: string;
   rarity: Rarity;
   description: string;
+  forSale?: boolean;
 }
 
 export type NameCosmetic = TitleCosmetic | NameEffectCosmetic;
@@ -68,6 +61,11 @@ export const TITLES: readonly TitleCosmetic[] = [
   title('music_lover', 'Mélomane', 'epic'),
   title('untouchable', 'Intouchable', 'legendary'),
   title('flawless', 'Sans-faute', 'legendary'),
+  // En boutique (demande de Tim, 01/12/2026).
+  title('resident_dj', 'DJ résident', 'rare'),
+  title('vip', 'VIP', 'epic'),
+  title('icon', 'Icône', 'legendary'),
+  title('living_myth', 'Mythe vivant', 'mythic'),
 ];
 
 export const NAME_EFFECTS: readonly NameEffectCosmetic[] = [
@@ -79,6 +77,9 @@ export const NAME_EFFECTS: readonly NameEffectCosmetic[] = [
   effect('ghost', 'Fantôme', 'epic', 'Pseudo qui apparaît et disparaît'),
   effect('glitch', 'Glitch', 'epic', 'Pseudo brouillé façon écran cassé'),
   effect('rainbow', 'Arc-en-ciel', 'legendary', 'Toutes les couleurs, en mouvement'),
+  // En boutique (demande de Tim, 01/12/2026).
+  effect('frost', 'Givre', 'epic', 'Pseudo glacé qui scintille'),
+  effect('cosmic', 'Cosmique', 'mythic', 'Une galaxie entière dans tes lettres'),
 ];
 
 export const TITLE_KEYS = TITLES.map((t) => t.key);
@@ -118,6 +119,8 @@ export const GHOST_MIN_VOTERS = 3;
 export const FLAWLESS_MIN_GUESSES = 5;
 /** « Grande tablée » : partie avec au moins ce nombre de joueurs. */
 export const BIG_PARTY_PLAYERS = 8;
+/** « Stade plein » : partie avec au moins ce nombre de joueurs. */
+export const HUGE_PARTY_PLAYERS = 12;
 
 export const ACHIEVEMENTS: readonly AchievementDef[] = [
   a('first_game', 'Premiers pas', 'Terminer une partie', 1, 'title', 'rookie'),
@@ -142,6 +145,13 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   a('streak_5', 'Intouchable', 'Gagner 5 parties d’affilée', 5, 'title', 'untouchable'),
   a('flawless', 'Sans-faute', `Trouver tous les propriétaires d’une partie (${FLAWLESS_MIN_GUESSES} votes ou plus)`, 1, 'title', 'flawless'),
   a('grand_slam', 'Grand chelem', 'Remporter au moins une fois chacun des 5 titres de fin de partie', 5, 'nameEffect', 'rainbow'),
+  // Récompenses visuelles exclusives (demande de Tim, 01/12/2026).
+  a('podiums_3', 'Sur la boîte', 'Finir 3 fois dans les 3 premiers', 3, 'frame', 'bronze_ring'),
+  a('correct_25', 'Bonne pioche', 'Trouver 25 fois le bon propriétaire', 25, 'emote', 'detective'),
+  a('host_20', 'Maestro', 'Être maître du jeu de 20 parties', 20, 'banner', 'stage_lights'),
+  a('huge_party', 'Stade plein', `Jouer une partie à ${HUGE_PARTY_PLAYERS} joueurs ou plus`, 1, 'podium', 'stadium'),
+  a('games_100', 'Légende de soirée', 'Terminer 100 parties', 100, 'banner', 'legend'),
+  a('wins_25', 'Dynastie', 'Gagner 25 parties', 25, 'frame', 'laurel'),
 ];
 
 export const ACHIEVEMENT_KEYS = ACHIEVEMENTS.map((x) => x.key);
@@ -150,8 +160,21 @@ export function findAchievement(key: string): AchievementDef | null {
   return ACHIEVEMENTS.find((x) => x.key === key) ?? null;
 }
 
-export function rewardOf(def: AchievementDef): NameCosmetic | null {
-  return def.reward.kind === 'title' ? findTitle(def.reward.key) : findNameEffect(def.reward.key);
+export function rewardOf(def: AchievementDef): AnyCosmetic | null {
+  return findCosmetic(def.reward.kind, def.reward.key);
+}
+
+/** Succès qui débloque un cosmétique donné (null : cosmétique de boutique). */
+export function achievementFor(kind: CosmeticKind, key: string): AchievementDef | null {
+  return ACHIEVEMENTS.find((x) => x.reward.kind === kind && x.reward.key === key) ?? null;
+}
+
+/** Identifiants (« kind:key ») des cosmétiques débloqués par une liste de succès. */
+export function rewardIds(achievementKeys: readonly string[]): string[] {
+  return achievementKeys
+    .map(findAchievement)
+    .filter((d): d is AchievementDef => d !== null)
+    .map((d) => cosmeticId(d.reward.kind, d.reward.key));
 }
 
 /** Valeur actuelle de chaque succès (non plafonnée), calculée à partir de l'historique du compte. */
@@ -164,6 +187,12 @@ export function achievementValues(records: readonly PlayerGameRecord[]): Record<
     games_10: s.gamesPlayed,
     games_50: s.gamesPlayed,
     big_party: has((s.biggestGame ?? 0) >= BIG_PARTY_PLAYERS),
+    huge_party: has((s.biggestGame ?? 0) >= HUGE_PARTY_PLAYERS),
+    games_100: s.gamesPlayed,
+    wins_25: s.gamesWon,
+    podiums_3: s.podiums,
+    correct_25: s.correctGuesses,
+    host_20: s.hostedGames,
     first_win: s.gamesWon,
     wins_10: s.gamesWon,
     podiums_10: s.podiums,
@@ -215,7 +244,12 @@ export interface AchievementProgress {
 export interface EquippedCosmetics {
   title: string | null;
   nameEffect: string | null;
+  banner: string | null;
+  frame: string | null;
+  podium: string | null;
 }
+
+export const NO_COSMETICS: EquippedCosmetics = { title: null, nameEffect: null, banner: null, frame: null, podium: null };
 
 /** Réponse de GET /api/account/achievements. */
 export interface AccountAchievements {
@@ -223,9 +257,14 @@ export interface AccountAchievements {
   equipped: EquippedCosmetics;
 }
 
+/** Champs absents : inchangés. null : retirer. */
 export const equipCosmeticsBodySchema = z
   .object({
-    title: z.string().max(40).nullable(),
-    nameEffect: z.string().max(40).nullable(),
+    title: z.string().max(40).nullable().optional(),
+    nameEffect: z.string().max(40).nullable().optional(),
+    banner: z.string().max(40).nullable().optional(),
+    frame: z.string().max(40).nullable().optional(),
+    podium: z.string().max(40).nullable().optional(),
   })
   .strict();
+export type EquipCosmeticsBody = z.infer<typeof equipCosmeticsBodySchema>;

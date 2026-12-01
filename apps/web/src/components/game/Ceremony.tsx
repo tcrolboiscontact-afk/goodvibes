@@ -102,11 +102,12 @@ export function Ceremony({ game, players, meId, variant, playSound = false, sess
                     if (!p) return null;
                     return (
                       <div key={e.playerId} className={`flex flex-col items-center gap-1 ${place === 1 ? 'mc-flip' : 'mc-land'}`}>
-                        <span className={`rounded-full ring-4 ${medal.ring}`}>
+                        <span className={`rounded-full ${p.frame ? '' : `ring-4 ${medal.ring}`}`}>
                           <Avatar
                             nickname={p.nickname}
                             photoUrl={p.photoUrl}
                             composition={p.composition}
+                            frame={p.frame}
                             size={main ? (place === 1 ? 96 : 68) : place === 1 ? 64 : 48}
                           />
                         </span>

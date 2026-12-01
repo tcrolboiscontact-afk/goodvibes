@@ -1,8 +1,9 @@
-import { emoteGlyph, type PublicPlayer } from '@musicover/shared';
+import type { PublicPlayer } from '@musicover/shared';
 import { useMemo } from 'react';
 import { laneOf, type DisplayedEmote } from '../../lib/emotes.js';
 import { prefersReducedMotion } from '../../lib/motion.js';
 import { Avatar } from '../Avatar.js';
+import { EmoteArt } from '../cosmetics/EmoteArt.js';
 
 interface Props {
   items: DisplayedEmote[];
@@ -32,11 +33,8 @@ export function EmoteLayer({ items, players, variant }: Props) {
           ) : (
             <span className="block rounded-full bg-white/20" style={{ width: avatar, height: avatar }} />
           )}
-          <span
-            className="absolute -top-2 -right-3 leading-none drop-shadow"
-            style={{ fontSize: main ? 40 : 24 }}
-          >
-            {emoteGlyph(e.emote)}
+          <span className="absolute -top-2 -right-3 leading-none drop-shadow">
+            <EmoteArt emoteKey={e.emote} size={main ? 40 : 24} />
           </span>
         </span>
         <span className={`ml-2 max-w-[9rem] truncate font-medium ${main ? 'text-xl' : 'text-xs'}`}>

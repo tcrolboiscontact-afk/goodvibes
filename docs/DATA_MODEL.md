@@ -9,7 +9,11 @@ définis après choix de la stack et de la base.
 -   Comptes facultatifs (VALIDÉ (Tim, 30/11/2026)) : seules les tables `users`,
     `user_profiles`, `user_sessions` et, depuis le 01/12/2026 (demande de
     Tim), `user_games` / `user_game_songs` (historique) et
-    `user_achievements` (succès) survivent aux ROOM.
+    `user_achievements` (succès) survivent aux ROOM, ainsi que
+    `user_wallets`, `wallet_transactions` et `user_cosmetics` (Disques et
+    boutique, migration 0007, demande de Tim du 01/12/2026). Le solde ne
+    passe jamais sous zéro (contrainte CHECK) et chaque mouvement a une
+    ligne de journal unique par (compte, motif, référence).
     L'historique ne contient que les données du compte lui-même.
 -   Les identifiants techniques ne dépendent jamais des pseudos.
 -   Les associations morceau-propriétaire sont privées et protégées.

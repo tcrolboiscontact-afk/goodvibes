@@ -191,7 +191,7 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
         : null;
   const artistImage = catalog.getArtistImage?.bind(catalog);
   const history = createHistoryService(artistImage ? { artistImage } : {});
-  const achievements = createAchievementService(db, history);
+  const achievements = createAchievementService(db, history, overrides.now);
   const friends = createFriendService(db, { history, achievements }, overrides.now);
   purgeInvitations = friends.purgeExpiredInvitations;
   await registerAccountRoutes(app, {

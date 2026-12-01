@@ -2,7 +2,6 @@ import {
   EMOTE_PLAYER_LIMIT,
   fullBucket,
   takeToken,
-  type EmoteKey,
   type EmoteShown,
   type TokenBucket,
 } from '@musicover/shared';
@@ -123,7 +122,7 @@ export function useEmotes(socket: RoomSocket | null, limits: DisplayLimits) {
   }, [cooldownUntil]);
 
   const send = useCallback(
-    (emote: EmoteKey) =>
+    (emote: string) =>
       new Promise<SendResult>((resolve) => {
         if (!socket?.connected) return resolve({ ok: false, message: 'Connexion perdue, réessaie.' });
         const now = Date.now();

@@ -42,6 +42,10 @@ export interface PublicPlayer {
   title: string | null;
   /** Effet de pseudo équipé (compte Google uniquement), null sinon. */
   nameEffect: string | null;
+  /** Boutique (compte Google uniquement) : bannière, contour de photo, animation de podium. */
+  banner: string | null;
+  frame: string | null;
+  podium: string | null;
 }
 
 export interface PublicRoomState {

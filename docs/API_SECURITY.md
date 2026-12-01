@@ -30,11 +30,22 @@
     joueur au compte pour l'historique), `GET /api/account/stats`,
     `DELETE /api/account/history` (demande de Tim, 01/12/2026),
     `GET /api/account/achievements` et `PUT /api/account/cosmetics`
-    (succès et garde-robe, demande de Tim, 01/12/2026).
+    (succès et garde-robe, demande de Tim, 01/12/2026),
+    `GET /api/account/shop` et `POST /api/account/shop/purchase`
+    (boutique, demande de Tim, 01/12/2026).
 -   Succès : décidés uniquement par le serveur à partir de l'historique.
-    `PUT /api/account/cosmetics` (CSRF, corps strict `{ title, nameEffect }`,
-    `null` pour retirer) refuse une clé inconnue (400) ou non débloquée
-    (403). Les ROOM ouvertes du compte sont resynchronisées aussitôt. Les
+    `PUT /api/account/cosmetics` (CSRF, corps strict `{ title, nameEffect,
+    banner, frame, podium }`, champ absent = inchangé, `null` pour retirer)
+    refuse une clé inconnue (400) ou non possédée (403).
+-   Boutique : le client n'envoie que `{ kind, key }` (CSRF, limité à 20
+    achats par minute) ; le prix vient du catalogue du serveur. Débit
+    conditionnel dans une transaction avec la possession et le journal
+    (409 `INSUFFICIENT_FUNDS`, 409 `CONFLICT` si déjà possédé, un double
+    clic ne débite qu'une fois). Les gains sont calculés par le serveur à
+    partir de ses données de fin de partie (rang, bonnes réponses), une
+    seule fois par partie et par succès, plafonnés sur 24 h glissantes.
+    Les emotes de boutique sont refusées (`FORBIDDEN`) à qui ne les possède
+    pas, contrôle fait côté serveur après l'anti-flood. Les ROOM ouvertes du compte sont resynchronisées aussitôt. Les
     succès d'une partie sont envoyés dans l'état privé du seul joueur
     concerné (`newAchievements`).
 -   Statistiques : calculées côté serveur à partir de l'historique du seul

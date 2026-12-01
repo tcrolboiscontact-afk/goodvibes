@@ -1,6 +1,7 @@
 import type { PublicPlayer } from '@musicover/shared';
 import { Avatar } from './Avatar.js';
 import { StyledName, TitleTag } from './PlayerName.js';
+import { BannerBackdrop } from './cosmetics/Banner.js';
 
 interface Props {
   players: PublicPlayer[];
@@ -13,8 +14,12 @@ export function PlayerList({ players, meId, showSelection }: Props) {
   return (
     <ul className="flex flex-col gap-2">
       {players.map((p) => (
-        <li key={p.id} className="flex min-h-12 items-center gap-3">
-          <Avatar nickname={p.nickname} photoUrl={p.photoUrl} composition={p.composition} size={40} />
+        <li
+          key={p.id}
+          className={`flex min-h-12 items-center gap-3 ${p.banner ? 'relative isolate overflow-hidden rounded-xl px-2 py-1.5 text-white [&_.text-muted]:text-white/75' : ''}`}
+        >
+          {p.banner && <BannerBackdrop bannerKey={p.banner} />}
+          <Avatar nickname={p.nickname} photoUrl={p.photoUrl} composition={p.composition} size={40} frame={p.frame} />
           <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
             <span className="flex w-full min-w-0 items-center gap-2">
               <span className="truncate">

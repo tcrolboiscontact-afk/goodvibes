@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { prefersReducedMotion, useCountUp } from '../../lib/motion.js';
 import { Avatar } from '../Avatar.js';
 import { StyledName, TitleTag } from '../PlayerName.js';
+import { BannerBackdrop } from '../cosmetics/Banner.js';
 
 export const MEDAL: Record<number, { label: string; ring: string; badge: string }> = {
   1: { label: 'Or', ring: 'ring-amber-400', badge: 'bg-amber-400 text-black' },
@@ -69,14 +70,17 @@ export function Leaderboard({ entries, players, meId, deltas, variant = 'full', 
         const delta = deltas?.[e.playerId];
         const first = scored && e.rank === 1;
         const size = big ? (first ? 64 : medal ? 48 : 40) : variant === 'compact' ? 26 : 32;
+        // Bannière : classements complets seulement (pas dans la version compacte des téléphones).
+        const banner = variant !== 'compact' ? p.banner : null;
         return (
           <li
             key={e.playerId}
             ref={ref(e.playerId)}
             className={`flex items-center rounded-xl ${big ? 'gap-3 px-3' : 'gap-2 px-2'} ${
               big ? (first ? 'min-h-20 bg-amber-400/10' : medal ? 'min-h-16 bg-surface' : 'min-h-12') : 'min-h-11'
-            } ${e.playerId === meId ? 'bg-accent/15' : ''}`}
+            } ${e.playerId === meId ? 'bg-accent/15' : ''} ${banner ? 'relative isolate overflow-hidden text-white [&_.text-muted]:text-white/75' : ''}`}
           >
+            {banner && <BannerBackdrop bannerKey={banner} />}
             <span
               className={`flex shrink-0 items-center justify-center rounded-full font-semibold ${
                 big ? (first ? 'size-10 text-lg' : 'size-8 text-sm') : 'size-7 text-xs'
@@ -85,8 +89,8 @@ export function Leaderboard({ entries, players, meId, deltas, variant = 'full', 
             >
               {e.rank}
             </span>
-            <span className={`rounded-full ${medal ? `ring-2 ${medal.ring}` : ''}`}>
-              <Avatar nickname={p.nickname} photoUrl={p.photoUrl} composition={p.composition} size={size} />
+            <span className={`rounded-full ${medal && !p.frame ? `ring-2 ${medal.ring}` : ''}`}>
+              <Avatar nickname={p.nickname} photoUrl={p.photoUrl} composition={p.composition} size={size} frame={p.frame} />
             </span>
             <span
               className={`flex min-w-0 flex-1 ${big ? 'items-center gap-3' : 'flex-col items-start'} ${big ? (first ? 'text-2xl font-semibold' : medal ? 'text-xl' : 'text-lg') : 'text-sm'}`}

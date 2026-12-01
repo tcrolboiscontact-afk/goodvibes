@@ -18,7 +18,7 @@ export function presenceLabel(f: FriendSummary): string {
 export function FriendAvatar({ friend, size = 44 }: { friend: FriendSummary; size?: number }) {
   return (
     <span className="relative shrink-0">
-      <Avatar nickname={friend.nickname} photoUrl={friend.photoUrl} size={size} />
+      <Avatar nickname={friend.nickname} photoUrl={friend.photoUrl} size={size} frame={friend.equipped.frame} />
       <span
         aria-hidden
         className={`absolute right-0 bottom-0 size-3.5 rounded-full border-2 border-bg ${PRESENCE[friend.presence].dot}`}

@@ -75,7 +75,7 @@ export function VotePanel({ code, session, players, roundNumber, currentVote, ca
                 isSel ? 'border-accent bg-accent/15' : 'border-line'
               } ${locked && !isSel ? 'opacity-40' : ''} disabled:cursor-default`}
             >
-              <Avatar nickname={p.nickname} photoUrl={p.photoUrl} composition={p.composition} size={candidates.length > 4 ? 64 : 80} />
+              <Avatar nickname={p.nickname} photoUrl={p.photoUrl} frame={p.frame} composition={p.composition} size={candidates.length > 4 ? 64 : 80} />
               <span className="w-full truncate text-center text-sm font-medium">
                 <StyledName nickname={p.nickname} effect={p.nameEffect} />
               </span>

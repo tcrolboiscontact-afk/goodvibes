@@ -4,7 +4,10 @@ import {
   parseStoredSettings,
   type CompositionItem,
   type EquippedCosmetics,
+  findBanner,
+  findFrame,
   findNameEffect,
+  findPodium,
   findTitle,
   type OwnSelection,
   type PrivatePlayerState,
@@ -51,6 +54,9 @@ export function toPublicPlayer(
     // Clés revalidées : une clé retirée du catalogue n'est plus diffusée.
     title: findTitle(cosmetics?.title)?.key ?? null,
     nameEffect: findNameEffect(cosmetics?.nameEffect)?.key ?? null,
+    banner: findBanner(cosmetics?.banner)?.key ?? null,
+    frame: findFrame(cosmetics?.frame)?.key ?? null,
+    podium: findPodium(cosmetics?.podium)?.key ?? null,
   };
 }
 

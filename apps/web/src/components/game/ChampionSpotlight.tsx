@@ -1,9 +1,15 @@
-import type { LeaderboardEntry, PublicPlayer } from '@musicover/shared';
+import { findPodium, type LeaderboardEntry, type PublicPlayer } from '@musicover/shared';
+import { Suspense, lazy } from 'react';
 import { createPortal } from 'react-dom';
 import { Avatar } from '../Avatar.js';
 import { CrownIcon, DrumIcon } from './icons.js';
 import { Confetti } from './Confetti.js';
 import { StyledName, TitleTag } from '../PlayerName.js';
+
+// Animations de podium (boutique) : chargées seulement si un champion en a une.
+const PodiumEffect = lazy(() => import('../cosmetics/PodiumEffect.js'));
+/** Au plus deux animations de podium simultanées (ex aequo), pour rester fluide. */
+const MAX_PODIUM_EFFECTS = 2;
 
 interface Props {
   champions: LeaderboardEntry[];
@@ -20,6 +26,10 @@ interface Props {
 export function ChampionSpotlight({ champions, players, suspense, main }: Props) {
   const byId = new Map(players.map((p) => [p.id, p]));
   const many = champions.length > 1;
+  // Animations équipées par les champions (sans doublon), sinon les confettis habituels.
+  const effects = [
+    ...new Set(champions.map((c) => byId.get(c.playerId)?.podium).filter((k): k is string => !!findPodium(k))),
+  ].slice(0, MAX_PODIUM_EFFECTS);
   const px = main
     ? Math.round(Math.min(window.innerHeight * (many ? 0.3 : 0.44), window.innerWidth * (many ? 0.22 : 0.34)))
     : Math.round(window.innerWidth * (many ? 0.34 : 0.58));
@@ -46,7 +56,15 @@ export function ChampionSpotlight({ champions, players, suspense, main }: Props)
         </>
       ) : (
         <>
-          <Confetti count={320} durationMs={5000} />
+          {effects.length === 0 ? (
+            <Confetti count={320} durationMs={5000} />
+          ) : (
+            <Suspense fallback={<Confetti count={320} durationMs={5000} />}>
+              {effects.map((k) => (
+                <PodiumEffect key={k} podiumKey={k} durationMs={5500} />
+              ))}
+            </Suspense>
+          )}
           <div
             aria-hidden
             className="absolute inset-0"
@@ -63,7 +81,7 @@ export function ChampionSpotlight({ champions, players, suspense, main }: Props)
                       <CrownIcon width={Math.round(px * 0.36)} height={Math.round(px * 0.36)} />
                     </span>
                     <div className="mc-halo rounded-full">
-                      <Avatar nickname={p.nickname} photoUrl={p.photoUrl} composition={p.composition} size={px} />
+                      <Avatar nickname={p.nickname} photoUrl={p.photoUrl} composition={p.composition} size={px} frame={p.frame} />
                     </div>
                   </div>
                   <p className={`font-bold ${main ? 'text-6xl' : 'text-3xl'}`}>

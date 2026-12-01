@@ -12,6 +12,7 @@ import { MAIN_DISPLAY, useEmotes } from '../../lib/emotes.js';
 import { useHostPlayer } from '../../lib/useHostPlayer.js';
 import type { RoomContext } from '../../pages/RoomLayout.js';
 import { Avatar } from '../Avatar.js';
+import { BannerBackdrop } from '../cosmetics/Banner.js';
 import { QrCode } from '../QrCode.js';
 import { EmoteLayer } from '../emotes/EmoteLayer.js';
 import { EmoteRailToggle } from '../emotes/EmoteRailToggle.js';
@@ -179,8 +180,12 @@ export function MainScreen({ room }: { room: RoomContext }) {
           ) : (
             <ul className="grid grid-cols-2 gap-3">
               {players.map((p) => (
-                <li key={p.id} className="mc-pop flex items-center gap-2">
-                  <Avatar nickname={p.nickname} photoUrl={p.photoUrl} composition={p.composition} size={44} />
+                <li
+                  key={p.id}
+                  className={`mc-pop flex items-center gap-2 ${p.banner ? 'relative isolate overflow-hidden rounded-xl px-2 py-1.5 text-white [&_.text-muted]:text-white/75' : ''}`}
+                >
+                  {p.banner && <BannerBackdrop bannerKey={p.banner} />}
+                  <Avatar nickname={p.nickname} photoUrl={p.photoUrl} composition={p.composition} size={44} frame={p.frame} />
                   <span className="min-w-0">
                     <span className="flex items-center gap-2">
                       <span className="truncate text-lg">
@@ -371,7 +376,7 @@ function GameCenter({
             const done = game.confirmedVoterIds.includes(p.id);
             return (
               <li key={p.id} className={`relative transition ${done ? '' : 'opacity-40'}`}>
-                <Avatar nickname={p.nickname} photoUrl={p.photoUrl} composition={p.composition} size={56} />
+                <Avatar nickname={p.nickname} photoUrl={p.photoUrl} composition={p.composition} size={56} frame={p.frame} />
                 {done && (
                   <span className="mc-pop absolute -right-1 -bottom-1 flex size-6 items-center justify-center rounded-full bg-success text-xs text-black">
                     <CheckIcon width={14} height={14} />

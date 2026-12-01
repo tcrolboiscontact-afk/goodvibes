@@ -1,5 +1,5 @@
 import { formatFriendCode, nicknameSchema } from '@musicover/shared';
-import { useEffect, useState, type FormEvent } from 'react';
+import { Suspense, lazy, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { AccessoryEditor } from '../components/AccessoryEditor.js';
 import { AccountStatsPanel } from '../components/AccountStatsPanel.js';
@@ -10,13 +10,16 @@ import { Button, Card, Notice, Screen, Tabs, TextField, Title } from '../compone
 import { GoogleSignIn, LegalLinks } from '../components/GoogleSignIn.js';
 import { StyledName, TitleTag } from '../components/PlayerName.js';
 import { Wardrobe } from '../components/Wardrobe.js';
+
+// Boutique chargée à la demande (aperçus animés) : la page du compte reste légère.
+const StyleShop = lazy(() => import('../components/cosmetics/StyleShop.js'));
 import { accountApi, useAccount } from '../lib/account.js';
 import { errorMessage } from '../lib/api.js';
 
 const TABS = [
   { id: 'stats', label: 'Stats' },
   { id: 'succes', label: 'Succès' },
-  { id: 'style', label: 'Style' },
+  { id: 'style', label: 'Boutique' },
   { id: 'profil', label: 'Profil' },
   { id: 'compte', label: 'Compte' },
 ] as const;
@@ -111,6 +114,7 @@ export function AccountPage() {
           nickname={account.nickname}
           photoUrl={account.photoUrl}
           composition={account.composition}
+          frame={account.equipped.frame}
           size={72}
           className="shrink-0 md:hidden"
         />
@@ -118,6 +122,7 @@ export function AccountPage() {
           nickname={account.nickname}
           photoUrl={account.photoUrl}
           composition={account.composition}
+          frame={account.equipped.frame}
           size={120}
           className="hidden shrink-0 md:block"
         />
@@ -147,19 +152,20 @@ export function AccountPage() {
         </div>
       )}
 
-      {(tab === 'succes' || tab === 'style') && (
-        <div
-          role="tabpanel"
-          id={`panel-${tab}`}
-          aria-labelledby={`tab-${tab}`}
-          className="grid items-start gap-6 lg:grid-cols-2"
-        >
-          <Wardrobe
-            key={`garde-robe-${statsKey}`}
-            view={tab === 'style' ? 'wardrobe' : 'achievements'}
-            nickname={account.nickname}
-            onEquipped={() => void refresh()}
-          />
+      {tab === 'succes' && (
+        <div role="tabpanel" id="panel-succes" aria-labelledby="tab-succes" className="grid items-start gap-6 lg:grid-cols-2">
+          <Wardrobe key={`succes-${statsKey}`} view="achievements" nickname={account.nickname} />
+        </div>
+      )}
+
+      {tab === 'style' && (
+        <div role="tabpanel" id="panel-style" aria-labelledby="tab-style" className="grid items-start gap-6 lg:grid-cols-2">
+          <Suspense fallback={<Notice>Chargement de la boutique…</Notice>}>
+            <StyleShop
+              me={{ nickname: account.nickname, photoUrl: account.photoUrl, composition: account.composition }}
+              onEquipped={() => void refresh()}
+            />
+          </Suspense>
         </div>
       )}
 
@@ -214,8 +220,8 @@ export function AccountPage() {
           <Card className="flex flex-col gap-3 text-sm">
             <h2 className="font-medium">Ce qui est conservé</h2>
             <p className="text-muted">
-              Ton identifiant Google, ton e-mail, ton pseudo, ta photo et tes accessoires par défaut, tes succès et ta
-              garde-robe, ainsi que l’historique de tes parties terminées (ton score, ton rang, tes votes et les
+              Ton identifiant Google, ton e-mail, ton pseudo, ta photo et tes accessoires par défaut, tes succès, ta
+              garde-robe, tes Disques et tes achats, ainsi que l’historique de tes parties terminées (ton score, ton rang, tes votes et les
               morceaux que tu as apportés, rien sur les autres joueurs), tant que le compte existe. Les photos utilisées
               dans une ROOM sont des copies supprimées avec la ROOM.
             </p>

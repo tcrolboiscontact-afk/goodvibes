@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Route, Routes } from 'react-router';
 import './index.css';
+import './cosmetics.css';
 import { InvitationBanner } from './components/InvitationBanner.js';
 import { FriendsProvider } from './lib/friends.js';
 import { AccountPage } from './pages/Account.js';

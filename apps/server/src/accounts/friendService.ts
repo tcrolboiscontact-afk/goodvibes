@@ -15,6 +15,7 @@ import type { Db } from '../db/types.js';
 import { DomainError } from '../errors.js';
 import type { createAchievementService } from './achievementService.js';
 import type { HistoryService } from './historyService.js';
+import { equippedFromProfile } from './achievementService.js';
 
 type AchievementService = ReturnType<typeof createAchievementService>;
 
@@ -84,7 +85,7 @@ export function createFriendService(
         userId: user.id,
         nickname: profile.nickname,
         photoUrl: profile.photoData ? `/api/friends/${user.id}/photo?v=${profile.photoVersion}` : null,
-        equipped: { title: profile.equippedTitle, nameEffect: profile.equippedNameEffect },
+        equipped: equippedFromProfile(profile),
         presence: room ? 'in_game' : online ? 'online' : 'offline',
         room: room ? { code: room.code, joinable: room.status === 'LOBBY' } : null,
       });

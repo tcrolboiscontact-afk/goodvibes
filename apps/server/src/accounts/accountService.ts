@@ -6,6 +6,7 @@ import type { Db } from '../db/types.js';
 import { DomainError } from '../errors.js';
 import { hashToken } from '../security/tokens.js';
 import type { GoogleIdentity } from './google.js';
+import { equippedFromProfile } from './achievementService.js';
 
 /** Durée d'une session de compte. */
 export const ACCOUNT_SESSION_TTL_MS = 30 * 24 * 3600_000;
@@ -26,7 +27,7 @@ export function toAccountView(user: UserRow, profile: UserProfileRow): AccountVi
     nickname: profile.nickname,
     photoUrl: profile.photoData ? `/api/account/photo?v=${profile.photoVersion}` : null,
     composition: profile.composition,
-    equipped: { title: profile.equippedTitle, nameEffect: profile.equippedNameEffect },
+    equipped: equippedFromProfile(profile),
     friendCode: user.friendCode,
   };
 }

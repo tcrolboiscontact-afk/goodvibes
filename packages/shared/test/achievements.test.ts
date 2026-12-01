@@ -8,6 +8,7 @@ import {
   equipCosmeticsBodySchema,
   findNameEffect,
   findTitle,
+  priceOf,
   rewardOf,
   unlockedCosmetics,
   type PlayerGameRecord,
@@ -51,8 +52,9 @@ describe('catalogue des succès et cosmétiques', () => {
     for (const a of ACHIEVEMENTS) expect(rewardOf(a), a.key).not.toBeNull();
     const rewarded = new Set(ACHIEVEMENTS.map((a) => `${a.reward.kind}:${a.reward.key}`));
     expect(rewarded.size).toBe(ACHIEVEMENTS.length); // un cosmétique = un succès
-    for (const t of TITLES) expect(rewarded.has(`title:${t.key}`), t.key).toBe(true);
-    for (const e of NAME_EFFECTS) expect(rewarded.has(`nameEffect:${e.key}`), e.key).toBe(true);
+    // Chaque titre et effet vient d'un succès, ou s'achète en boutique.
+    for (const t of TITLES) expect(rewarded.has(`title:${t.key}`) || priceOf(t) !== null, t.key).toBe(true);
+    for (const e of NAME_EFFECTS) expect(rewarded.has(`nameEffect:${e.key}`) || priceOf(e) !== null, e.key).toBe(true);
     // Clés stockées en varchar(40).
     for (const k of [...keys, ...TITLES.map((t) => t.key), ...NAME_EFFECTS.map((e) => e.key)]) expect(k.length).toBeLessThanOrEqual(40);
   });
@@ -67,7 +69,9 @@ describe('catalogue des succès et cosmétiques', () => {
 
   it('corps de la garde-robe : strict, null pour retirer', () => {
     expect(equipCosmeticsBodySchema.safeParse({ title: 'rookie', nameEffect: null }).success).toBe(true);
-    expect(equipCosmeticsBodySchema.safeParse({ title: null }).success).toBe(false);
+    // Champ absent : inchangé (boutique, demande de Tim du 01/12/2026).
+    expect(equipCosmeticsBodySchema.safeParse({ title: null }).success).toBe(true);
+    expect(equipCosmeticsBodySchema.safeParse({ banner: 'x'.repeat(41) }).success).toBe(false);
     expect(equipCosmeticsBodySchema.safeParse({ title: null, nameEffect: null, x: 1 }).success).toBe(false);
   });
 });

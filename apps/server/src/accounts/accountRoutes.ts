@@ -4,6 +4,7 @@ import {
   compositionBodySchema,
   inviteFriendBodySchema,
   equipCosmeticsBodySchema,
+  purchaseBodySchema,
   isValidRoomCode,
   normalizeRoomCode,
   updateProfileBodySchema,
@@ -124,6 +125,19 @@ export async function registerAccountRoutes(app: FastifyInstance, deps: AccountR
     // Les autres joueurs des ROOM ouvertes voient le changement tout de suite.
     for (const roomId of openRooms) await deps.syncRoom(roomId);
     return { ok: true };
+  });
+
+  /** Boutique : porte-monnaie, cosmétiques possédés et équipés (demande de Tim, 01/12/2026). */
+  app.get('/api/account/shop', async (req) => {
+    const row = await requireAccount(req, false);
+    return deps.achievements.shop(row.user.id);
+  });
+
+  /** Achat d'un cosmétique : le serveur fixe le prix et débite. Le client n'envoie que la clé. */
+  app.post('/api/account/shop/purchase', { config: authLimit }, async (req) => {
+    const row = await requireAccount(req, true);
+    const body = purchaseBodySchema.parse(req.body);
+    return deps.achievements.purchase(row.user.id, body);
   });
 
   /** Efface l'historique de parties (le compte, le profil et les succès acquis sont conservés). */

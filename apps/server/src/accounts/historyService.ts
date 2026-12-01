@@ -14,6 +14,7 @@ import {
 import { and, asc, desc, eq, inArray, isNotNull } from 'drizzle-orm';
 import { gameRounds, players, rooms, songSelections, userAchievements, userGameSongs, userGames, votes } from '../db/schema.js';
 import type { Db } from '../db/types.js';
+import { creditAchievements, creditGame } from './wallet.js';
 
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
@@ -151,6 +152,8 @@ export function createHistoryService(opts: HistoryServiceOptions = {}) {
           })),
         );
       }
+      // Disques gagnés (boutique) : calculés ici, à partir des seules données du serveur.
+      await creditGame(tx, userId, `${roomId}:${room.startedAt.toISOString()}`, room.finishedAt, record);
       await syncAchievements(tx, userId, roomId);
     }
   }
@@ -166,6 +169,7 @@ export function createHistoryService(opts: HistoryServiceOptions = {}) {
       .insert(userAchievements)
       .values(earned.map((achievementKey) => ({ userId, achievementKey, roomId })))
       .onConflictDoNothing();
+    await creditAchievements(db, userId);
   }
 
   /** Parties terminées d'un compte, les plus récentes d'abord (bornées à MAX_HISTORY_GAMES). */

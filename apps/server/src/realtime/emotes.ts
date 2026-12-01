@@ -4,17 +4,20 @@ import {
   emoteSendSchema,
   emotesAllowedIn,
   emoteToggleSchema,
+  cosmeticId,
   fullBucket,
+  isBaseEmote,
+  rewardIds,
   takeToken,
   type AckResponse,
   type EmoteAck,
   type RoomStatus,
   type TokenBucket,
 } from '@musicover/shared';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { FastifyBaseLogger } from 'fastify';
 import { randomUUID } from 'node:crypto';
-import { roomEvents, rooms } from '../db/schema.js';
+import { players, roomEvents, rooms, userAchievements, userCosmetics } from '../db/schema.js';
 import type { Db } from '../db/types.js';
 import { roomChannel, type SocketServer } from './socketServer.js';
 
@@ -27,7 +30,12 @@ interface RoomEmoteState {
   enabled: boolean;
   roomBucket: TokenBucket;
   playerBuckets: Map<string, TokenBucket>;
+  /** Emotes de boutique possédées par joueur (cache court, relu après OWNED_TTL_MS). */
+  owned: Map<string, { keys: Set<string>; at: number }>;
 }
+
+/** Durée du cache des emotes possédées : un achat en cours de partie est pris en compte vite. */
+const OWNED_TTL_MS = 30_000;
 
 export interface EmoteDeps {
   db: Db;
@@ -43,7 +51,7 @@ export function attachEmotes({ db, sockets, log, now = () => new Date() }: Emote
   function roomState(roomId: string): RoomEmoteState {
     let s = state.get(roomId);
     if (!s) {
-      s = { enabled: true, roomBucket: fullBucket(EMOTE_ROOM_LIMIT, ms()), playerBuckets: new Map() };
+      s = { enabled: true, roomBucket: fullBucket(EMOTE_ROOM_LIMIT, ms()), playerBuckets: new Map(), owned: new Map() };
       state.set(roomId, s);
     }
     return s;
@@ -56,6 +64,29 @@ export function attachEmotes({ db, sockets, log, now = () => new Date() }: Emote
       .where(eq(rooms.id, roomId))
       .limit(1);
     return room ? { status: room.status as RoomStatus, hostPlayerId: room.hostPlayerId } : null;
+  }
+
+  /** Emotes de boutique du compte lié au joueur (aucune pour un invité). */
+  async function ownedEmotes(s: RoomEmoteState, roomId: string, playerId: string): Promise<Set<string>> {
+    const cached = s.owned.get(playerId);
+    if (cached && ms() - cached.at < OWNED_TTL_MS) return cached.keys;
+    const [p] = await db
+      .select({ userId: players.userId })
+      .from(players)
+      .where(and(eq(players.id, playerId), eq(players.roomId, roomId)))
+      .limit(1);
+    const keys = new Set<string>();
+    if (p?.userId) {
+      const [bought, unlocked] = await Promise.all([
+        db.select({ key: userCosmetics.key }).from(userCosmetics).where(and(eq(userCosmetics.userId, p.userId), eq(userCosmetics.kind, 'emote'))),
+        db.select({ key: userAchievements.achievementKey }).from(userAchievements).where(eq(userAchievements.userId, p.userId)),
+      ]);
+      for (const b of bought) keys.add(b.key);
+      const prefix = cosmeticId('emote', '');
+      for (const id of rewardIds(unlocked.map((u) => u.key))) if (id.startsWith(prefix)) keys.add(id.slice(prefix.length));
+    }
+    s.owned.set(playerId, { keys, at: ms() });
+    return keys;
   }
 
   /** Vérifications dans l'ordre le moins coûteux : format, coupure, débit, puis base. */
@@ -83,6 +114,9 @@ export function attachEmotes({ db, sockets, log, now = () => new Date() }: Emote
     const current = await loadRoom(roomId);
     if (!current || !emotesAllowedIn(current.status)) {
       return { ok: false, error: 'INVALID_STATE', message: 'Les emotes sont disponibles pendant la partie.' };
+    }
+    if (!isBaseEmote(parsed.data.emote) && !(await ownedEmotes(s, roomId, playerId)).has(parsed.data.emote)) {
+      return { ok: false, error: 'FORBIDDEN', message: 'Cette emote n’est pas à toi.' };
     }
     s.roomBucket = room.bucket;
     sockets.io.to(roomChannel(roomId)).emit('emote.shown', { id: randomUUID(), playerId, emote: parsed.data.emote });
