@@ -1,4 +1,4 @@
-import { MAX_SONGS_PER_PLAYER, type RoomSettings, type RoomSettingsPatch, type RoomStatus } from '@musicover/shared';
+import { MAX_SONGS_PER_PLAYER, usesSongRange, type RoomSettings, type RoomSettingsPatch, type RoomStatus } from '@musicover/shared';
 import { useState } from 'react';
 import { api, errorMessage } from '../lib/api.js';
 import type { StoredSession } from '../lib/session.js';
@@ -9,6 +9,59 @@ const DISPLAY_LABEL: Record<RoomSettings['display'], string> = {
   BOTH: 'Écran principal + téléphones',
   MAIN_SCREEN: 'Écran principal',
 };
+
+interface StepperProps {
+  label: string;
+  hint?: string;
+  value: number;
+  min: number;
+  max: number;
+  disabled?: boolean;
+  onChange: (value: number) => void;
+}
+
+/** Réglage numérique − / + (cibles tactiles de 44 px). */
+function Stepper({ label, hint, value, min, max, disabled, onChange }: StepperProps) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className="text-sm">
+        {label}
+        {hint && <span className="block text-xs text-muted">{hint}</span>}
+      </span>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          aria-label={`${label} : une de moins`}
+          className="size-11 rounded-lg border border-line text-lg disabled:opacity-40"
+          disabled={disabled || value <= min}
+          onClick={() => onChange(value - 1)}
+        >
+          −
+        </button>
+        <span className="w-8 text-center text-lg tabular-nums" aria-live="polite">
+          {value}
+        </span>
+        <button
+          type="button"
+          aria-label={`${label} : une de plus`}
+          className="size-11 rounded-lg border border-line text-lg disabled:opacity-40"
+          disabled={disabled || value >= max}
+          onClick={() => onChange(value + 1)}
+        >
+          +
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Résumé lisible du nombre de musiques par joueur. */
+export function songCountLabel(settings: RoomSettings): string {
+  if (usesSongRange(settings)) {
+    return `Entre ${settings.minSongsPerPlayer} et ${settings.maxSongsPerPlayer} musiques par joueur (tiré au sort, secret)`;
+  }
+  return `${settings.songsPerPlayer} musique(s) par joueur`;
+}
 
 interface Props {
   code: string;
@@ -32,14 +85,17 @@ export function SettingsPanel({ code, session, settings, status, editable }: Pro
   }
 
   const choice = (active: boolean) =>
-    `min-h-11 flex-1 rounded-lg border px-2 text-sm ${active ? 'border-fg bg-fg text-bg' : 'border-line'}`;
+    `min-h-11 flex-1 rounded-lg border px-2 text-sm disabled:opacity-60 ${active ? 'border-fg bg-fg text-bg' : 'border-line'}`;
+  const range = usesSongRange(settings);
+  /** Le tirage a lieu à la fermeture des inscriptions : ensuite ces réglages sont figés. */
+  const drawLocked = status !== 'LOBBY';
 
   if (!editable) {
     return (
       <Card>
         <h2 className="mb-2 text-sm font-medium text-muted">Règles de la partie</h2>
         <ul className="flex flex-col gap-1 text-sm">
-          <li>{settings.songsPerPlayer} musique(s) par joueur</li>
+          <li>{songCountLabel(settings)}</li>
           <li>
             Mode {settings.mode === 'BASIC' ? 'Basique' : `+18 · ${settings.adultVariant === 'PETITE_SOIF' ? 'Petite soif' : 'Bois la tasse'}`}
           </li>
@@ -54,32 +110,20 @@ export function SettingsPanel({ code, session, settings, status, editable }: Pro
     <Card className="flex flex-col gap-4">
       <h2 className="text-sm font-medium text-muted">Règles de la partie (MDJ)</h2>
 
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-sm">Musiques par joueur</span>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            aria-label="Une musique de moins"
-            className="size-11 rounded-lg border border-line text-lg"
-            disabled={settings.songsPerPlayer <= 1}
-            onClick={() => patch({ songsPerPlayer: settings.songsPerPlayer - 1 })}
-          >
-            −
-          </button>
-          <span className="w-8 text-center text-lg tabular-nums" aria-live="polite">
-            {settings.songsPerPlayer}
-          </span>
-          <button
-            type="button"
-            aria-label="Une musique de plus"
-            className="size-11 rounded-lg border border-line text-lg"
-            disabled={settings.songsPerPlayer >= MAX_SONGS_PER_PLAYER}
-            onClick={() => patch({ songsPerPlayer: settings.songsPerPlayer + 1 })}
-          >
-            +
-          </button>
-        </div>
-      </div>
+      {range ? (
+        <p className="text-sm">
+          Musiques par joueur : <strong>tirées au sort</strong> entre {settings.minSongsPerPlayer} et{' '}
+          {settings.maxSongsPerPlayer} (voir Mode Malicieux).
+        </p>
+      ) : (
+        <Stepper
+          label="Musiques par joueur"
+          value={settings.songsPerPlayer}
+          min={1}
+          max={MAX_SONGS_PER_PLAYER}
+          onChange={(v) => patch({ songsPerPlayer: v })}
+        />
+      )}
 
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-sm">Mode</legend>
@@ -126,6 +170,55 @@ export function SettingsPanel({ code, session, settings, status, editable }: Pro
           onChange={(e) => patch({ malicious: e.target.checked })}
         />
       </label>
+
+      {settings.malicious && (
+        <fieldset className="flex flex-col gap-3 rounded-lg border border-line p-3">
+          <legend className="px-1 text-sm">Nombre de musiques (Malicieux)</legend>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className={choice(settings.maliciousCount === 'BONUS')}
+              disabled={drawLocked}
+              onClick={() => patch({ maliciousCount: 'BONUS' })}
+            >
+              +1 pour un tiers
+            </button>
+            <button
+              type="button"
+              className={choice(settings.maliciousCount === 'RANGE')}
+              disabled={drawLocked}
+              onClick={() => patch({ maliciousCount: 'RANGE' })}
+            >
+              Aléatoire min–max
+            </button>
+          </div>
+          <p className="text-xs text-muted">
+            {range
+              ? 'Chaque joueur reçoit en secret un nombre de musiques tiré au sort entre le minimum et le maximum.'
+              : 'Un joueur sur trois, tiré au sort, choisit une musique de plus (en secret).'}
+          </p>
+          {range && (
+            <>
+              <Stepper
+                label="Minimum"
+                value={settings.minSongsPerPlayer}
+                min={1}
+                max={settings.maxSongsPerPlayer}
+                disabled={drawLocked}
+                onChange={(v) => patch({ minSongsPerPlayer: v })}
+              />
+              <Stepper
+                label="Maximum"
+                value={settings.maxSongsPerPlayer}
+                min={settings.minSongsPerPlayer}
+                max={MAX_SONGS_PER_PLAYER}
+                disabled={drawLocked}
+                onChange={(v) => patch({ maxSongsPerPlayer: v })}
+              />
+            </>
+          )}
+        </fieldset>
+      )}
 
       <label className="flex flex-col gap-2 text-sm">
         Affichage

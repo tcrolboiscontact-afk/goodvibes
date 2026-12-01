@@ -3,12 +3,12 @@ import {
   DEFAULT_ROOM_SETTINGS,
   MIN_PLAYERS,
   generateRoomCode,
+  allocateSongCounts,
   hostIsPlayer,
-  maliciousDrawCount,
   nicknameKey,
   parseStoredSettings,
   roomSettingsSchema,
-  sample,
+  usesSongRange,
   type PrivatePlayerState,
   type PublicGameState,
   type PublicRoomState,
@@ -277,13 +277,19 @@ export function createRoomService(db: Db, opts: RoomServiceOptions) {
       if (patch.malicious !== undefined && patch.malicious !== current.malicious && room.status !== 'LOBBY') {
         throw new DomainError('INVALID_STATE', 'Le mode Malicieux se règle avant la fermeture des inscriptions.');
       }
+      // Idem pour le nombre aléatoire de musiques (min/max) : tiré à la fermeture des inscriptions.
+      const drawKeys = ['maliciousCount', 'minSongsPerPlayer', 'maxSongsPerPlayer'] as const;
+      if (room.status !== 'LOBBY' && drawKeys.some((k) => patch[k] !== undefined && patch[k] !== current[k])) {
+        throw new DomainError('INVALID_STATE', 'Le nombre de musiques Malicieux se règle avant la fermeture des inscriptions.');
+      }
       // L'affichage décide si le MDJ joue : il se choisit avant la fermeture des inscriptions.
       if (patch.display !== undefined && patch.display !== current.display && room.status !== 'LOBBY') {
         throw new DomainError('INVALID_STATE', 'L’affichage se choisit avant la fermeture des inscriptions.');
       }
       const next = roomSettingsSchema.parse({ ...current, ...patch });
       await tx.update(rooms).set({ settings: next }).where(eq(rooms.id, roomId));
-      if (room.status === 'SELECTION' && next.songsPerPlayer !== current.songsPerPlayer) {
+      // En mode min/max, les nombres tirés au sort ne dépendent pas de songsPerPlayer.
+      if (room.status === 'SELECTION' && next.songsPerPlayer !== current.songsPerPlayer && !usesSongRange(next)) {
         await tx
           .update(players)
           .set({
@@ -324,29 +330,26 @@ export function createRoomService(db: Db, opts: RoomServiceOptions) {
           `Il faut au moins ${MIN_PLAYERS} joueurs (actuellement ${list.length}).`,
         );
       }
-      const drawn = new Set(
-        settings.malicious ? sample(list.map((p) => p.id), maliciousDrawCount(list.length), rand) : [],
-      );
+      const allocation = allocateSongCounts(list.map((p) => p.id), settings, rand);
+      let drawn = 0;
       for (const p of all) {
-        const plays = list.includes(p);
+        const a = allocation.get(p.id);
+        if (a?.bonus) drawn++;
         await tx
           .update(players)
-          .set({
-            isMaliciousBonusSelected: drawn.has(p.id),
-            requiredSongCount: plays ? settings.songsPerPlayer + (drawn.has(p.id) ? 1 : 0) : 0,
-          })
+          .set({ isMaliciousBonusSelected: a?.bonus ?? false, requiredSongCount: a?.requiredSongCount ?? 0 })
           .where(eq(players.id, p.id));
       }
       await tx
         .update(rooms)
         .set({ status: 'SELECTION', version: sql`${rooms.version} + 1`, lastActivityAt: new Date() })
         .where(eq(rooms.id, roomId));
-      // Journal : nombre de joueurs tirés seulement (l'identité reste privée).
+      // Journal : nombre de joueurs tirés seulement (l'identité et les nombres individuels restent privés).
       await tx.insert(roomEvents).values({
         roomId,
         actorPlayerId,
         eventType: 'room.registration_closed',
-        payload: { playerCount: list.length, maliciousDrawn: drawn.size },
+        payload: { playerCount: list.length, maliciousDrawn: drawn, songRange: usesSongRange(settings) },
       });
     });
   }

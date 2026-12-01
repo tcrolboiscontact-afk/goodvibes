@@ -12,11 +12,13 @@ interface Props {
   code: string;
   session: StoredSession;
   privateState: PrivatePlayerState;
+  /** Mode Malicieux min/max : le nombre de musiques de chacun est tiré au sort. */
+  randomCount?: boolean;
   onChange: (s: PrivatePlayerState) => void;
 }
 
 /** Sélection musicale privée : recherche, ajout, retrait, progression. */
-export function SelectionPanel({ code, session, privateState, onChange }: Props) {
+export function SelectionPanel({ code, session, privateState, randomCount = false, onChange }: Props) {
   const [term, setTerm] = useState('');
   const [results, setResults] = useState<CatalogSong[] | null>(null);
   const [searching, setSearching] = useState(false);
@@ -67,6 +69,12 @@ export function SelectionPanel({ code, session, privateState, onChange }: Props)
 
   return (
     <div className="flex flex-col gap-4">
+      {randomCount && requiredSongCount > 0 && (
+        <Notice>
+          Mode Malicieux : le hasard t’a attribué <strong>{requiredSongCount} musique{requiredSongCount > 1 ? 's' : ''}</strong>.
+          Les autres n’ont peut-être pas le même nombre. Garde le secret !
+        </Notice>
+      )}
       {maliciousBonus && (
         <Notice>
           Tu as été tiré au sort : choisis <strong>une musique de plus</strong>. Garde le secret !

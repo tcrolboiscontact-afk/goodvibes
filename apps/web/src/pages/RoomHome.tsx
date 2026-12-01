@@ -1,3 +1,4 @@
+import { usesSongRange } from '@musicover/shared';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { PlayerList } from '../components/PlayerList.js';
@@ -104,7 +105,13 @@ export function RoomHome() {
       )}
 
       {state.status === 'SELECTION' && privateState && privateState.requiredSongCount > 0 && (
-        <SelectionPanel code={code} session={session} privateState={privateState} onChange={room.setPrivateState} />
+        <SelectionPanel
+          code={code}
+          session={session}
+          privateState={privateState}
+          randomCount={usesSongRange(state.settings)}
+          onChange={room.setPrivateState}
+        />
       )}
 
       {(state.status === 'LOBBY' || state.status === 'SELECTION') && (
