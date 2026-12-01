@@ -1,4 +1,4 @@
-import type { CompositionItem } from '@musicover/shared';
+import type { AccountStats, CompositionItem } from '@musicover/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiRequestError } from './api.js';
 import type { StoredSession } from './session.js';
@@ -41,6 +41,9 @@ export const accountApi = {
   setPhoto: (blob: Blob) => call('PUT', '/api/account/photo', blob, blob.type || 'image/jpeg'),
   setComposition: (items: CompositionItem[]) =>
     call('PUT', '/api/account/composition', JSON.stringify({ items }), 'application/json'),
+  /** Statistiques de toutes les parties terminées du compte. */
+  stats: () => call<AccountStats>('GET', '/api/account/stats'),
+  clearHistory: () => call('DELETE', '/api/account/history'),
   logout: () => call('POST', '/api/auth/logout'),
   remove: () => call('DELETE', '/api/account'),
   /** Copie la photo et les accessoires du compte pour cette ROOM (le profil n'est pas modifié). */

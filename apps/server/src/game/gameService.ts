@@ -31,6 +31,7 @@ import {
   type RoomStatus,
 } from '@musicover/shared';
 import { and, asc, eq, gt, inArray, isNotNull, ne, sql } from 'drizzle-orm';
+import { createHistoryService } from '../accounts/historyService.js';
 import type { AppleMusicCatalog } from '../apple-music/catalog.js';
 import {
   gameRounds,
@@ -78,6 +79,7 @@ export function createGameService(db: Db, opts: GameServiceOptions) {
   const now = opts.now ?? (() => new Date());
   const rand = opts.randomInt ?? randomInt;
   const { catalog } = opts;
+  const history = createHistoryService();
 
   async function lockRoom(tx: Tx, roomId: string): Promise<RoomRow> {
     const [room] = await tx.select().from(rooms).where(eq(rooms.id, roomId)).limit(1).for('update');
@@ -170,6 +172,8 @@ export function createGameService(db: Db, opts: GameServiceOptions) {
       pausedPhase: null,
       pausedRemainingMs: null,
     });
+    // Historique des comptes connectés (les invités n'en ont pas).
+    await history.recordFinishedGame(tx, roomId);
   }
 
   async function hasPendingAfter(tx: Tx, room: RoomRow): Promise<boolean> {
@@ -635,6 +639,8 @@ export function createGameService(db: Db, opts: GameServiceOptions) {
         .set({ scoreTotal: sql`${players.scoreTotal} + ${delta}` })
         .where(eq(players.id, target.id));
       await setRoom(tx, roomId, {});
+      // Correction après la fin : l'historique des comptes suit le score corrigé.
+      if (room.status === 'FINISHED') await history.recordFinishedGame(tx, roomId);
       await logEvent(tx, roomId, actorId, 'score.adjusted', { playerId: target.id, delta, reason });
     });
   }

@@ -1,10 +1,12 @@
 import { PHOTO_MAX_BYTES, compositionBodySchema, updateProfileBodySchema } from '@musicover/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import type { Db } from '../db/types.js';
 import { DomainError } from '../errors.js';
 import { requirePlayer, type HttpDeps } from '../http/deps.js';
 import type { PhotoService } from '../players/photoService.js';
 import { toAccountView, type AccountService } from './accountService.js';
+import type { HistoryService } from './historyService.js';
 import type { GoogleAuth } from './google.js';
 
 export const SESSION_COOKIE = 'mc_session';
@@ -12,6 +14,8 @@ const OAUTH_COOKIE = 'mc_oauth';
 
 export interface AccountRoutesDeps extends HttpDeps {
   accounts: AccountService;
+  history: HistoryService;
+  db: Db;
   photos: PhotoService;
   /** null : connexion Google non configurée (bouton masqué). */
   google: GoogleAuth | null;
@@ -74,6 +78,19 @@ export async function registerAccountRoutes(app: FastifyInstance, deps: AccountR
     return { account: toAccountView(row.user, row.profile), csrfToken: row.session.csrfToken };
   });
 
+  /** Statistiques de toutes les parties terminées du compte (demande de Tim, 01/12/2026). */
+  app.get('/api/account/stats', async (req) => {
+    const row = await requireAccount(req, false);
+    return deps.history.statsFor(deps.db, row.user.id);
+  });
+
+  /** Efface l'historique de parties (le compte et le profil sont conservés). */
+  app.delete('/api/account/history', async (req) => {
+    const row = await requireAccount(req, true);
+    await deps.history.clear(deps.db, row.user.id);
+    return { ok: true };
+  });
+
   app.patch('/api/account', async (req) => {
     const row = await requireAccount(req, true);
     const { nickname } = updateProfileBodySchema.parse(req.body);
@@ -123,10 +140,12 @@ export async function registerAccountRoutes(app: FastifyInstance, deps: AccountR
   /**
    * Applique la photo et les accessoires par défaut du compte au joueur de la ROOM.
    * La copie appartient à la ROOM : elle est purgée avec elle, le profil n'est pas modifié.
+   * Lie aussi le joueur au compte, pour enregistrer la partie dans son historique.
    */
   app.post('/api/rooms/:code/players/me/apply-account-profile', async (req) => {
     const row = await requireAccount(req, true);
     const { room, player } = await requirePlayer(deps, req);
+    await deps.rooms.linkAccount(player.id, row.user.id);
     let applied = false;
     if (row.profile.photoData) {
       await deps.photos.uploadPhoto(room.id, player.id, row.profile.photoData);

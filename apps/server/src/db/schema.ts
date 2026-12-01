@@ -76,6 +76,11 @@ export const players = pgTable(
     isMaliciousBonusSelected: boolean('is_malicious_bonus_selected').notNull().default(false),
     /** Total des points (somme des score_events), maintenu atomiquement. */
     scoreTotal: integer('score_total').notNull().default(0),
+    /**
+     * PRIVÉ : compte Google lié (joueur connecté), pour enregistrer son historique en fin de partie.
+     * Jamais exposé dans les DTO ; supprimé avec la ROOM.
+     */
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
   },
   (t) => [
     index('players_room_idx').on(t.roomId),
@@ -235,7 +240,7 @@ export const scoreEvents = pgTable(
 
 /**
  * Comptes (VALIDÉ par Tim le 30/11/2026) : connexion Google uniquement, aucun mot de passe.
- * Pas d'historique de parties ni de statistiques : seulement l'identité et le profil par défaut.
+ * Historique des parties et statistiques par compte : demandé par Tim le 01/12/2026 (user_games).
  */
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -275,6 +280,65 @@ export const userSessions = pgTable(
   (t) => [index('user_sessions_user_idx').on(t.userId)],
 );
 
+/**
+ * Historique d'un compte : une ligne par partie terminée à laquelle le compte a participé
+ * (demande de Tim, 01/12/2026). Instantané calculé côté serveur en fin de partie, conservé tant
+ * que le compte existe (suppression en cascade). Aucune donnée sur les autres joueurs.
+ */
+export const userGames = pgTable(
+  'user_games',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** Pas de clé étrangère : la ROOM est purgée, l'historique reste. */
+    roomId: uuid('room_id').notNull(),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }).notNull(),
+    mode: text('mode').notNull(),
+    malicious: boolean('malicious').notNull(),
+    wasHost: boolean('was_host').notNull(),
+    playerCount: integer('player_count').notNull(),
+    roundsPlayed: integer('rounds_played').notNull(),
+    score: integer('score').notNull(),
+    rank: integer('rank').notNull(),
+    correctGuesses: integer('correct_guesses').notNull(),
+    guessOpportunities: integer('guess_opportunities').notNull(),
+    songsBrought: integer('songs_brought').notNull(),
+    /** Votes des autres ayant trouvé ce joueur sur ses morceaux / votes possibles. */
+    timesFound: integer('times_found').notNull(),
+    timesFoundPossible: integer('times_found_possible').notNull(),
+    /** Titres de fin de partie remportés (detective, camouflage…). */
+    awards: jsonb('awards').$type<string[]>().notNull().default([]),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('user_games_user_idx').on(t.userId, t.finishedAt),
+    uniqueIndex('user_games_user_room_game_uq').on(t.userId, t.roomId, t.startedAt),
+  ],
+);
+
+/** Morceaux apportés par le compte dans une partie de son historique. */
+export const userGameSongs = pgTable(
+  'user_game_songs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userGameId: uuid('user_game_id')
+      .notNull()
+      .references(() => userGames.id, { onDelete: 'cascade' }),
+    appleCatalogSongId: varchar('apple_catalog_song_id', { length: 64 }).notNull(),
+    title: text('title').notNull(),
+    artistName: text('artist_name').notNull(),
+    artworkUrl: text('artwork_url'),
+    skipped: boolean('skipped').notNull(),
+    /** Votes des autres joueurs ayant trouvé le propriétaire / votes possibles. */
+    foundCount: integer('found_count').notNull(),
+    voterCount: integer('voter_count').notNull(),
+  },
+  (t) => [index('user_game_songs_game_idx').on(t.userGameId)],
+);
+
 export const schema = {
   rooms,
   players,
@@ -288,8 +352,12 @@ export const schema = {
   users,
   userProfiles,
   userSessions,
+  userGames,
+  userGameSongs,
 };
 export type UserRow = typeof users.$inferSelect;
+export type UserGameRow = typeof userGames.$inferSelect;
+export type UserGameSongRow = typeof userGameSongs.$inferSelect;
 export type UserProfileRow = typeof userProfiles.$inferSelect;
 export type GameRoundRow = typeof gameRounds.$inferSelect;
 export type VoteRow = typeof votes.$inferSelect;

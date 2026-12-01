@@ -55,6 +55,9 @@ describe('API ROOM', () => {
       mode: 'BASIC',
       adultVariant: 'PETITE_SOIF',
       malicious: false,
+      maliciousCount: 'BONUS',
+      minSongsPerPlayer: 2,
+      maxSongsPerPlayer: 4,
       display: 'PHONES',
     });
   });
@@ -63,7 +66,7 @@ describe('API ROOM', () => {
     const s = await create();
     const joined = (await join(s.room.code, 'Léa')).json<SessionResponse>();
     const body = JSON.stringify(joined.room);
-    expect(body).not.toMatch(/hash|token|nicknameKey|roomId/i);
+    expect(body).not.toMatch(/hash|token|nicknameKey|roomId|userId/i);
     expect(body).not.toContain(s.token!);
   });
 

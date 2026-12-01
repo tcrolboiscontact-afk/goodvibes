@@ -32,7 +32,8 @@ amusant à jouer en groupe.
 ## 4. Principes produit
 
 1.  **Une ROOM temporaire** : chaque partie vit dans sa ROOM. Compte
-    facultatif (Google) ou mode invité, voir ci-dessous.
+    facultatif (Google, avec historique et statistiques personnelles) ou
+    mode invité, voir ci-dessous.
 2.  **Le MDJ participe** : il joue comme les autres et dispose en plus
     des commandes de gestion.
 3.  **Confidentialité des choix** : personne ne doit connaître le

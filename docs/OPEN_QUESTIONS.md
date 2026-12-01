@@ -126,8 +126,9 @@ pendant la phase de vote et la révélation.
 -   Pseudo et photo obligatoire.
 -   Photo importée ou prise au téléphone, recadrable et décorée.
 -   Comptes facultatifs avec connexion Google, mode invité toujours
-    disponible ; pas d'historique ni de profil public (VALIDÉ (Tim, 30/11/2026), remplace « pas
-    de profils permanents »).
+    disponible ; pas de profil public (VALIDÉ (Tim, 30/11/2026), remplace « pas
+    de profils permanents »). Historique des parties et statistiques pour
+    les comptes (demande de Tim, 01/12/2026).
 -   MDJ participe comme joueur en mode téléphones seuls ; en double
     affichage, son appareil est l'écran principal et il ne joue pas
     (VALIDÉ (Tim, 30/11/2026)).
@@ -162,7 +163,8 @@ pendant la phase de vote et la révélation.
 -   Mode +18 : Petite soif / Bois la tasse ; option Je passe sans
     pénalité.
 -   Mode Malicieux : `floor(N/3)` joueurs tirés au sort, une musique
-    supplémentaire.
+    supplémentaire ; option « aléatoire min–max » (demande de Tim,
+    01/12/2026, GAME_RULES §4 bis).
 -   Direction artistique épurée, moderne, premium ; sombre par défaut et
     clair disponible.
 

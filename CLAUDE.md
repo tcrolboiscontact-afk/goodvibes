@@ -33,7 +33,10 @@ documents Markdown du dépôt sont la référence du produit.
 -   Ne jamais exposer les votes individuels avant la révélation.
 -   Ne pas diffuser de musique sur les appareils des joueurs : seul le
     MDJ possède le lecteur audio.
--   Ne pas persister de profils ou historiques entre les ROOM.
+-   Ne pas persister de profils ou historiques entre les ROOM, sauf pour
+    les comptes Google : profil par défaut (30/11/2026) et historique des
+    parties terminées pour les statistiques (demande de Tim, 01/12/2026).
+    Les invités n'ont rien de persistant.
 -   Respecter la politique de purge des données temporaires.
 
 ## Qualité

@@ -13,6 +13,9 @@ implémentés côté serveur et couverts par des tests unitaires.
 -   Mode de jeu : Basique ou +18.
 -   Variante +18 : « Petite soif » ou « Bois la tasse ».
 -   Mode Malicieux : activé ou désactivé.
+-   Nombre de musiques en mode Malicieux (demande de Tim, 01/12/2026) :
+    « +1 pour un tiers » (règle d'origine, par défaut) ou « aléatoire
+    min–max » avec un minimum et un maximum par joueur (voir §4 bis).
 -   Configuration d'affichage : écran principal, téléphones, double
     affichage.
 
@@ -113,6 +116,27 @@ score.
 
 Exemples de validation : - 4 joueurs → 1 joueur tiré. - 5 → 1. - 6 →
 2. - 8 → 2. - 9 → 3. - 12 → 4. - 15 → 5.
+
+## 4 bis. Mode Malicieux : nombre aléatoire entre un minimum et un maximum
+
+**Demande de Tim (01/12/2026).** Option du mode Malicieux, pour plus
+d'aléatoire (ex. un joueur a 2 musiques, un autre 4).
+
+-   Le MDJ choisit, quand le mode Malicieux est activé, entre
+    « +1 pour un tiers » (règle §4, par défaut) et « aléatoire min–max ».
+-   En « aléatoire min–max », le MDJ règle un minimum et un maximum
+    (1 à 30, minimum ≤ maximum, égalité autorisée ; validé côté serveur).
+    Valeurs par défaut : 2 et 4 (PROPOSITION, autour des 3 musiques par
+    défaut).
+-   À la fermeture des inscriptions, chaque joueur qui joue reçoit un
+    nombre tiré au sort uniformément dans [minimum, maximum],
+    indépendamment des autres. Il n'y a pas de tirage « +1 » en plus.
+-   Chacun ne connaît que son propre nombre ; l'état public n'expose que
+    la plage choisie, jamais les nombres individuels.
+-   Le mode et la plage se règlent avant la fermeture des inscriptions,
+    puis sont figés. Le réglage « musiques par joueur » n'est pas utilisé
+    dans ce mode.
+-   Sans mode Malicieux, la plage est ignorée.
 
 ## 5. Égalités
 

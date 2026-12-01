@@ -2,13 +2,14 @@ import { nicknameSchema } from '@musicover/shared';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { AccessoryEditor } from '../components/AccessoryEditor.js';
+import { AccountStatsPanel } from '../components/AccountStatsPanel.js';
 import { Avatar } from '../components/Avatar.js';
 import { PhotoCropper } from '../components/PhotoCropper.js';
 import { Button, Card, Notice, Screen, TextField, Title } from '../components/ui.js';
 import { accountApi, useAccount } from '../lib/account.js';
 import { errorMessage } from '../lib/api.js';
 
-/** Page « Mon compte » : profil par défaut (pseudo, photo, accessoires), déconnexion, suppression. */
+/** Page « Mon compte » : statistiques, profil par défaut (pseudo, photo, accessoires), déconnexion, suppression. */
 export function AccountPage() {
   const { account, googleEnabled, loading, refresh } = useAccount();
   const [params] = useSearchParams();
@@ -16,6 +17,7 @@ export function AccountPage() {
   const [nickname, setNickname] = useState('');
   const [error, setError] = useState<string | null>(params.get('erreur') ? 'La connexion Google a échoué. Réessaie.' : null);
   const [saved, setSaved] = useState(false);
+  const [statsKey, setStatsKey] = useState(0);
 
   useEffect(() => {
     if (account) setNickname(account.nickname);
@@ -54,8 +56,9 @@ export function AccountPage() {
         {error && <Notice tone="error">{error}</Notice>}
         <Card className="flex flex-col gap-3">
           <p className="text-sm">
-            Un compte garde seulement ton pseudo, ta photo et tes accessoires par défaut, pour les retrouver à chaque
-            partie. Pas d’historique de parties, pas de statistiques, pas de profil public.
+            Un compte garde ton pseudo, ta photo et tes accessoires par défaut, pour les retrouver à chaque partie, et
+            l’historique de tes parties pour tes statistiques (victoires, bonnes réponses, artistes favoris…). Pas de
+            profil public. En invité, rien n’est conservé.
           </p>
           {googleEnabled ? (
             <a href="/api/auth/google" className="flex min-h-12 items-center justify-center rounded-xl bg-fg font-medium text-bg">
@@ -79,6 +82,8 @@ export function AccountPage() {
       <div className="flex justify-center">
         <Avatar nickname={account.nickname} photoUrl={account.photoUrl} composition={account.composition} size={120} />
       </div>
+
+      <AccountStatsPanel key={statsKey} />
 
       <Card>
         <form onSubmit={onNickname} className="flex flex-col gap-3">
@@ -118,9 +123,23 @@ export function AccountPage() {
       <Card className="flex flex-col gap-3 text-sm">
         <h2 className="font-medium">Ce qui est conservé</h2>
         <p className="text-muted">
-          Ton identifiant Google, ton e-mail, ton pseudo, ta photo et tes accessoires par défaut, tant que le compte
-          existe. Aucun historique de parties. Les photos utilisées dans une ROOM sont des copies supprimées avec la ROOM.
+          Ton identifiant Google, ton e-mail, ton pseudo, ta photo et tes accessoires par défaut, ainsi que l’historique
+          de tes parties terminées (ton score, ton rang, tes votes et les morceaux que tu as apportés, rien sur les autres
+          joueurs), tant que le compte existe. Les photos utilisées dans une ROOM sont des copies supprimées avec la ROOM.
         </p>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            if (window.confirm('Effacer définitivement l’historique de tes parties et tes statistiques ?')) {
+              void run(async () => {
+                await accountApi.clearHistory();
+                setStatsKey((k) => k + 1);
+              });
+            }
+          }}
+        >
+          Effacer mon historique
+        </Button>
         <Button variant="secondary" onClick={() => run(() => accountApi.logout())}>
           Se déconnecter
         </Button>
@@ -128,7 +147,7 @@ export function AccountPage() {
           type="button"
           className="min-h-12 rounded-xl border border-danger/50 text-danger"
           onClick={() => {
-            if (window.confirm('Supprimer définitivement ton compte, ta photo et tes accessoires ? C’est irréversible.')) {
+            if (window.confirm('Supprimer définitivement ton compte, ta photo, tes accessoires et ton historique de parties ? C’est irréversible.')) {
               void run(async () => {
                 await accountApi.remove();
                 navigate('/');

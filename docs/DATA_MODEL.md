@@ -7,8 +7,9 @@ définis après choix de la stack et de la base.
 
 -   Toutes les données de jeu sont rattachées à une ROOM.
 -   Comptes facultatifs (VALIDÉ (Tim, 30/11/2026)) : seules les tables `users`,
-    `user_profiles` et `user_sessions` survivent aux ROOM. Aucune donnée
-    de partie n'y est rattachée.
+    `user_profiles`, `user_sessions` et, depuis le 01/12/2026 (demande de
+    Tim), `user_games` / `user_game_songs` (historique) survivent aux ROOM.
+    L'historique ne contient que les données du compte lui-même.
 -   Les identifiants techniques ne dépendent jamais des pseudos.
 -   Les associations morceau-propriétaire sont privées et protégées.
 -   La purge de ROOM doit supprimer ou anonymiser les données
@@ -51,6 +52,22 @@ Ne pas exposer `reconnect_token_hash` au client.
 -   Conservé tant que le compte existe ; suppression définitive à la demande
     (cascade). En ROOM, la photo est **copiée** dans `photo_assets` et purgée
     avec la ROOM.
+
+### UserGame (historique, demande de Tim, 01/12/2026)
+
+-   Une ligne par partie terminée et par compte : `user_id`, `room_id`
+    (sans clé étrangère, la ROOM est purgée), `started_at`, `finished_at`,
+    `mode`, `malicious`, `was_host`, `player_count`, `rounds_played`,
+    `score`, `rank`, `correct_guesses`, `guess_opportunities`,
+    `songs_brought`, `times_found`, `times_found_possible`, `awards`.
+-   Unique sur (`user_id`, `room_id`, `started_at`) : réécrite si le MDJ
+    corrige un score après la fin.
+-   `UserGameSong` : morceaux apportés (`apple_catalog_song_id`, titre,
+    artiste, pochette, `skipped`, `found_count`, `voter_count`).
+-   Suppression en cascade avec le compte ; effaçable par l'utilisateur.
+-   `players.user_id` (privé, jamais exposé) relie un joueur à son compte
+    pendant la vie de la ROOM ; renseigné quand le front applique le profil
+    du compte en rejoignant ou créant une ROOM.
 
 ### UserSession
 

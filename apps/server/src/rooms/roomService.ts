@@ -354,7 +354,13 @@ export function createRoomService(db: Db, opts: RoomServiceOptions) {
     });
   }
 
+  /** Lie le joueur à son compte Google (privé) : son historique sera enregistré en fin de partie. */
+  async function linkAccount(playerId: string, userId: string): Promise<void> {
+    await db.update(players).set({ userId }).where(eq(players.id, playerId));
+  }
+
   return {
+    linkAccount,
     createRoom,
     joinRoom,
     authenticate,

@@ -1,0 +1,218 @@
+import type { AccountStats, PublicRoomState, SessionResponse } from '@musicover/shared';
+import { asc, eq } from 'drizzle-orm';
+import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { buildApp } from '../src/app.js';
+import type { GoogleAuth, GoogleIdentity } from '../src/accounts/google.js';
+import { gameRounds, rooms, userGameSongs, userGames } from '../src/db/schema.js';
+import type { Db } from '../src/db/types.js';
+import type { GameService } from '../src/game/gameService.js';
+import { createTestDb, testConfig } from './helpers.js';
+
+let app: FastifyInstance;
+let game: GameService;
+let db: Db;
+let closeDb: () => Promise<void>;
+let clock: number;
+let identity: GoogleIdentity;
+
+const fakeGoogle: GoogleAuth = {
+  start: () => ({ url: 'https://accounts.google.test/auth', state: 'etat', codeVerifier: 'verif' }),
+  exchange: async () => identity,
+};
+
+beforeEach(async () => {
+  identity = { sub: 'google-tim', email: 'tim@example.test', name: 'Tim' };
+  const t = await createTestDb();
+  db = t.db;
+  closeDb = t.close;
+  clock = Date.UTC(2026, 11, 1, 20, 0, 0);
+  ({ app, game } = await buildApp(t.db, testConfig, { google: fakeGoogle, manualTimers: true, now: () => new Date(clock) }));
+  await app.ready();
+});
+afterEach(async () => {
+  await app.close();
+  await closeDb();
+});
+
+const auth = (s: SessionResponse) => ({ authorization: `Bearer ${s.playerId}.${s.token}` });
+const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1]);
+const cookieOf = (res: LightMyRequestResponse, name: string) => res.cookies.find((c) => c.name === name)?.value;
+
+async function login(sub: string) {
+  identity = { sub, email: `${sub}@example.test`, name: sub };
+  const start = await app.inject({ method: 'GET', url: '/api/auth/google' });
+  const cb = await app.inject({
+    method: 'GET',
+    url: '/api/auth/google/callback?code=c&state=etat',
+    cookies: { mc_oauth: cookieOf(start, 'mc_oauth')! },
+  });
+  const session = cookieOf(cb, 'mc_session')!;
+  const me = await app.inject({ method: 'GET', url: '/api/account', cookies: { mc_session: session } });
+  return { session, csrf: me.json<{ csrfToken: string }>().csrfToken };
+}
+type Login = Awaited<ReturnType<typeof login>>;
+
+const stats = async (l: Login) =>
+  (await app.inject({ method: 'GET', url: '/api/account/stats', cookies: { mc_session: l.session } })).json<AccountStats>();
+
+/** Ce que fait le front après avoir créé ou rejoint une ROOM en étant connecté. */
+async function link(code: string, s: SessionResponse, l: Login) {
+  const r = await app.inject({
+    method: 'POST',
+    url: `/api/rooms/${code}/players/me/apply-account-profile`,
+    cookies: { mc_session: l.session },
+    headers: { 'x-csrf-token': l.csrf, ...auth(s) },
+  });
+  expect(r.statusCode).toBe(200);
+}
+
+const stateOf = async (s: SessionResponse, code: string) =>
+  (await app.inject({ method: 'POST', url: `/api/rooms/${code}/reconnect`, payload: { playerId: s.playerId, token: s.token } })).json<SessionResponse>()
+    .room as PublicRoomState;
+
+/**
+ * Partie complète à 3 joueurs, 1 morceau chacun. Votes : P0 trouve toujours ; P1 et P2 désignent
+ * toujours P0 (donc trouvent P0 sur son morceau et se trompent sinon).
+ */
+async function playGame(accounts: Array<Login | null>) {
+  const host = (await app.inject({ method: 'POST', url: '/api/rooms', payload: { nickname: 'P0' } })).json<SessionResponse>();
+  const code = host.room.code;
+  const ps = [host];
+  for (let i = 1; i < 3; i++) {
+    ps.push((await app.inject({ method: 'POST', url: `/api/rooms/${code}/players`, payload: { nickname: `P${i}` } })).json<SessionResponse>());
+  }
+  for (const [i, l] of accounts.entries()) if (l) await link(code, ps[i]!, l);
+  await app.inject({ method: 'PATCH', url: `/api/rooms/${code}/settings`, headers: auth(host), payload: { songsPerPlayer: 1 } });
+  for (const p of ps) {
+    await app.inject({ method: 'PUT', url: `/api/rooms/${code}/players/me/photo`, headers: { ...auth(p), 'content-type': 'image/jpeg' }, payload: JPEG });
+  }
+  await app.inject({ method: 'POST', url: `/api/rooms/${code}/close-registration`, headers: auth(host) });
+  for (const [i, p] of ps.entries()) {
+    const r = await app.inject({ method: 'POST', url: `/api/rooms/${code}/songs`, headers: auth(p), payload: { catalogId: `fake.${i}` } });
+    expect(r.statusCode).toBe(201);
+  }
+  expect((await app.inject({ method: 'POST', url: `/api/rooms/${code}/start`, headers: auth(host) })).statusCode).toBe(200);
+  const [room] = await db.select().from(rooms).where(eq(rooms.joinCode, code));
+  const roomId = room!.id;
+
+  for (let guard = 0; guard < 50; guard++) {
+    const s = await stateOf(host, code);
+    if (s.status === 'FINISHED') break;
+    if (s.status === 'PLAYING') {
+      await game.playbackEvent(roomId, host.playerId, { roundNumber: s.game!.roundNumber, event: 'started' });
+      clock += s.game!.listeningDurationMs ?? 30_000;
+    } else if (s.status === 'VOTING') {
+      const rs = await db.select().from(gameRounds).where(eq(gameRounds.roomId, roomId)).orderBy(asc(gameRounds.roundNumber));
+      const owner = rs.find((r) => r.roundNumber === s.game!.roundNumber)!.ownerPlayerId;
+      for (const p of ps) {
+        const guess = p === host ? owner : host.playerId;
+        if (guess === p.playerId) continue; // le propriétaire ne vote pas pour lui-même ici
+        await app.inject({ method: 'POST', url: `/api/rooms/${code}/rounds/current/vote/confirm`, headers: auth(p), payload: { guessedPlayerId: guess } });
+      }
+      clock += 60_000;
+    } else {
+      clock += 60_000;
+    }
+    await game.tick(roomId);
+  }
+  const final = await stateOf(host, code);
+  expect(final.status).toBe('FINISHED');
+  return { code, roomId, host, ps, final };
+}
+
+describe('historique et statistiques des comptes (demande de Tim, 01/12/2026)', () => {
+  it('sans session : 401 ; compte neuf : statistiques vides', async () => {
+    expect((await app.inject({ method: 'GET', url: '/api/account/stats' })).statusCode).toBe(401);
+    const l = await login('neuf');
+    const s = await stats(l);
+    expect(s).toMatchObject({ gamesPlayed: 0, gamesWon: 0, winRate: null, accuracy: null, recentGames: [] });
+  });
+
+  it('une partie terminée est enregistrée pour les joueurs connectés seulement', async () => {
+    const tim = await login('tim');
+    const { final, ps } = await playGame([tim, null, null]);
+    const rows = await db.select().from(userGames);
+    // Un seul compte dans la partie : une seule ligne (les invités n'ont pas d'historique).
+    expect(rows).toHaveLength(1);
+    expect(await db.select().from(userGameSongs)).toHaveLength(1);
+
+    const s = await stats(tim);
+    const myRank = final.game!.leaderboard.find((e) => e.playerId === ps[0]!.playerId)!.rank;
+    expect(s).toMatchObject({
+      gamesPlayed: 1,
+      gamesWon: myRank === 1 ? 1 : 0,
+      correctGuesses: 2,
+      guessOpportunities: 2,
+      accuracy: 1,
+      // P1 et P2 ont désigné P0 sur son morceau : démasqué à chaque fois.
+      camouflageRate: 0,
+      songsBrought: 1,
+      distinctSongs: 1,
+      hostedGames: 1,
+      biggestGame: 3,
+    });
+    expect(s.recentGames).toHaveLength(1);
+    expect(s.recentGames[0]).toMatchObject({ rank: myRank, playerCount: 3, correctGuesses: 2 });
+    expect(s.awards.detective).toBe(1);
+    expect(s.topArtists).toHaveLength(1);
+
+    // L'état public de la ROOM ne révèle aucun lien avec un compte.
+    expect(JSON.stringify(final)).not.toMatch(/user_?id|google/i);
+  });
+
+  it('chaque compte a ses propres statistiques ; une correction de score après la fin est reportée', async () => {
+    const tim = await login('tim');
+    const ana = await login('ana');
+    const { code, host, ps } = await playGame([tim, ana, null]);
+    const anaBefore = await stats(ana);
+    expect(anaBefore).toMatchObject({ gamesPlayed: 1, correctGuesses: 1, guessOpportunities: 2, accuracy: 0.5 });
+
+    const timBefore = await stats(tim);
+    const r = await app.inject({
+      method: 'POST',
+      url: `/api/rooms/${code}/scores/adjust`,
+      headers: auth(host),
+      payload: { playerId: ps[0]!.playerId, delta: 10, reason: 'test' },
+    });
+    expect(r.statusCode).toBe(200);
+    const timAfter = await stats(tim);
+    expect(timAfter.gamesPlayed).toBe(1);
+    expect(timAfter.bestScore).toBe(timBefore.bestScore! + 10);
+    expect(timAfter.gamesWon).toBe(1);
+  });
+
+  it('plusieurs parties : cumul, série de victoires et morceaux différents', async () => {
+    const tim = await login('tim');
+    const g1 = await playGame([tim, null, null]);
+    clock += 3600_000;
+    const g2 = await playGame([tim, null, null]);
+    const s = await stats(tim);
+    expect(s.gamesPlayed).toBe(2);
+    expect(s.correctGuesses).toBe(4);
+    // Même morceau apporté deux fois : 2 apportés, 1 différent.
+    expect(s.songsBrought).toBe(2);
+    expect(s.distinctSongs).toBe(1);
+    expect(s.topSongs[0]!.count).toBe(2);
+    const won = [g1, g2].map((g) => g.final.game!.leaderboard.find((e) => e.playerId === g.host.playerId)!.rank === 1);
+    expect(s.gamesWon).toBe(won.filter(Boolean).length);
+    // Plus récente en premier.
+    expect(new Date(s.recentGames[0]!.finishedAt).getTime()).toBeGreaterThan(new Date(s.recentGames[1]!.finishedAt).getTime());
+  });
+
+  it('effacer l’historique, puis suppression du compte en cascade', async () => {
+    const tim = await login('tim');
+    await playGame([tim, null, null]);
+    expect((await app.inject({ method: 'DELETE', url: '/api/account/history', cookies: { mc_session: tim.session } })).statusCode).toBe(403);
+    const del = await app.inject({ method: 'DELETE', url: '/api/account/history', cookies: { mc_session: tim.session }, headers: { 'x-csrf-token': tim.csrf } });
+    expect(del.statusCode).toBe(200);
+    expect((await stats(tim)).gamesPlayed).toBe(0);
+    expect(await db.select().from(userGameSongs)).toHaveLength(0);
+
+    await playGame([tim, null, null]);
+    expect(await db.select().from(userGames)).toHaveLength(1);
+    await app.inject({ method: 'DELETE', url: '/api/account', cookies: { mc_session: tim.session }, headers: { 'x-csrf-token': tim.csrf } });
+    expect(await db.select().from(userGames)).toHaveLength(0);
+    expect(await db.select().from(userGameSongs)).toHaveLength(0);
+  });
+});

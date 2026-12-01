@@ -27,10 +27,25 @@
 
 **Comptes facultatifs — VALIDÉ (Tim, 30/11/2026)** (remplace « pas de compte permanent ») :
 on peut jouer en **invité** (comme avant, sans compte) ou se connecter avec
-un **compte Google**. Le compte ne garde que l'identifiant Google, l'e-mail,
+un **compte Google**. Le compte garde l'identifiant Google, l'e-mail,
 un pseudo, une photo et des accessoires par défaut (modifiables), préremplis
-en rejoignant une ROOM. Toujours aucun historique de parties, aucune
-statistique inter-sessions, aucun profil public.
+en rejoignant une ROOM. Aucun profil public.
+
+**Historique et statistiques du compte — demande de Tim (01/12/2026)**
+(remplace « aucun historique de parties ») : à la fin de chaque partie, le
+serveur enregistre pour chaque joueur connecté à un compte un instantané de
+sa partie (score, rang, bonnes réponses, démasquage, titres de fin de
+partie, morceaux apportés). Rien n'est conservé sur les autres joueurs, et
+les invités n'ont aucun historique. La page « Mon compte » affiche :
+parties jouées et gagnées (égalité au rang 1 = victoire), taux de victoire,
+podiums, meilleur score, rang moyen, série de victoires (en cours et
+record), taux de bonne réponse, taux de camouflage, musiques différentes
+apportées, artistes favoris, morceaux les plus apportés, « meilleure
+planque » (morceau le moins souvent démasqué), titres de fin de partie
+obtenus et les 10 dernières parties. Le joueur peut effacer son historique
+sans supprimer son compte ; la suppression du compte efface tout.
+Le choix précis des statistiques est une PROPOSITION. Genres musicaux : non
+disponibles pour l'instant (le catalogue ne les enregistre pas).
 
 PROPOSITION : en rejoignant une ROOM avec un compte, le pseudo et la photo
 du compte sont préremplis et restent modifiables pour la partie sans

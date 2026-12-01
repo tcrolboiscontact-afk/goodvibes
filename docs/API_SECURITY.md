@@ -26,7 +26,12 @@
     `GET /api/auth/google/callback`, `GET|PATCH|DELETE /api/account`,
     `PUT /api/account/photo`, `PUT /api/account/composition`,
     `GET /api/account/photo`, `POST /api/auth/logout`,
-    `POST /api/rooms/{code}/players/me/apply-account-profile`.
+    `POST /api/rooms/{code}/players/me/apply-account-profile` (lie aussi le
+    joueur au compte pour l'historique), `GET /api/account/stats`,
+    `DELETE /api/account/history` (demande de Tim, 01/12/2026).
+-   Statistiques : calculées côté serveur à partir de l'historique du seul
+    compte connecté ; aucun identifiant de compte n'apparaît dans les DTO
+    de ROOM.
 -   Le jeton de reconnexion de ROOM est inchangé (un compte ne remplace
     pas la session de ROOM).
 
