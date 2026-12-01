@@ -38,8 +38,9 @@ amusant à jouer en groupe.
     des commandes de gestion.
 3.  **Confidentialité des choix** : personne ne doit connaître le
     propriétaire d'un morceau avant sa révélation.
-4.  **Une seule source audio** : seul l'appareil du MDJ diffuse la
-    musique.
+4.  **Une seule source audio pilote** : l'appareil du MDJ lance la
+    musique. En mode téléphones seuls, les téléphones des joueurs jouent
+    aussi l'extrait, calés sur lui (Tim, 01/12/2026).
 5.  **Contrôle humain** : le MDJ peut mettre en pause, reprendre,
     relancer une manche, passer un morceau indisponible et exclure un
     joueur.

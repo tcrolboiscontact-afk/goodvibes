@@ -35,7 +35,7 @@ export function ProfilePage() {
   }
 
   return (
-    <>
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
       <Title subtitle="Ton identité n’existe que dans cette ROOM.">Mon profil</Title>
       {locked && <Notice>La partie est lancée : le profil ne peut plus être modifié.</Notice>}
 
@@ -110,6 +110,6 @@ export function ProfilePage() {
       >
         Retour à la ROOM
       </Link>
-    </>
+    </div>
   );
 }

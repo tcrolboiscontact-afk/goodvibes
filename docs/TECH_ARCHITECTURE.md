@@ -10,8 +10,9 @@ temps réel. La stack est validée : voir section 8.
 -   Serveur autoritaire : le serveur détient l'état officiel de la ROOM,
     les scores, la file de lecture et les votes.
 -   Clients web : interface joueur et interface MDJ.
--   Un seul lecteur audio par ROOM, exécuté dans le navigateur de
-    l'appareil MDJ.
+-   Un seul lecteur audio pilote par ROOM, exécuté dans le navigateur de
+    l'appareil MDJ. En mode téléphones seuls, les téléphones des joueurs
+    suivent (lecteur suiveur calé sur `startedAt`, horloge serveur).
 -   Communication temps réel pour synchroniser les phases, votes,
     compteurs, classement et commandes.
 -   Données temporaires avec expiration et purge.

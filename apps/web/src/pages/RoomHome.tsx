@@ -78,6 +78,9 @@ export function RoomHome() {
         </Link>
       )}
 
+      {/* Ordinateur : invitation, sélection et réglages à gauche ; joueurs et actions du MDJ à droite. */}
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="flex min-w-0 flex-col gap-6">
       {state.status === 'LOBBY' && (
         <Card className="flex flex-col items-center gap-3">
           {joinUrl ? (
@@ -117,6 +120,9 @@ export function RoomHome() {
       {(state.status === 'LOBBY' || state.status === 'SELECTION') && (
         <SettingsPanel code={code} session={session} settings={state.settings} status={state.status} editable={isHost} />
       )}
+      </div>
+
+      <div className="flex flex-col gap-6 lg:sticky lg:top-6">
 
       {isHost && state.status === 'SELECTION' && (
         <div className="flex flex-col gap-2">
@@ -152,6 +158,8 @@ export function RoomHome() {
           </Button>
         </div>
       )}
+      </div>
+      </div>
     </>
   );
 }

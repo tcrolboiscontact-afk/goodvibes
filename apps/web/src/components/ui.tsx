@@ -1,8 +1,19 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react';
 
-export function Screen({ children }: { children: ReactNode }) {
+const SCREEN_WIDTH = {
+  /** Formulaires courts : colonne étroite, même sur ordinateur. */
+  narrow: 'max-w-md',
+  /** Pages de lecture (CGU…) : colonne confortable à lire sur ordinateur. */
+  prose: 'max-w-md md:max-w-3xl',
+  /** Pages riches (accueil, compte, ROOM) : plusieurs colonnes sur ordinateur. */
+  wide: 'max-w-md md:max-w-3xl lg:max-w-6xl',
+} as const;
+
+export function Screen({ children, width = 'narrow' }: { children: ReactNode; width?: keyof typeof SCREEN_WIDTH }) {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+    <main
+      className={`mx-auto flex min-h-dvh w-full ${SCREEN_WIDTH[width]} flex-col gap-6 px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] md:px-8`}
+    >
       {children}
     </main>
   );
@@ -17,7 +28,10 @@ export function Title({ children, subtitle }: { children: ReactNode; subtitle?: 
   );
 }
 
-type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary'; busy?: boolean };
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: 'primary' | 'secondary';
+  busy?: boolean;
+};
 
 export function Button({ variant = 'primary', busy, disabled, className = '', children, ...rest }: ButtonProps) {
   const base =
@@ -33,7 +47,10 @@ export function Button({ variant = 'primary', busy, disabled, className = '', ch
   );
 }
 
-type InputProps = InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string | null };
+type InputProps = InputHTMLAttributes<HTMLInputElement> & {
+  label: string;
+  error?: string | null;
+};
 
 export function TextField({ label, error, id, ...rest }: InputProps) {
   const inputId = id ?? `f-${label.replace(/\W+/g, '-').toLowerCase()}`;
@@ -68,5 +85,46 @@ export function Notice({ tone = 'info', children }: { tone?: 'info' | 'error'; c
     >
       {children}
     </p>
+  );
+}
+
+/**
+ * Onglets accessibles (rôle tablist). Téléphone : barre défilante ; ordinateur : onglets soulignés.
+ * Le contenu de l'onglet actif est rendu par le parent.
+ */
+export function Tabs<T extends string>({
+  tabs,
+  active,
+  onChange,
+  label,
+}: {
+  tabs: readonly { id: T; label: string }[];
+  active: T;
+  onChange: (id: T) => void;
+  label: string;
+}) {
+  return (
+    <div
+      role="tablist"
+      aria-label={label}
+      className="-mx-5 flex gap-1 overflow-x-auto border-b border-line px-5 md:mx-0 md:px-0"
+    >
+      {tabs.map((t) => (
+        <button
+          key={t.id}
+          type="button"
+          role="tab"
+          id={`tab-${t.id}`}
+          aria-selected={active === t.id}
+          aria-controls={`panel-${t.id}`}
+          onClick={() => onChange(t.id)}
+          className={`-mb-px min-h-11 shrink-0 border-b-2 px-4 text-sm font-medium whitespace-nowrap transition ${
+            active === t.id ? 'border-accent text-fg' : 'border-transparent text-muted hover:text-fg'
+          }`}
+        >
+          {t.label}
+        </button>
+      ))}
+    </div>
   );
 }

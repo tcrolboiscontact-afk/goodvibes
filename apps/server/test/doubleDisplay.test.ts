@@ -99,6 +99,9 @@ describe('double affichage : le MDJ est l’écran principal et ne joue pas (VAL
 
     const priv = (await app.inject({ method: 'GET', url: `/api/rooms/${code}/me`, headers: auth(host) })).json<PrivatePlayerState>();
     expect(priv.hostPlayback).not.toBeNull();
+    // Écran principal : seul l'appareil du MDJ diffuse, les téléphones restent muets.
+    const guestPriv = (await app.inject({ method: 'GET', url: `/api/rooms/${code}/me`, headers: auth(players[0]!) })).json<PrivatePlayerState>();
+    expect(guestPriv.phonePlayback).toBeNull();
     await game.playbackEvent(room!.id, host.playerId, { roundNumber: 1, event: 'started', durationMs: 10_000 });
     clock += 10_000;
     await game.tick(room!.id);

@@ -1,7 +1,7 @@
 import { normalizeRoomCode, isValidRoomCode, nicknameSchema } from '@musicover/shared';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
-import { Avatar } from '../components/Avatar.js';
+import { useLocation, useNavigate } from 'react-router';
+import { SiteHeader } from '../components/SiteHeader.js';
 import { GoogleSignIn, LegalLinks } from '../components/GoogleSignIn.js';
 import { accountApi, useAccount } from '../lib/account.js';
 import { Button, Card, Screen, TextField } from '../components/ui.js';
@@ -14,9 +14,9 @@ import { sessions } from '../lib/session.js';
  */
 export function HomePage() {
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const location = useLocation();
   const { account, googleEnabled, loading } = useAccount();
-  const [playOpen, setPlayOpen] = useState(params.has('jouer'));
+  const [playOpen, setPlayOpen] = useState(false);
   const [tab, setTab] = useState<'join' | 'create'>('join');
   const playRef = useRef<HTMLDivElement>(null);
 
@@ -32,8 +32,17 @@ export function HomePage() {
 
   function openPlay() {
     setPlayOpen(true);
-    requestAnimationFrame(() => playRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    requestAnimationFrame(() => {
+      playRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      playRef.current?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
+    });
   }
+
+  // Liens du menu : /?jouer ouvre le panneau, /#regles et /#modes défilent jusqu'à la section.
+  useEffect(() => {
+    if (new URLSearchParams(location.search).has('jouer')) openPlay();
+    else if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'smooth' });
+  }, [location.search, location.hash]);
 
   async function onCreate(e: FormEvent) {
     e.preventDefault();
@@ -43,9 +52,20 @@ export function HomePage() {
     setError(null);
     try {
       const res = await api.createRoom(parsed.data);
-      sessions.set(res.room.code, { playerId: res.playerId, token: res.token! });
+      sessions.set(res.room.code, {
+        playerId: res.playerId,
+        token: res.token!,
+      });
       // Compte : photo et accessoires par défaut copiés pour cette partie (modifiables ensuite).
-      const applied = account ? await accountApi.applyToRoom(res.room.code, { playerId: res.playerId, token: res.token! }).then((r) => r.applied).catch(() => false) : false;
+      const applied = account
+        ? await accountApi
+            .applyToRoom(res.room.code, {
+              playerId: res.playerId,
+              token: res.token!,
+            })
+            .then((r) => r.applied)
+            .catch(() => false)
+        : false;
       navigate(applied ? `/room/${res.room.code}` : `/room/${res.room.code}/profil`);
     } catch (err) {
       setError(err instanceof ApiRequestError ? err.message : 'Une erreur est survenue.');
@@ -62,56 +82,37 @@ export function HomePage() {
   }
 
   return (
-    <Screen>
-      {/* Barre du compte */}
-      <nav aria-label="Compte" className="flex min-h-10 items-center justify-between gap-3 text-sm">
-        <span className="font-semibold tracking-tight">Musicover</span>
-        {loading ? null : account ? (
-          <Link to="/compte" className="flex items-center gap-2 rounded-full border border-line py-1 pr-3 pl-1">
-            <Avatar nickname={account.nickname} photoUrl={account.photoUrl} composition={account.composition} size={28} />
-            Mon compte
-          </Link>
-        ) : googleEnabled ? (
-          <div className="flex items-center gap-2">
-            <a href="/api/auth/google" className="rounded-full px-3 py-2 underline-offset-4 hover:underline">
-              Se connecter
-            </a>
-            <a href="/api/auth/google" className="rounded-full bg-fg px-3 py-2 font-medium text-bg">
-              Créer un compte
-            </a>
-          </div>
-        ) : (
-          <span className="text-muted">Mode invité</span>
-        )}
-      </nav>
+    <Screen width="wide">
+      <SiteHeader account={account} googleEnabled={googleEnabled} loading={loading} />
 
       {/* Accroche + gros bouton central */}
-      <section className="flex flex-col items-center gap-6 py-6 text-center">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-4xl font-bold tracking-tight">Musicover</h1>
-          <p className="text-lg">À qui appartient cette musique ?</p>
-          <p className="text-sm text-muted">
-            Le jeu musical à jouer ensemble, dans la même pièce. Chacun apporte ses morceaux en secret, les autres
-            devinent à qui ils appartiennent.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={openPlay}
-          aria-expanded={playOpen}
-          aria-controls="jouer"
-          className="flex size-44 flex-col items-center justify-center gap-1 rounded-full bg-accent text-white shadow-[0_0_0_10px_color-mix(in_srgb,var(--color-accent)_20%,transparent)] transition hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent active:scale-[0.98]"
-        >
-          <svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M8 5v14l11-7z" />
-          </svg>
-          <span className="text-2xl font-bold">Jouer</span>
-          <span className="text-xs opacity-90">Créer ou rejoindre</span>
-        </button>
-      </section>
+      <div className="grid items-center gap-6 lg:grid-cols-2 lg:gap-12 lg:py-10">
+        <section className="flex flex-col items-center gap-6 py-6 text-center lg:items-start lg:text-left">
+          <div className="flex flex-col gap-2">
+            <h1 className="text-4xl font-bold tracking-tight lg:text-6xl">Musicover</h1>
+            <p className="text-lg lg:text-2xl">À qui appartient cette musique ?</p>
+            <p className="text-sm text-muted lg:max-w-md lg:text-base">
+              Le jeu musical à jouer ensemble, dans la même pièce. Chacun apporte ses morceaux en secret, les autres
+              devinent à qui ils appartiennent.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={openPlay}
+            aria-expanded={playOpen}
+            aria-controls="jouer"
+            className="flex size-44 flex-col items-center justify-center gap-1 rounded-full bg-accent text-white shadow-[0_0_0_10px_color-mix(in_srgb,var(--color-accent)_20%,transparent)] transition hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent active:scale-[0.98]"
+          >
+            <svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M8 5v14l11-7z" />
+            </svg>
+            <span className="text-2xl font-bold">Jouer</span>
+            <span className="text-xs opacity-90">Créer ou rejoindre</span>
+          </button>
+        </section>
 
-      {playOpen && (
-        <div ref={playRef} id="jouer" className="flex scroll-mt-4 flex-col gap-4">
+        {/* Téléphone : s'ouvre avec le bouton « Jouer ». Ordinateur : toujours visible à côté. */}
+        <div ref={playRef} id="jouer" className={`${playOpen ? 'flex' : 'hidden'} scroll-mt-4 flex-col gap-4 lg:flex`}>
           <div role="tablist" aria-label="Jouer" className="grid grid-cols-2 gap-1 rounded-xl border border-line p-1">
             <TabButton active={tab === 'join'} onClick={() => setTab('join')}>
               Rejoindre une ROOM
@@ -172,77 +173,83 @@ export function HomePage() {
             </p>
           )}
         </div>
-      )}
+      </div>
 
       {/* Explications */}
-      <Section title="Le but">
-        <p>
-          Chaque joueur choisit en secret quelques morceaux. Ils passent un par un sur l’enceinte du maître du jeu,
-          et tout le monde vote : <strong>à qui appartient cette musique ?</strong> Trouve les goûts des autres… et
-          cache bien les tiens. Le joueur qui a le plus de points à la fin gagne.
-        </p>
-      </Section>
+      <div id="regles" className="grid scroll-mt-4 gap-8 lg:grid-cols-2 lg:gap-12">
+        <div className="flex flex-col gap-8">
+          <Section title="Le but">
+            <p>
+              Chaque joueur choisit en secret quelques morceaux. Ils passent un par un sur l’enceinte du maître du jeu,
+              et tout le monde vote : <strong>à qui appartient cette musique ?</strong> Trouve les goûts des autres… et
+              cache bien les tiens. Le joueur qui a le plus de points à la fin gagne.
+            </p>
+          </Section>
 
-      <Section title="Comment jouer">
-        <ol className="flex flex-col gap-3">
-          <Step n={1} title="Le MDJ crée la ROOM">
-            Un code à 6 caractères et un QR code s’affichent. Il faut au moins 3 joueurs.
-          </Step>
-          <Step n={2} title="Les joueurs rejoignent">
-            Chacun scanne le QR code (ou tape le code), choisit un pseudo et prend une photo, avec des accessoires s’il
-            le veut.
-          </Step>
-          <Step n={3} title="Chacun choisit ses musiques">
-            Recherche par titre, artiste ou album. Personne ne voit ce que les autres ont choisi.
-          </Step>
-          <Step n={4} title="On écoute et on vote">
-            Un extrait passe sur l’appareil du MDJ (les téléphones restent silencieux). Tu as 20 secondes pour désigner
-            le propriétaire et confirmer ton vote. Le propriétaire vote aussi, pour brouiller les pistes.
-          </Step>
-          <Step n={5} title="Révélation et classement">
-            On découvre à qui était le morceau, les points tombent, puis manche suivante. À la fin : podium et titres
-            (meilleur détective, maître du camouflage…).
-          </Step>
-        </ol>
-      </Section>
-
-      <Section title="Les points">
-        <ul className="flex list-disc flex-col gap-2 pl-5">
-          <li>
-            Tu trouves le bon propriétaire : <strong>+1 point</strong>.
-          </li>
-          <li>
-            C’est ta musique et personne ne t’a trouvé : <strong>+2 points</strong>.
-          </li>
-          <li>
-            Moins de la moitié des autres t’a trouvé : <strong>+1 point</strong>. La moitié ou plus :{' '}
-            <strong>0 point</strong>.
-          </li>
-          <li>Ne pas voter compte comme une mauvaise réponse.</li>
-          <li>En cas d’égalité, le plus de bonnes réponses l’emporte ; sinon, plusieurs gagnants.</li>
-        </ul>
-      </Section>
-
-      <Section title="Les modes">
-        <div className="flex flex-col gap-3">
-          <Mode title="Basique">Le mode par défaut, avec les points ci-dessus.</Mode>
-          <Mode title="+18 (entre adultes)">
-            Des gorgées à la place des points. <em>Petite soif</em> : si la moitié des joueurs ou plus te démasque, tu
-            bois 1 gorgée. <em>Bois la tasse</em> : si personne ne te trouve, tous les autres boivent 1 gorgée ; sinon
-            tu bois une gorgée par joueur qui t’a trouvé. Le bouton « Je passe » est toujours là, sans pénalité. Avec
-            modération, et jamais obligatoire.
-          </Mode>
-          <Mode title="Malicieux">
-            Une touche de chaos : un tiers des joueurs, tirés au hasard, ajoute une musique en secret. Variante
-            « aléatoire » : chacun reçoit un nombre de musiques tiré au sort entre un minimum et un maximum. Personne ne
-            connaît le nombre des autres.
-          </Mode>
-          <Mode title="Affichage">
-            <em>Téléphones seuls</em> : le MDJ joue comme les autres. <em>Écran principal</em> : l’appareil du MDJ
-            (télé, ordinateur) affiche la partie pour tout le monde et diffuse le son ; le MDJ ne joue pas.
-          </Mode>
+          <Section title="Les points">
+            <ul className="flex list-disc flex-col gap-2 pl-5">
+              <li>
+                Tu trouves le bon propriétaire : <strong>+1 point</strong>.
+              </li>
+              <li>
+                C’est ta musique et personne ne t’a trouvé : <strong>+2 points</strong>.
+              </li>
+              <li>
+                Moins de la moitié des autres t’a trouvé : <strong>+1 point</strong>. La moitié ou plus :{' '}
+                <strong>0 point</strong>.
+              </li>
+              <li>Ne pas voter compte comme une mauvaise réponse.</li>
+              <li>En cas d’égalité, le plus de bonnes réponses l’emporte ; sinon, plusieurs gagnants.</li>
+            </ul>
+          </Section>
         </div>
-      </Section>
+
+        <Section title="Comment jouer">
+          <ol className="flex flex-col gap-3">
+            <Step n={1} title="Le MDJ crée la ROOM">
+              Un code à 6 caractères et un QR code s’affichent. Il faut au moins 3 joueurs.
+            </Step>
+            <Step n={2} title="Les joueurs rejoignent">
+              Chacun scanne le QR code (ou tape le code), choisit un pseudo et prend une photo, avec des accessoires
+              s’il le veut.
+            </Step>
+            <Step n={3} title="Chacun choisit ses musiques">
+              Recherche par titre, artiste ou album. Personne ne voit ce que les autres ont choisi.
+            </Step>
+            <Step n={4} title="On écoute et on vote">
+              Un extrait passe sur l’appareil du MDJ, et aussi sur chaque téléphone en mode téléphones seuls. Tu as 20 secondes pour
+              désigner le propriétaire et confirmer ton vote. Le propriétaire vote aussi, pour brouiller les pistes.
+            </Step>
+            <Step n={5} title="Révélation et classement">
+              On découvre à qui était le morceau, les points tombent, puis manche suivante. À la fin : podium et titres
+              (meilleur détective, maître du camouflage…).
+            </Step>
+          </ol>
+        </Section>
+      </div>
+
+      <div id="modes" className="scroll-mt-4">
+        <Section title="Les modes">
+          <div className="grid gap-3 md:grid-cols-2">
+            <Mode title="Basique">Le mode par défaut, avec les points ci-dessus.</Mode>
+            <Mode title="+18 (entre adultes)">
+              Des gorgées à la place des points. <em>Petite soif</em> : si la moitié des joueurs ou plus te démasque, tu
+              bois 1 gorgée. <em>Bois la tasse</em> : si personne ne te trouve, tous les autres boivent 1 gorgée ; sinon
+              tu bois une gorgée par joueur qui t’a trouvé. Le bouton « Je passe » est toujours là, sans pénalité. Avec
+              modération, et jamais obligatoire.
+            </Mode>
+            <Mode title="Malicieux">
+              Une touche de chaos : un tiers des joueurs, tirés au hasard, ajoute une musique en secret. Variante «
+              aléatoire » : chacun reçoit un nombre de musiques tiré au sort entre un minimum et un maximum. Personne ne
+              connaît le nombre des autres.
+            </Mode>
+            <Mode title="Affichage">
+              <em>Téléphones seuls</em> : le MDJ joue comme les autres. <em>Écran principal</em> : l’appareil du MDJ
+              (télé, ordinateur) affiche la partie pour tout le monde et diffuse le son ; le MDJ ne joue pas.
+            </Mode>
+          </div>
+        </Section>
+      </div>
 
       <Section title="Invité ou compte">
         <p>
@@ -250,11 +257,11 @@ export function HomePage() {
           {googleEnabled &&
             ' Avec un compte Google, tu retrouves ton pseudo, ta photo et tes accessoires, et tu suis tes statistiques de partie en partie.'}
         </p>
-        {googleEnabled && !account && <GoogleSignIn className="mt-3" />}
+        {googleEnabled && !account && <GoogleSignIn className="mt-3 md:max-w-sm" />}
       </Section>
 
       <footer className="flex flex-col items-center gap-2 pt-2 pb-4 text-center">
-        <Button type="button" variant="secondary" onClick={openPlay}>
+        <Button type="button" variant="secondary" onClick={openPlay} className="md:max-w-sm">
           Jouer maintenant
         </Button>
         <LegalLinks />

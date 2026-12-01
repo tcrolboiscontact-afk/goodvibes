@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { LegalLinks } from '../components/GoogleSignIn.js';
+import { SiteHeader } from '../components/SiteHeader.js';
 import { Screen } from '../components/ui.js';
+import { useAccount } from '../lib/account.js';
 import { LEGAL } from '../lib/legal.js';
 
 function Mail() {
@@ -17,16 +19,15 @@ function Mail() {
  * Textes rédigés comme base de travail ; ce n'est pas un avis juridique.
  */
 function LegalLayout({ title, children }: { title: string; children: ReactNode }) {
+  const { account, googleEnabled, loading } = useAccount();
   return (
-    <Screen>
-      <Link to="/" className="text-sm text-muted underline">
-        ← Accueil
-      </Link>
+    <Screen width="prose">
+      <SiteHeader account={account} googleEnabled={googleEnabled} loading={loading} />
       <header className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         <p className="text-sm text-muted">Dernière mise à jour : {LEGAL.updatedAt}</p>
       </header>
-      <article className="flex flex-col gap-6 text-sm leading-relaxed">{children}</article>
+      <article className="flex flex-col gap-6 text-sm leading-relaxed md:text-base">{children}</article>
       <LegalLinks className="pb-4" />
     </Screen>
   );
@@ -124,8 +125,8 @@ export function TermsPage() {
       <S title="8. Contenus des joueurs">
         <p>
           Tu restes propriétaire de ta photo. Tu autorises seulement son affichage aux autres joueurs de ta ROOM pendant
-          la partie (et, avec un compte, sa conservation comme photo par défaut). Les photos de partie sont supprimées
-          à la fermeture de la ROOM.
+          la partie (et, avec un compte, sa conservation comme photo par défaut). Les photos de partie sont supprimées à
+          la fermeture de la ROOM.
         </p>
       </S>
 
@@ -149,8 +150,8 @@ export function TermsPage() {
 
       <S title="11. Modifications et droit applicable">
         <p>
-          Ces conditions peuvent évoluer ; la date de mise à jour figure en haut de la page. Elles sont soumises au droit
-          français. En cas de litige, une solution amiable sera recherchée avant toute action.
+          Ces conditions peuvent évoluer ; la date de mise à jour figure en haut de la page. Elles sont soumises au
+          droit français. En cas de litige, une solution amiable sera recherchée avant toute action.
         </p>
       </S>
     </LegalLayout>
@@ -162,7 +163,9 @@ export function PrivacyPage() {
     <LegalLayout title="Politique de confidentialité">
       <S title="En bref">
         <List>
-          <li>En invité, rien n’est conservé après la partie : tout est supprimé au plus tard 24 h après sa fermeture.</li>
+          <li>
+            En invité, rien n’est conservé après la partie : tout est supprimé au plus tard 24 h après sa fermeture.
+          </li>
           <li>Avec un compte, on garde ton profil par défaut et tes statistiques, jusqu’à ce que tu les supprimes.</li>
           <li>Aucune publicité, aucun traceur publicitaire, aucune revente de données.</li>
         </List>
@@ -182,7 +185,8 @@ export function PrivacyPage() {
           <li>ton pseudo, ta photo et ses accessoires ;</li>
           <li>les morceaux que tu choisis, tes votes, tes points et les résultats de la partie ;</li>
           <li>
-            un identifiant de joueur et un jeton de reconnexion (seule une empreinte du jeton est gardée sur le serveur) ;
+            un identifiant de joueur et un jeton de reconnexion (seule une empreinte du jeton est gardée sur le serveur)
+            ;
           </li>
           <li>
             le journal des commandes du maître du jeu (lancement, pause, exclusion…). Les emotes ne sont pas
@@ -193,7 +197,9 @@ export function PrivacyPage() {
           <strong>Avec un compte Google, en plus</strong>
         </p>
         <List>
-          <li>l’identifiant de ton compte Google, ton adresse e-mail et ton nom affiché (qui sert de pseudo initial) ;</li>
+          <li>
+            l’identifiant de ton compte Google, ton adresse e-mail et ton nom affiché (qui sert de pseudo initial) ;
+          </li>
           <li>ton pseudo, ta photo et tes accessoires par défaut ;</li>
           <li>
             l’historique de tes parties terminées : score, rang, bonnes réponses, titres obtenus et morceaux apportés.
@@ -222,8 +228,8 @@ export function PrivacyPage() {
             après.
           </li>
           <li>
-            Compte : conservé tant que tu ne le supprimes pas. La suppression depuis « Mon compte » efface
-            immédiatement compte, photo, accessoires et historique. Tu peux aussi effacer seulement ton historique.
+            Compte : conservé tant que tu ne le supprimes pas. La suppression depuis « Mon compte » efface immédiatement
+            compte, photo, accessoires et historique. Tu peux aussi effacer seulement ton historique.
           </li>
           <li>Session de connexion : 30 jours, ou jusqu’à la déconnexion.</li>
         </List>
@@ -247,7 +253,10 @@ export function PrivacyPage() {
       </S>
 
       <S title="6. Cookies et stockage local">
-        <p>Musicover n’utilise que des éléments strictement nécessaires au fonctionnement, sans mesure d’audience ni publicité :</p>
+        <p>
+          Musicover n’utilise que des éléments strictement nécessaires au fonctionnement, sans mesure d’audience ni
+          publicité :
+        </p>
         <List>
           <li>
             <code>mc_session</code> : garde ta connexion à ton compte (30 jours) ;
@@ -255,16 +264,22 @@ export function PrivacyPage() {
           <li>
             <code>mc_oauth</code> : sécurise la connexion avec Google (10 minutes) ;
           </li>
-          <li>stockage local du navigateur : ton jeton de joueur pour revenir dans une partie, et ta préférence d’affichage des emotes.</li>
+          <li>
+            stockage local du navigateur : ton jeton de joueur pour revenir dans une partie, et ta préférence
+            d’affichage des emotes.
+          </li>
         </List>
-        <p>Ces éléments sont exemptés de consentement. Les effacer te déconnecte ou te fait perdre ta place dans une partie en cours.</p>
+        <p>
+          Ces éléments sont exemptés de consentement. Les effacer te déconnecte ou te fait perdre ta place dans une
+          partie en cours.
+        </p>
       </S>
 
       <S title="7. Tes droits">
         <p>
           Tu peux accéder à tes données, les corriger, les supprimer, en demander une copie, t’opposer à un traitement
-          ou en demander la limitation. Le pseudo, la photo, l’historique et le compte se gèrent directement depuis
-          « Mon compte » ; pour le reste, écris à <Mail />. Tu peux aussi saisir la CNIL (www.cnil.fr).
+          ou en demander la limitation. Le pseudo, la photo, l’historique et le compte se gèrent directement depuis «
+          Mon compte » ; pour le reste, écris à <Mail />. Tu peux aussi saisir la CNIL (www.cnil.fr).
         </p>
       </S>
 

@@ -67,6 +67,17 @@ export interface HostPlayback {
   shouldPlay: boolean;
 }
 
+/**
+ * Mode téléphones seuls (demande de Tim, 01/12/2026) : chaque joueur entend aussi l'extrait.
+ * Envoyé seulement pendant l'écoute ; l'appareil suit le démarrage réel chez le MDJ (`startedAt`).
+ */
+export interface PhonePlayback {
+  roundNumber: number;
+  previewUrl: string | null;
+  /** Démarrage réel de l'extrait chez le MDJ (ISO, horloge serveur) ; null tant qu'il n'a pas démarré. */
+  startedAt: string | null;
+}
+
 export interface CurrentVote {
   roundNumber: number;
   guessedPlayerId: string;

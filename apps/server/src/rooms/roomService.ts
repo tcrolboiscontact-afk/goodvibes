@@ -39,7 +39,7 @@ export interface GameReader {
   getPrivateGame(
     room: RoomRow,
     player: PlayerRow,
-  ): Promise<Pick<PrivatePlayerState, 'currentVote' | 'hostPlayback'>>;
+  ): Promise<Pick<PrivatePlayerState, 'currentVote' | 'hostPlayback' | 'phonePlayback'>>;
 }
 
 export interface NewSession {

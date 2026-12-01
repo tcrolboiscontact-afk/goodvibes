@@ -180,11 +180,19 @@ describe('déroulement d’une manche', () => {
     expect(JSON.stringify(hostPriv)).not.toContain(first!.ownerPlayerId === t.host.playerId ? '__' : first!.ownerPlayerId);
     const guest = others.find((p) => p !== t.host)!;
     expect((await me(guest, t.code)).hostPlayback).toBeNull();
+    // Mode téléphones seuls : les autres joueurs reçoivent aussi l'extrait, calé sur le démarrage chez le MDJ.
+    const guestPb = (await me(guest, t.code)).phonePlayback!;
+    expect(guestPb).toMatchObject({ roundNumber: 1, startedAt: null });
+    expect(guestPb.previewUrl).toMatch(/^fake-preview:/);
+    expect((await me(t.host, t.code)).phonePlayback).toBeNull();
+    await game.playbackEvent(t.roomId, t.host.playerId, { roundNumber: 1, event: 'started' });
+    expect((await me(guest, t.code)).phonePlayback!.startedAt).toEqual(expect.any(String));
 
     // Pas de vote pendant l'écoute.
     expect((await vote(t, others[0]!, owner)).statusCode).toBe(409);
 
     await toVoting(t);
+    expect((await me(guest, t.code)).phonePlayback).toBeNull(); // plus rien après l'écoute
     let pub = await stateOf(t.host, t.code);
     expect(pub.game!.reveal).toBeNull();
     expect(JSON.stringify(pub.game)).not.toMatch(/owner/i);

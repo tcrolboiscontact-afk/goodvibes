@@ -31,8 +31,10 @@ documents Markdown du dépôt sont la référence du produit.
     délais ou l'identité du propriétaire.
 -   Ne jamais exposer le propriétaire d'un morceau avant la révélation.
 -   Ne jamais exposer les votes individuels avant la révélation.
--   Ne pas diffuser de musique sur les appareils des joueurs : seul le
-    MDJ possède le lecteur audio.
+-   Seul le MDJ pilote la lecture audio. En écran principal / double
+    affichage, seul son appareil diffuse la musique. En mode téléphones
+    seuls, les téléphones des joueurs jouent aussi l'extrait, calés sur le
+    démarrage chez le MDJ (demande de Tim, 01/12/2026).
 -   Ne pas persister de profils ou historiques entre les ROOM, sauf pour
     les comptes Google : profil par défaut (30/11/2026) et historique des
     parties terminées pour les statistiques (demande de Tim, 01/12/2026).

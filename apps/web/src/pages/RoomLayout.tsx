@@ -87,7 +87,7 @@ export function RoomLayout() {
   }
 
   return (
-    <Screen>
+    <Screen width="wide">
       {STATUS_LABEL[status] && <Notice>{STATUS_LABEL[status]}</Notice>}
       <Outlet context={ctx} />
     </Screen>

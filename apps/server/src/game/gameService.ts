@@ -20,6 +20,7 @@ import {
   type CurrentVote,
   type GamePhase,
   type HostPlayback,
+  type PhonePlayback,
   type FinalSummary,
   type LeaderboardEntry,
   type RoundRecap,
@@ -789,10 +790,11 @@ export function createGameService(db: Db, opts: GameServiceOptions) {
   async function getPrivateGame(
     room: RoomRow,
     player: PlayerRow,
-  ): Promise<{ currentVote: CurrentVote | null; hostPlayback: HostPlayback | null }> {
-    if (!IN_GAME.includes(room.status)) return { currentVote: null, hostPlayback: null };
+  ): Promise<{ currentVote: CurrentVote | null; hostPlayback: HostPlayback | null; phonePlayback: PhonePlayback | null }> {
+    const none = { currentVote: null, hostPlayback: null, phonePlayback: null };
+    if (!IN_GAME.includes(room.status)) return none;
     const round = await currentRound(db, room);
-    if (!round) return { currentVote: null, hostPlayback: null };
+    if (!round) return none;
     const [vote] = await db
       .select()
       .from(votes)
@@ -812,11 +814,24 @@ export function createGameService(db: Db, opts: GameServiceOptions) {
         };
       }
     }
+    // Mode téléphones seuls (le MDJ joue, demande de Tim 01/12/2026) : les autres joueurs entendent aussi
+    // l'extrait, seulement pendant l'écoute (le titre est alors déjà public ; jamais le propriétaire).
+    let phonePlayback: PhonePlayback | null = null;
+    if (room.status === 'PLAYING' && room.hostPlayerId !== player.id && hostIsPlayer(parseStoredSettings(room.settings))) {
+      const [sel] = await db.select().from(songSelections).where(eq(songSelections.id, round.songSelectionId));
+      const song = sel ? await catalog.getSong(sel.appleCatalogSongId) : null;
+      phonePlayback = {
+        roundNumber: round.roundNumber,
+        previewUrl: song?.previewUrl ?? null,
+        startedAt: round.playbackStartedAt ? round.playbackStartedAt.toISOString() : null,
+      };
+    }
     return {
       currentVote: vote
         ? { roundNumber: round.roundNumber, guessedPlayerId: vote.guessedPlayerId, confirmed: !!vote.confirmedAt }
         : null,
       hostPlayback,
+      phonePlayback,
     };
   }
 

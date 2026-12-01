@@ -14,7 +14,12 @@ const AWARD_LABEL: Record<StatKey, string> = {
 };
 
 const pct = (r: number | null) => (r === null ? '—' : `${Math.round(r * 100)} %`);
-const dateFr = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+const dateFr = (iso: string) =>
+  new Date(iso).toLocaleDateString('fr-FR', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
 const rankLabel = (rank: number) => (rank === 1 ? '1er' : `${rank}e`);
 
 function Tile({ label, value, hint }: { label: string; value: string; hint?: string }) {
@@ -75,19 +80,48 @@ export function AccountStatsPanel() {
 
   const awards = (Object.keys(AWARD_LABEL) as StatKey[]).filter((k) => stats.awards[k] > 0);
 
+  // Ordinateur : les blocs se répartissent sur deux colonnes (chiffres sur toute la largeur).
   return (
-    <>
-      <Card className="flex flex-col gap-3">
+    <div className="grid items-start gap-6 lg:grid-cols-2">
+      <Card className="flex flex-col gap-3 lg:col-span-2">
         <h2 className="text-sm font-medium">Mes statistiques</h2>
-        <div className="grid grid-cols-2 gap-2">
-          <Tile label="Parties jouées" value={String(stats.gamesPlayed)} hint={stats.hostedGames ? `dont ${stats.hostedGames} en MDJ` : undefined} />
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-5">
+          <Tile
+            label="Parties jouées"
+            value={String(stats.gamesPlayed)}
+            hint={stats.hostedGames ? `dont ${stats.hostedGames} en MDJ` : undefined}
+          />
           <Tile label="Parties gagnées" value={String(stats.gamesWon)} hint={`${pct(stats.winRate)} de victoires`} />
-          <Tile label="Bonnes réponses" value={pct(stats.accuracy)} hint={`${stats.correctGuesses} sur ${stats.guessOpportunities}`} />
+          <Tile
+            label="Bonnes réponses"
+            value={pct(stats.accuracy)}
+            hint={`${stats.correctGuesses} sur ${stats.guessOpportunities}`}
+          />
           <Tile label="Camouflage" value={pct(stats.camouflageRate)} hint="des votes ne t’ont pas démasqué" />
-          <Tile label="Musiques différentes" value={String(stats.distinctSongs)} hint={`${stats.songsBrought} apportées · ${stats.distinctArtists} artistes`} />
-          <Tile label="Meilleur score" value={stats.bestScore === null ? '—' : `${stats.bestScore} pts`} hint={`${stats.totalScore} pts au total`} />
-          <Tile label="Podiums" value={String(stats.podiums)} hint={stats.averageRank === null ? undefined : `rang moyen ${stats.averageRank.toLocaleString('fr-FR', { maximumFractionDigits: 1 })}`} />
-          <Tile label="Série de victoires" value={String(stats.currentWinStreak)} hint={`record : ${stats.bestWinStreak}`} />
+          <Tile
+            label="Musiques différentes"
+            value={String(stats.distinctSongs)}
+            hint={`${stats.songsBrought} apportées · ${stats.distinctArtists} artistes`}
+          />
+          <Tile
+            label="Meilleur score"
+            value={stats.bestScore === null ? '—' : `${stats.bestScore} pts`}
+            hint={`${stats.totalScore} pts au total`}
+          />
+          <Tile
+            label="Podiums"
+            value={String(stats.podiums)}
+            hint={
+              stats.averageRank === null
+                ? undefined
+                : `rang moyen ${stats.averageRank.toLocaleString('fr-FR', { maximumFractionDigits: 1 })}`
+            }
+          />
+          <Tile
+            label="Série de victoires"
+            value={String(stats.currentWinStreak)}
+            hint={`record : ${stats.bestWinStreak}`}
+          />
         </div>
         <p className="text-xs text-muted">
           Depuis le {dateFr(stats.firstPlayedAt!)} · plus grande partie : {stats.biggestGame} joueurs
@@ -119,7 +153,9 @@ export function AccountStatsPanel() {
                   <span className="truncate">
                     {i + 1}. {a.name}
                   </span>
-                  <span className="shrink-0 tabular-nums text-muted">{a.count} morceau{a.count > 1 ? 'x' : ''}</span>
+                  <span className="shrink-0 tabular-nums text-muted">
+                    {a.count} morceau{a.count > 1 ? 'x' : ''}
+                  </span>
                 </li>
               ))}
             </ol>
@@ -146,11 +182,17 @@ export function AccountStatsPanel() {
           <div className="flex flex-col gap-1">
             <span className="text-xs text-muted">Ta meilleure planque</span>
             <div className="flex items-center gap-3">
-              <Artwork url={stats.bestHiddenSong.artworkUrl} seed={stats.bestHiddenSong.title} size={40} alt={`Pochette de ${stats.bestHiddenSong.title}`} />
+              <Artwork
+                url={stats.bestHiddenSong.artworkUrl}
+                seed={stats.bestHiddenSong.title}
+                size={40}
+                alt={`Pochette de ${stats.bestHiddenSong.title}`}
+              />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm">{stats.bestHiddenSong.title}</span>
                 <span className="block truncate text-xs text-muted">
-                  {stats.bestHiddenSong.artistName} · démasqué {stats.bestHiddenSong.foundCount} fois sur {stats.bestHiddenSong.voterCount} votes
+                  {stats.bestHiddenSong.artistName} · démasqué {stats.bestHiddenSong.foundCount} fois sur{' '}
+                  {stats.bestHiddenSong.voterCount} votes
                 </span>
               </span>
             </div>
@@ -166,17 +208,21 @@ export function AccountStatsPanel() {
               <span>
                 <span className="block">{dateFr(g.finishedAt)}</span>
                 <span className="block text-xs text-muted">
-                  {g.playerCount} joueurs · {g.mode === 'ADULT' ? '+18' : 'Basique'} · {g.correctGuesses}/{g.guessOpportunities} bonnes réponses
+                  {g.playerCount} joueurs · {g.mode === 'ADULT' ? '+18' : 'Basique'} · {g.correctGuesses}/
+                  {g.guessOpportunities} bonnes réponses
                 </span>
               </span>
               <span className="shrink-0 text-right">
-                <span className={`block font-medium ${g.won ? 'text-success' : ''}`}>{g.won ? '🏆 ' : ''}{rankLabel(g.rank)}</span>
+                <span className={`block font-medium ${g.won ? 'text-success' : ''}`}>
+                  {g.won ? '🏆 ' : ''}
+                  {rankLabel(g.rank)}
+                </span>
                 <span className="block text-xs tabular-nums text-muted">{g.score} pts</span>
               </span>
             </li>
           ))}
         </ul>
       </Card>
-    </>
+    </div>
   );
 }

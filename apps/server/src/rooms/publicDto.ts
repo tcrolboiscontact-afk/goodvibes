@@ -97,6 +97,7 @@ export function toPrivatePlayerState(p: PlayerRow, own: SongSelectionRow[]): Pri
     selections: [...own].sort((a, b) => a.selectionOrder - b.selectionOrder).map(toOwnSelection),
     currentVote: null,
     hostPlayback: null,
+    phonePlayback: null,
   };
 }
 

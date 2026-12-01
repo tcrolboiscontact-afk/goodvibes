@@ -127,7 +127,7 @@ tous les calculs.
 ## 6. Audio
 
 -   Fournisseur retenu : Apple Music API / ressources Apple Music.
--   Un seul lecteur audio actif par ROOM : l'appareil du MDJ.
+-   Un seul lecteur audio pilote par ROOM : l'appareil du MDJ. En mode téléphones seuls, les téléphones des joueurs jouent aussi l'extrait, calés sur lui (VALIDÉ, Tim, 01/12/2026).
 -   Les téléphones des autres joueurs ne diffusent pas la musique.
 -   La durée d'écoute n'est pas configurable : utiliser la durée réelle
     de l'aperçu fourni par Apple (généralement autour de 30 secondes,

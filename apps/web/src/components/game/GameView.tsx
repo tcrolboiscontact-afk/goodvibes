@@ -11,6 +11,7 @@ import { Notice } from '../ui.js';
 import { Ceremony } from './Ceremony.js';
 import { Countdown, useRemaining } from './Countdown.js';
 import { HostAudio } from './HostAudio.js';
+import { PhoneAudio } from './PhoneAudio.js';
 import { HostControls } from './HostControls.js';
 import { Leaderboard } from './Leaderboard.js';
 import { RevealPanel } from './RevealPanel.js';
@@ -46,11 +47,12 @@ export function GameView({ room }: { room: RoomContext }) {
   const finished = game.phase === 'FINISHED';
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-8">
+    <div className="flex min-w-0 flex-col gap-4">
       {!finished && <MoodBackground artworkUrl={game.song?.artworkUrl} seed={game.song?.title} />}
       {/* Barre du haut : manche, temps restant, mon rang (toujours visible) */}
       {!finished && (
-        <header className="sticky top-0 z-10 -mx-5 flex items-center justify-between gap-2 bg-black/20 px-5 py-2 backdrop-blur">
+        <header className="sticky top-0 z-10 -mx-5 flex items-center justify-between gap-2 bg-black/20 px-5 py-2 backdrop-blur md:-mx-8 md:px-8 lg:mx-0 lg:rounded-2xl lg:px-4">
           <span className="text-sm text-muted">
             Manche {game.roundNumber}/{game.totalRounds}
           </span>
@@ -62,7 +64,7 @@ export function GameView({ room }: { room: RoomContext }) {
           <button
             type="button"
             onClick={() => setShowBoard(true)}
-            className="flex min-h-11 items-center gap-2 rounded-full border border-line px-3 text-sm"
+            className="flex min-h-11 items-center gap-2 rounded-full border border-line px-3 text-sm lg:pointer-events-none"
             aria-label="Voir le classement complet"
           >
             <TrophyIcon width={18} height={18} />
@@ -184,6 +186,11 @@ export function GameView({ room }: { room: RoomContext }) {
         />
       )}
 
+      {/* Mode téléphones seuls : les autres joueurs entendent aussi l'extrait, calé sur le MDJ. */}
+      {!isHost && !finished && (
+        <PhoneAudio playback={privateState?.phonePlayback ?? null} paused={game.paused} clockOffset={clockOffset} />
+      )}
+
       {/* Le lecteur reste monté toute la partie : il coupe le son dès que la phase change. */}
       {isHost && (
         <HostAudio
@@ -243,6 +250,15 @@ export function GameView({ room }: { room: RoomContext }) {
           </div>
         </div>
       )}
+    </div>
+
+    {/* Ordinateur : classement toujours visible à droite (sur téléphone, il s'ouvre en panneau). */}
+    {!finished && (
+      <aside aria-label="Classement" className="sticky top-6 hidden flex-col gap-3 rounded-2xl border border-line bg-bg/60 p-4 backdrop-blur lg:flex">
+        <h2 className="text-lg font-semibold">Classement</h2>
+        <Leaderboard entries={game.leaderboard} players={state.players} meId={session.playerId} />
+      </aside>
+    )}
     </div>
   );
 }

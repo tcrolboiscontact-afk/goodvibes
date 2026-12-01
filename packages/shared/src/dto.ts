@@ -1,6 +1,6 @@
 import type { OwnSelection } from './catalog.js';
 import type { CompositionItem } from './cosmetics.js';
-import type { CurrentVote, HostPlayback, PublicGameState } from './gameDto.js';
+import type { CurrentVote, HostPlayback, PhonePlayback, PublicGameState } from './gameDto.js';
 import type { RoomSettings } from './settings.js';
 
 /**
@@ -63,6 +63,8 @@ export interface PrivatePlayerState {
   currentVote: CurrentVote | null;
   /** MDJ uniquement : morceau à lire sur son appareil. */
   hostPlayback: HostPlayback | null;
+  /** Mode téléphones seuls, joueurs autres que le MDJ : extrait à jouer en même temps que lui. */
+  phonePlayback: PhonePlayback | null;
 }
 
 /** Infos minimales renvoyées avant inscription (GET /api/rooms/:code). */
