@@ -4,6 +4,7 @@ import { registerAccountRoutes } from './accounts/accountRoutes.js';
 import { createAccountService } from './accounts/accountService.js';
 import { createAchievementService } from './accounts/achievementService.js';
 import { createHistoryService } from './accounts/historyService.js';
+import { createDeezerArtistImages } from './artists/deezerArtistImages.js';
 import { createFriendService } from './accounts/friendService.js';
 import { createGoogleAuth, type GoogleAuth } from './accounts/google.js';
 import rateLimit from '@fastify/rate-limit';
@@ -45,6 +46,20 @@ export interface BuildOverrides {
   manualTimers?: boolean;
   /** Connexion Google simulée (tests). */
   google?: GoogleAuth | null;
+  /** Photos d'artistes simulées (tests). */
+  artistImage?: (artistName: string) => Promise<string | null>;
+}
+
+/**
+ * Photos des artistes favoris du profil : Apple Music API si elle est configurée, sinon Deezer
+ * (demande de Tim, 01/12/2026). Démo hors ligne : aucune (le client montre les pochettes).
+ */
+export function artistImageSource(catalog: AppleMusicCatalog): ((artistName: string) => Promise<string | null>) | undefined {
+  if (catalog.mode === 'demo') return undefined;
+  const deezer = createDeezerArtistImages();
+  const apple = catalog.getArtistImage?.bind(catalog);
+  if (!apple) return deezer;
+  return async (name) => (await apple(name)) ?? deezer(name);
 }
 
 export interface BuiltApp {
@@ -189,8 +204,7 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
       : config.google
         ? createGoogleAuth({ ...config.google, redirectUri: `${googleBase}/api/auth/google/callback` })
         : null;
-  const artistImage = catalog.getArtistImage?.bind(catalog);
-  const history = createHistoryService(artistImage ? { artistImage } : {});
+  const history = createHistoryService({ artistImage: overrides.artistImage ?? artistImageSource(catalog) });
   const achievements = createAchievementService(db, history, overrides.now);
   const friends = createFriendService(db, { history, achievements }, overrides.now);
   purgeInvitations = friends.purgeExpiredInvitations;

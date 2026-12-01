@@ -120,6 +120,8 @@ export function TermsPage() {
           iTunes). Les extraits sont lus sur l’appareil du maître du jeu et, en mode téléphones seuls, sur les téléphones des joueurs, dans le cadre d’une partie privée.
           Les droits sur les morceaux, pochettes et marques appartiennent à leurs titulaires ; Goodvibes n’est ni
           affilié à Apple ni approuvé par Apple. Les extraits ne doivent pas être enregistrés ni rediffusés.
+          Les photos d’artistes affichées sur les profils proviennent de Deezer ; Goodvibes n’est pas affilié à
+          Deezer.
         </p>
       </S>
 
@@ -256,7 +258,9 @@ export function PrivacyPage() {
           <li>
             Prestataires techniques : l’hébergeur du site (Render, serveurs en Europe, à Francfort), la base de données
             (Neon), Google pour la connexion, et Apple, dont les serveurs fournissent la recherche de morceaux, les
-            pochettes et les extraits (ils reçoivent donc l’adresse IP de l’appareil qui les charge). Certains sont des
+            pochettes et les extraits, et Deezer, dont les serveurs fournissent les photos d’artistes des profils (ils
+            reçoivent donc l’adresse IP de l’appareil qui les charge ; le serveur ne transmet à Deezer que des noms
+            d’artistes). Certains sont des
             sociétés américaines : un transfert hors de l’Union européenne est possible, encadré par les garanties
             prévues par le RGPD (Data Privacy Framework ou clauses contractuelles types).
           </li>
