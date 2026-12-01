@@ -2,6 +2,7 @@ import type { PublicGameState, PublicPlayer } from '@musicover/shared';
 import { useState } from 'react';
 import { api, errorMessage } from '../../lib/api.js';
 import type { StoredSession } from '../../lib/session.js';
+import { PauseIcon, PlayIcon } from './icons.js';
 import { Card, Notice } from '../ui.js';
 
 interface Props {
@@ -59,11 +60,13 @@ export function HostControls({ code, session, game, players, defaultOpen = false
         <div className="flex gap-2">
           {game.paused ? (
             <button type="button" className={btn} disabled={busy} onClick={() => run(() => api.hostCommand(code, session, 'resume'))}>
-              ▶ Reprendre
+              <PlayIcon width={16} height={16} className="mr-1 inline" />
+              Reprendre
             </button>
           ) : (
             <button type="button" className={btn} disabled={busy} onClick={() => run(() => api.hostCommand(code, session, 'pause'))}>
-              ❚❚ Pause
+              <PauseIcon width={16} height={16} className="mr-1 inline" />
+              Pause
             </button>
           )}
           <button

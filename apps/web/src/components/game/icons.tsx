@@ -60,3 +60,57 @@ export const TrophyIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" />
   </svg>
 );
+
+export const CheckIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <path d="M5 12.5l4.5 4.5L19 7.5" />
+  </svg>
+);
+
+export const XIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </svg>
+);
+
+export const LockIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <rect x="5" y="11" width="14" height="10" rx="2" />
+    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+  </svg>
+);
+
+export const ArrowRightIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <path d="M5 12h14M13 6l6 6-6 6" />
+  </svg>
+);
+
+export const SpeakerIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <path d="M4 9v6h4l5 4V5L8 9H4z" />
+    <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />
+  </svg>
+);
+
+export const SpeakerOffIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <path d="M4 9v6h4l5 4V5L8 9H4z" />
+    <path d="M17 9.5l5 5M22 9.5l-5 5" />
+  </svg>
+);
+
+export const CrownIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base({ fill: '#facc15', stroke: '#a16207', strokeWidth: 1.2, ...p })}>
+    <path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5L3 8z" />
+  </svg>
+);
+
+/** Roulement de tambour : caisse claire stylisée. */
+export const DrumIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <ellipse cx="12" cy="10" rx="8" ry="3" />
+    <path d="M4 10v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" />
+    <path d="M7 3l4 6M17 3l-4 6" />
+  </svg>
+);

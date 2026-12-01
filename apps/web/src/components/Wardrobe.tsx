@@ -23,6 +23,8 @@ const sourceOf = (c: NameCosmetic): AchievementDef | undefined =>
 
 interface Props {
   nickname: string;
+  /** Onglet du compte : la garde-robe ou la liste des succès (pages plus courtes). */
+  view: 'wardrobe' | 'achievements';
   /** Appelé après un changement d'équipement (rafraîchit l'en-tête du compte). */
   onEquipped?: () => void;
 }
@@ -31,11 +33,13 @@ interface Props {
  * Garde-robe et succès (demande de Tim, 01/12/2026) : le joueur équipe au plus un titre et un
  * effet de pseudo parmi ceux qu'il a débloqués ; les autres joueurs les voient en partie.
  */
-export function Wardrobe({ nickname, onEquipped }: Props) {
+export function Wardrobe({ nickname, onEquipped, view }: Props) {
   const [data, setData] = useState<AccountAchievements | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [kind, setKind] = useState<'title' | 'nameEffect'>('title');
+  const [filter, setFilter] = useState<'todo' | 'done'>('todo');
 
   async function load() {
     setLoading(true);
@@ -137,14 +141,18 @@ export function Wardrobe({ nickname, onEquipped }: Props) {
   };
 
   const doneCount = unlocked.size;
+  const segment = (active: boolean) =>
+    `min-h-10 rounded-lg text-sm font-medium transition ${active ? 'bg-fg text-bg' : 'text-muted hover:text-fg'}`;
+  const shown = ACHIEVEMENTS.filter((a) => (filter === 'done') === !!progress.get(a.key)?.unlockedAt);
 
   return (
     <>
-      <Card className="flex flex-col gap-4">
+      {view === 'wardrobe' && (
+      <Card className="flex flex-col gap-4 lg:col-span-2">
         <div id="garde-robe" className="flex flex-col gap-1">
           <h2 className="text-sm font-medium">Ma garde-robe</h2>
           <p className="text-xs text-muted">
-            Ce que les autres joueurs voient à côté de ton pseudo pendant les parties (salon, votes, classement, podium).
+            Ton style en partie, visible par tous les joueurs.
           </p>
         </div>
         <div className="flex min-h-16 flex-wrap items-center justify-center gap-2 rounded-xl bg-bg px-3 py-3" aria-label="Aperçu">
@@ -155,26 +163,49 @@ export function Wardrobe({ nickname, onEquipped }: Props) {
         </div>
         {error && <Notice tone="error">{error}</Notice>}
 
-        <div className="flex flex-col gap-2">
-          <h3 className="text-xs font-medium text-muted">Titres</h3>
-          <ul className="grid grid-cols-1 gap-2">{TITLES.map(option)}</ul>
+        <div className="grid grid-cols-2 gap-1 rounded-xl border border-line p-1" role="group" aria-label="Type de cosmétique">
+          <button type="button" aria-pressed={kind === 'title'} className={segment(kind === 'title')} onClick={() => setKind('title')}>
+            Titres
+          </button>
+          <button
+            type="button"
+            aria-pressed={kind === 'nameEffect'}
+            className={segment(kind === 'nameEffect')}
+            onClick={() => setKind('nameEffect')}
+          >
+            Effets de pseudo
+          </button>
         </div>
-        <div className="flex flex-col gap-2">
-          <h3 className="text-xs font-medium text-muted">Effets de pseudo</h3>
-          <ul className="grid grid-cols-1 gap-2">{NAME_EFFECTS.map(option)}</ul>
-        </div>
+        <ul className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
+          {(kind === 'title' ? TITLES : NAME_EFFECTS).map(option)}
+        </ul>
         <p className="text-xs text-muted">Touche un cosmétique équipé pour le retirer.</p>
       </Card>
+      )}
 
-      <Card className="flex flex-col gap-3">
+      {view === 'achievements' && (
+      <Card className="flex flex-col gap-3 lg:col-span-2">
         <h2 className="flex items-center justify-between text-sm font-medium">
           <span>Mes succès</span>
           <span className="tabular-nums text-muted">
             {doneCount} / {ACHIEVEMENTS.length}
           </span>
         </h2>
-        <ul className="flex flex-col gap-3">
-          {ACHIEVEMENTS.map((a) => {
+        <div className="grid grid-cols-2 gap-1 rounded-xl border border-line p-1" role="group" aria-label="Filtrer les succès">
+          <button type="button" aria-pressed={filter === 'todo'} className={segment(filter === 'todo')} onClick={() => setFilter('todo')}>
+            À débloquer ({ACHIEVEMENTS.length - doneCount})
+          </button>
+          <button type="button" aria-pressed={filter === 'done'} className={segment(filter === 'done')} onClick={() => setFilter('done')}>
+            Débloqués ({doneCount})
+          </button>
+        </div>
+        {shown.length === 0 && (
+          <p className="py-4 text-center text-sm text-muted">
+            {filter === 'done' ? 'Joue une partie connecté pour débloquer ton premier succès.' : 'Tout est débloqué. Respect.'}
+          </p>
+        )}
+        <ul className="grid grid-cols-1 gap-x-8 gap-y-4 md:grid-cols-2">
+          {shown.map((a) => {
             const p = progress.get(a.key);
             const reward = rewardOf(a);
             const done = !!p?.unlockedAt;
@@ -210,10 +241,10 @@ export function Wardrobe({ nickname, onEquipped }: Props) {
           })}
         </ul>
         <p className="text-xs text-muted">
-          Les succès se débloquent à la fin de chaque partie jouée connecté. Ils restent acquis même si tu effaces ton
-          historique.
+          Ils se débloquent en fin de partie, quand tu joues connecté. Ils restent acquis pour toujours.
         </p>
       </Card>
+      )}
     </>
   );
 }

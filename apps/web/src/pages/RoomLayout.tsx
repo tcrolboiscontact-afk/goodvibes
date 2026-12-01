@@ -1,8 +1,8 @@
 import { normalizeRoomCode, type PrivatePlayerState, type PublicPlayer, type PublicRoomState } from '@musicover/shared';
-import { useMemo } from 'react';
-import { Link, Outlet, useOutletContext, useParams } from 'react-router';
+import { useEffect, useMemo } from 'react';
+import { Navigate, Outlet, useNavigate, useOutletContext, useParams } from 'react-router';
 import { MainScreen } from '../components/main/MainScreen.js';
-import { Notice, Screen, Title } from '../components/ui.js';
+import { Notice, Screen } from '../components/ui.js';
 import { sessions, type StoredSession } from '../lib/session.js';
 import { useRoomSocket, type ConnectionStatus } from '../lib/useRoomSocket.js';
 
@@ -34,30 +34,22 @@ export function RoomLayout() {
   const session = useMemo(() => sessions.get(code), [code]);
   const socket = useRoomSocket(code, session);
   const { state, privateState, setPrivateState, status } = socket;
+  const navigate = useNavigate();
 
-  if (status === 'closed') {
-    return (
-      <Screen>
-        <Title>ROOM fermée</Title>
-        <Notice>Merci d’avoir joué ! Les photos ont été supprimées.</Notice>
-        <Link to="/" className="underline">
-          Retour à l’accueil
-        </Link>
-      </Screen>
-    );
-  }
+  // ROOM fermée ou disparue (ou session refusée) : retour à l'accueil avec un message.
+  const gone = status === 'closed' || status === 'unauthorized';
+  useEffect(() => {
+    if (!gone) return;
+    sessions.clear(code);
+    navigate('/', {
+      replace: true,
+      state: { notice: status === 'closed' ? 'La partie est terminée, la ROOM a été fermée.' : 'Cette ROOM n’existe plus.' },
+    });
+  }, [gone, status, code, navigate]);
 
-  if (!session || status === 'unauthorized') {
-    return (
-      <Screen>
-        <Title>Session introuvable</Title>
-        <Notice tone="error">Ta session pour cette ROOM n’existe pas sur cet appareil ou n’est plus valide.</Notice>
-        <Link to={`/r/${code}`} className="underline">
-          Rejoindre la ROOM {code}
-        </Link>
-      </Screen>
-    );
-  }
+  // Pas de session sur cet appareil : passage par la page d'invitation.
+  if (!session) return <Navigate to={`/r/${code}`} replace />;
+  if (gone) return null;
 
   const me = state?.players.find((p) => p.id === session.playerId);
   const ctx: RoomContext = {

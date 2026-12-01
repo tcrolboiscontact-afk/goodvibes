@@ -33,7 +33,7 @@ export function PlayerList({ players, meId, showSelection }: Props) {
               {p.connected ? 'connecté' : 'déconnecté'}
             </span>
             {p.isPlaying && !p.photoUrl && <span>sans photo</span>}
-            {showSelection && p.isPlaying && <span>{p.selectionComplete ? 'sélection prête ✓' : 'choisit…'}</span>}
+            {showSelection && p.isPlaying && <span>{p.selectionComplete ? 'sélection prête' : 'choisit…'}</span>}
           </span>
         </li>
       ))}

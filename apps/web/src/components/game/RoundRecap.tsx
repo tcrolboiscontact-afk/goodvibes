@@ -1,4 +1,5 @@
 import type { PublicPlayer, RevealData } from '@musicover/shared';
+import { ArrowRightIcon, CheckIcon, XIcon } from './icons.js';
 import { Avatar } from '../Avatar.js';
 import { StyledName } from '../PlayerName.js';
 
@@ -31,7 +32,7 @@ export function RoundRecap({ reveal, players, meId, variant = 'phone' }: Props) 
           <Avatar nickname={owner.nickname} photoUrl={owner.photoUrl} composition={owner.composition} size={size} />
           <span className="min-w-0 flex-1 truncate">
             <span className="font-semibold">{owner.id === meId ? 'Toi' : <StyledName nickname={owner.nickname} effect={owner.nameEffect} />}</span>
-            <span className="text-muted"> — propriétaire du morceau</span>
+            <span className="text-muted"> (propriétaire du morceau)</span>
           </span>
           <span className="font-semibold tabular-nums">+{reveal.ownerPoints}</span>
         </div>
@@ -61,7 +62,7 @@ export function RoundRecap({ reveal, players, meId, variant = 'phone' }: Props) 
                 <td className="py-1">
                   {guessed ? (
                     <span className="flex items-center gap-2">
-                      <span aria-hidden className="text-muted">→</span>
+                      <ArrowRightIcon width={14} height={14} className="shrink-0 text-muted" />
                       <Avatar nickname={guessed.nickname} photoUrl={guessed.photoUrl} composition={guessed.composition} size={size - 8} />
                       <span className="max-w-24 truncate">{guessed.nickname}</span>
                     </span>
@@ -71,9 +72,9 @@ export function RoundRecap({ reveal, players, meId, variant = 'phone' }: Props) 
                 </td>
                 <td className="py-1 text-center">
                   {ok ? (
-                    <span className="font-semibold text-success">✓ juste</span>
+                    <span className="inline-flex items-center gap-1 font-semibold text-success"><CheckIcon width={14} height={14} />juste</span>
                   ) : (
-                    <span className="text-muted">✗ {guessed ? 'faux' : '—'}</span>
+                    <span className="inline-flex items-center gap-1 text-muted"><XIcon width={14} height={14} />{guessed ? 'faux' : 'pas de vote'}</span>
                   )}
                 </td>
                 <td className="rounded-r-lg py-1 pr-2 text-right font-semibold tabular-nums">{points > 0 ? `+${points}` : '0'}</td>

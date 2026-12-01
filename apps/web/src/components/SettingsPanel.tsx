@@ -220,26 +220,27 @@ export function SettingsPanel({ code, session, settings, status, editable }: Pro
         </fieldset>
       )}
 
-      <label className="flex flex-col gap-2 text-sm">
-        Affichage
+      <fieldset className="flex flex-col gap-2 text-sm" disabled={status !== 'LOBBY'}>
+        <legend className="mb-1 text-sm">Affichage</legend>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          {(Object.keys(DISPLAY_LABEL) as RoomSettings['display'][]).map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={settings.display === value}
+              className={choice(settings.display === value)}
+              onClick={() => patch({ display: value })}
+            >
+              {DISPLAY_LABEL[value]}
+            </button>
+          ))}
+        </div>
         <span className="text-xs text-muted">
           {settings.display === 'PHONES'
-            ? 'Le MDJ joue sur son téléphone comme les autres.'
-            : 'L’appareil du MDJ devient l’écran principal (musique, classement) : le MDJ ne joue pas.'}
+            ? 'Le son sort sur tous les téléphones. Le MDJ joue avec les autres.'
+            : 'L’appareil du MDJ devient l’écran principal et diffuse le son. Le MDJ ne joue pas.'}
         </span>
-        <select
-          className="min-h-11 rounded-lg border border-line bg-surface px-3"
-          disabled={status !== 'LOBBY'}
-          value={settings.display}
-          onChange={(e) => patch({ display: e.target.value as RoomSettings['display'] })}
-        >
-          {Object.entries(DISPLAY_LABEL).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
+      </fieldset>
 
       {error && <Notice tone="error">{error}</Notice>}
     </Card>

@@ -2,6 +2,7 @@ import type { PublicPlayer, RevealData } from '@musicover/shared';
 import { useState } from 'react';
 import { useCountUp, useSteps } from '../../lib/motion.js';
 import { Avatar } from '../Avatar.js';
+import { ArrowRightIcon, CheckIcon, XIcon } from './icons.js';
 import { Button } from '../ui.js';
 import { StyledName } from '../PlayerName.js';
 
@@ -79,12 +80,12 @@ export function RevealPanel({ reveal, players, meId, variant = 'phone' }: Props)
                 style={{ animationDelay: `${i * 90}ms` }}
               >
                 {voter && <Avatar nickname={voter.nickname} photoUrl={voter.photoUrl} composition={voter.composition} size={main ? 40 : 28} />}
-                <span aria-hidden className="text-muted">→</span>
+                <ArrowRightIcon width={14} height={14} className="text-muted" />
                 {guessed && <Avatar nickname={guessed.nickname} photoUrl={guessed.photoUrl} composition={guessed.composition} size={main ? 40 : 28} />}
                 <span className="sr-only">
                   {voter?.nickname} a voté {guessed?.nickname} : {ok ? 'trouvé' : 'raté'}
                 </span>
-                <span className={`text-xs font-semibold ${ok ? 'text-success' : 'text-muted'}`}>{ok ? '✓' : '✗'}</span>
+                <span className={`text-xs font-semibold ${ok ? 'text-success' : 'text-muted'}`}>{ok ? <CheckIcon width={14} height={14} aria-label="juste" /> : <XIcon width={14} height={14} aria-label="faux" />}</span>
               </li>
             );
           })}

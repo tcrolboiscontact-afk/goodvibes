@@ -107,7 +107,8 @@ export function Tabs<T extends string>({
     <div
       role="tablist"
       aria-label={label}
-      className="-mx-5 flex gap-1 overflow-x-auto border-b border-line px-5 md:mx-0 md:px-0"
+      className="grid border-b border-line md:flex md:gap-1"
+      style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
     >
       {tabs.map((t) => (
         <button
@@ -118,7 +119,7 @@ export function Tabs<T extends string>({
           aria-selected={active === t.id}
           aria-controls={`panel-${t.id}`}
           onClick={() => onChange(t.id)}
-          className={`-mb-px min-h-11 shrink-0 border-b-2 px-4 text-sm font-medium whitespace-nowrap transition ${
+          className={`-mb-px min-h-11 truncate border-b-2 px-0 text-[13px] font-medium transition sm:text-sm md:px-4 ${
             active === t.id ? 'border-accent text-fg' : 'border-transparent text-muted hover:text-fg'
           }`}
         >

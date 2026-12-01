@@ -26,6 +26,8 @@
 }
 
 html {
+  /* Pas de défilement horizontal parasite sur téléphone. */
+  overflow-x: clip;
   background: var(--color-bg);
   color: var(--color-fg);
   font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -33,7 +35,9 @@ html {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after {
     transition: none !important;
     animation: none !important;
   }
@@ -270,4 +274,113 @@ html {
   background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
   animation: mc-title-shine 2.8s ease-in-out infinite;
   pointer-events: none;
+}
+
+/* Défilement sans barre visible (onglets d'accessoires). */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* iOS zoome sur les champs en dessous de 16 px, puis laisse l'écran glisser : on l'évite. */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+}
+
+/* Accueil : bouton « Jouer » et décor (demande de Tim, 01/12/2026). Tout s'arrête avec prefers-reduced-motion. */
+@property --mc-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes mc-spin {
+  to {
+    --mc-angle: 360deg;
+  }
+}
+@keyframes mc-glow {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 0.9; transform: scale(1.06); }
+}
+@keyframes mc-shine {
+  0% { transform: translateX(-120%) skewX(-20deg); }
+  60%, 100% { transform: translateX(220%) skewX(-20deg); }
+}
+@keyframes mc-eq {
+  0%, 100% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+}
+@keyframes mc-float {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(3%, -4%); }
+}
+
+.mc-play {
+  --mc-grad: linear-gradient(120deg, #7c5cff 0%, #d946ef 50%, #ff7a45 100%);
+  position: relative;
+  isolation: isolate;
+  background: var(--mc-grad);
+  color: #fff;
+}
+/* Anneau lumineux qui tourne autour du bouton. */
+.mc-play::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  z-index: -1;
+  border-radius: inherit;
+  background: conic-gradient(from var(--mc-angle), #7c5cff, #22d3ee, #d946ef, #ff7a45, #7c5cff);
+  animation: mc-spin 3s linear infinite;
+}
+/* Halo diffus. */
+.mc-play::after {
+  content: '';
+  position: absolute;
+  inset: -18px;
+  z-index: -2;
+  border-radius: inherit;
+  background: var(--mc-grad);
+  filter: blur(28px);
+  animation: mc-glow 2.4s ease-in-out infinite;
+}
+.mc-play-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--mc-grad);
+  overflow: hidden;
+}
+.mc-play-fill::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.45), transparent);
+  animation: mc-shine 3.2s ease-in-out infinite;
+}
+.mc-eq span {
+  display: block;
+  width: 4px;
+  border-radius: 2px;
+  transform-origin: bottom;
+  animation: mc-eq 1s ease-in-out infinite;
+}
+.mc-blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(80px);
+  opacity: 0.35;
+  animation: mc-float 14s ease-in-out infinite;
+}
+.mc-gradient-text {
+  background: linear-gradient(100deg, #a78bfa 0%, #f0abfc 45%, #fdba74 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }

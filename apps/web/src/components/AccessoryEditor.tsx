@@ -278,7 +278,7 @@ export function AccessoryEditor({ nickname, photoUrl, initial, onSave }: Props) 
       )}
 
       <div>
-        <div className="mb-2 flex gap-1 overflow-x-auto" role="tablist" aria-label="Catégories d’accessoires">
+        <div className="no-scrollbar mb-2 flex gap-1 overflow-x-auto overflow-y-hidden" role="tablist" aria-label="Catégories d’accessoires">
           {CATEGORIES.map((c) => (
             <button
               key={c.key}
@@ -313,7 +313,7 @@ export function AccessoryEditor({ nickname, photoUrl, initial, onSave }: Props) 
       </div>
 
       <Button onClick={save} busy={busy} variant="secondary">
-        {saved ? 'Accessoires enregistrés ✓' : 'Enregistrer les accessoires'}
+        {saved ? 'Accessoires enregistrés' : 'Enregistrer les accessoires'}
       </Button>
     </div>
   );

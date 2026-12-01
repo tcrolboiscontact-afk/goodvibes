@@ -24,7 +24,7 @@ import { Leaderboard } from '../game/Leaderboard.js';
 import { RevealPanel } from '../game/RevealPanel.js';
 import { RoundRecap } from '../game/RoundRecap.js';
 import { MoodBackground } from '../game/MoodBackground.js';
-import { MenuIcon, PauseIcon, PlayIcon, RestartIcon, SettingsIcon, SkipIcon, StopIcon } from '../game/icons.js';
+import { MenuIcon, PauseIcon, PlayIcon, RestartIcon, SettingsIcon, SkipIcon, StopIcon, CheckIcon } from '../game/icons.js';
 import { StyledName, TitleTag } from '../PlayerName.js';
 
 /**
@@ -128,7 +128,7 @@ export function MainScreen({ room }: { room: RoomContext }) {
           </p>
         )}
         {game?.paused && (
-          <span className="absolute top-6 rounded-full bg-surface px-5 py-2 text-xl font-semibold mc-pulse-soft">❚❚ Pause</span>
+          <span className="absolute top-6 rounded-full bg-surface px-5 py-2 text-xl font-semibold mc-pulse-soft">Pause</span>
         )}
         {!game && state.status === 'LOBBY' && (
           <LobbyCenter code={code} players={players} canClose={players.length >= state.minPlayers} busy={busy} onClose={() => run(() => api.closeRegistration(code, session))} minPlayers={state.minPlayers} />
@@ -189,7 +189,7 @@ export function MainScreen({ room }: { room: RoomContext }) {
                       <TitleTag titleKey={p.title} size="sm" />
                     </span>
                     <span className="block text-xs text-muted">
-                      {state.status === 'SELECTION' ? (p.selectionComplete ? 'prêt ✓' : 'choisit…') : p.photoUrl ? 'prêt' : 'photo…'}
+                      {state.status === 'SELECTION' ? (p.selectionComplete ? 'prêt' : 'choisit…') : p.photoUrl ? 'prêt' : 'photo…'}
                       {!p.connected && ' · hors ligne'}
                     </span>
                   </span>
@@ -374,7 +374,7 @@ function GameCenter({
                 <Avatar nickname={p.nickname} photoUrl={p.photoUrl} composition={p.composition} size={56} />
                 {done && (
                   <span className="mc-pop absolute -right-1 -bottom-1 flex size-6 items-center justify-center rounded-full bg-success text-xs text-black">
-                    ✓
+                    <CheckIcon width={14} height={14} />
                   </span>
                 )}
               </li>

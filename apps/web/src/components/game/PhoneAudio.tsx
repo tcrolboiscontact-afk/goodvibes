@@ -1,6 +1,7 @@
 import type { PhonePlayback } from '@musicover/shared';
 import { useEffect, useRef, useState } from 'react';
 import { isPlayableUrl } from '../../lib/player.js';
+import { SpeakerIcon, SpeakerOffIcon } from './icons.js';
 
 const MUTE_KEY = 'musicover.phoneAudio.muted';
 /** Écart toléré avec le téléphone du MDJ avant de recaler la lecture. */
@@ -142,16 +143,17 @@ export function PhoneAudio({
           }}
           className="min-h-11 rounded-full bg-fg px-4 font-medium text-bg"
         >
-          Activer le son sur ce téléphone
+          Activer le son
         </button>
       )}
       <button
         type="button"
         onClick={toggleMute}
         aria-pressed={muted}
-        className="min-h-11 rounded-full border border-line px-4 text-muted"
+        className="flex min-h-11 items-center gap-2 rounded-full border border-line px-4 text-muted"
       >
-        {muted ? '🔇 Son coupé sur ce téléphone' : '🔊 Couper le son de ce téléphone'}
+        {muted ? <SpeakerOffIcon width={16} height={16} /> : <SpeakerIcon width={16} height={16} />}
+        {muted ? 'Son coupé' : 'Couper le son'}
       </button>
     </div>
   );

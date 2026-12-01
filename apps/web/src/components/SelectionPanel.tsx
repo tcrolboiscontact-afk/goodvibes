@@ -176,7 +176,7 @@ export function SelectionPanel({ code, session, privateState, randomCount = fals
                   onClick={() => run(r.catalogId, () => api.addSong(code, session, r.catalogId))}
                   aria-label={already ? `${r.title} déjà choisi` : `Ajouter ${r.title}`}
                 >
-                  {already ? 'Choisi ✓' : pending === r.catalogId ? '…' : 'Ajouter'}
+                  {already ? 'Choisi' : pending === r.catalogId ? '…' : 'Ajouter'}
                 </button>
               </li>
             );

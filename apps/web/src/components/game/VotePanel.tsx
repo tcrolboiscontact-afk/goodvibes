@@ -4,6 +4,7 @@ import { api, errorMessage } from '../../lib/api.js';
 import { haptic } from '../../lib/motion.js';
 import type { StoredSession } from '../../lib/session.js';
 import { Avatar } from '../Avatar.js';
+import { CheckIcon, LockIcon } from './icons.js';
 import { Button, Notice } from '../ui.js';
 import { StyledName } from '../PlayerName.js';
 
@@ -80,7 +81,7 @@ export function VotePanel({ code, session, players, roundNumber, currentVote, ca
               </span>
               {isSel && (
                 <span className="mc-pop absolute top-2 right-2 flex size-6 items-center justify-center rounded-full bg-accent text-xs text-white" aria-hidden>
-                  {locked ? '🔒' : '✓'}
+                  {locked ? <LockIcon width={14} height={14} /> : <CheckIcon width={14} height={14} />}
                 </span>
               )}
             </button>
@@ -89,7 +90,7 @@ export function VotePanel({ code, session, players, roundNumber, currentVote, ca
       </div>
       {error && <Notice tone="error">{error}</Notice>}
       {locked ? (
-        <p className="mc-pop rounded-2xl bg-accent/15 p-4 text-center font-medium" role="status">🔒 Vote confirmé et verrouillé. Attends la révélation…</p>
+        <p className="mc-pop rounded-2xl bg-accent/15 p-4 text-center font-medium" role="status">Vote verrouillé. Place à la révélation.</p>
       ) : (
         canVote && (
           <Button onClick={confirm} disabled={!selected} busy={busy}>

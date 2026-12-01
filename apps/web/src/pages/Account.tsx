@@ -14,10 +14,11 @@ import { accountApi, useAccount } from '../lib/account.js';
 import { errorMessage } from '../lib/api.js';
 
 const TABS = [
-  { id: 'stats', label: 'Statistiques' },
+  { id: 'stats', label: 'Stats' },
   { id: 'succes', label: 'Succès' },
-  { id: 'profil', label: 'Mon profil' },
-  { id: 'compte', label: 'Compte et données' },
+  { id: 'style', label: 'Style' },
+  { id: 'profil', label: 'Profil' },
+  { id: 'compte', label: 'Compte' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
 
@@ -81,16 +82,13 @@ export function AccountPage() {
           {error && <Notice tone="error">{error}</Notice>}
           <Card className="flex flex-col gap-3">
             <p className="text-sm">
-              Un compte garde ton pseudo, ta photo et tes accessoires par défaut, pour les retrouver à chaque partie, et
-              l’historique de tes parties pour tes statistiques (victoires, bonnes réponses, artistes favoris…), et des
-              succès qui débloquent des titres et des effets de pseudo visibles en partie. Pas de profil public. En invité, rien n’est conservé.
-            </p>
+              Retrouve ton pseudo, ta photo et tes accessoires à chaque partie. Suis tes stats et débloque des succès. Rien de public.
+          </p>
             {googleEnabled ? (
               <>
                 <GoogleSignIn />
                 <p className="text-xs text-muted">
-                  Pas encore de compte ? Il est créé à ta première connexion. En continuant, tu acceptes les conditions
-                  d’utilisation et la politique de confidentialité.
+                  Pas de compte ? Il est créé à ta première connexion.
                 </p>
               </>
             ) : (
@@ -131,9 +129,14 @@ export function AccountPage() {
         </div>
       )}
 
-      {tab === 'succes' && (
-        <div role="tabpanel" id="panel-succes" aria-labelledby="tab-succes" className="grid items-start gap-6 lg:grid-cols-2">
-          <Wardrobe key={`garde-robe-${statsKey}`} nickname={account.nickname} onEquipped={() => void refresh()} />
+      {(tab === 'succes' || tab === 'style') && (
+        <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="grid items-start gap-6 lg:grid-cols-2">
+          <Wardrobe
+            key={`garde-robe-${statsKey}`}
+            view={tab === 'style' ? 'wardrobe' : 'achievements'}
+            nickname={account.nickname}
+            onEquipped={() => void refresh()}
+          />
         </div>
       )}
 
@@ -157,7 +160,7 @@ export function AccountPage() {
                   maxLength={20}
                 />
                 <Button type="submit" variant="secondary">
-                  {saved ? 'Pseudo enregistré ✓' : 'Enregistrer le pseudo'}
+                  {saved ? 'Pseudo enregistré' : 'Enregistrer le pseudo'}
                 </Button>
               </form>
             </Card>

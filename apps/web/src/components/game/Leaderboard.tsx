@@ -81,7 +81,7 @@ export function Leaderboard({ entries, players, meId, deltas, variant = 'full', 
               className={`flex shrink-0 items-center justify-center rounded-full font-semibold ${
                 big ? (first ? 'size-10 text-lg' : 'size-8 text-sm') : 'size-7 text-xs'
               } ${medal?.badge ?? 'border border-line'}`}
-              title={medal ? `${e.rank}e — ${medal.label}` : `${e.rank}e`}
+              title={medal ? `${e.rank}e · ${medal.label}` : `${e.rank}e`}
             >
               {e.rank}
             </span>

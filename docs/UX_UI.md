@@ -79,7 +79,9 @@ Le joueur peut supprimer/remplacer ses choix avant lancement.
     d'informations).
 -   Compte à rebours visuel synchronisé avec la lecture.
 -   Classement visible en permanence.
--   Pas de lecteur audio sur les téléphones des joueurs.
+-   Mode téléphones seuls : chaque téléphone joue aussi l'extrait, calé sur
+    le MDJ, avec un bouton « Couper le son » par téléphone (Tim, 01/12/2026).
+    Écran principal : pas de son sur les téléphones des joueurs.
 -   Seul le MDJ contrôle le lecteur audio.
 
 ## 6. Écran de vote

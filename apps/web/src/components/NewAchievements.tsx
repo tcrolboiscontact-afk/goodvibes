@@ -35,7 +35,7 @@ export function NewAchievements({ keys }: { keys: readonly string[] }) {
           );
         })}
       </ul>
-      <Link to="/compte?onglet=succes#garde-robe" className="text-sm text-accent underline">
+      <Link to="/compte?onglet=style" className="text-sm text-accent underline">
         Ouvrir ma garde-robe
       </Link>
     </section>

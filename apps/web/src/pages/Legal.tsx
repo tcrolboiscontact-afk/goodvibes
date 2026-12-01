@@ -116,7 +116,7 @@ export function TermsPage() {
       <S title="7. Musique">
         <p>
           La recherche de morceaux, les pochettes et les extraits proviennent du catalogue d’Apple (Apple Music /
-          iTunes). Les extraits sont lus uniquement sur l’appareil du maître du jeu, dans le cadre d’une partie privée.
+          iTunes). Les extraits sont lus sur l’appareil du maître du jeu et, en mode téléphones seuls, sur les téléphones des joueurs, dans le cadre d’une partie privée.
           Les droits sur les morceaux, pochettes et marques appartiennent à leurs titulaires ; Musicover n’est ni
           affilié à Apple ni approuvé par Apple. Les extraits ne doivent pas être enregistrés ni rediffusés.
         </p>

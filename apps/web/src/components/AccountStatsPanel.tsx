@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { accountApi } from '../lib/account.js';
 import { errorMessage } from '../lib/api.js';
 import { Artwork } from './Artwork.js';
+import { TrophyIcon } from './game/icons.js';
 import { Card, Notice } from './ui.js';
 
 const AWARD_LABEL: Record<StatKey, string> = {
@@ -214,7 +215,7 @@ export function AccountStatsPanel() {
               </span>
               <span className="shrink-0 text-right">
                 <span className={`block font-medium ${g.won ? 'text-success' : ''}`}>
-                  {g.won ? '🏆 ' : ''}
+                  {g.won ? <TrophyIcon width={14} height={14} className="mr-1 inline text-[#facc15]" /> : null}
                   {rankLabel(g.rank)}
                 </span>
                 <span className="block text-xs tabular-nums text-muted">{g.score} pts</span>

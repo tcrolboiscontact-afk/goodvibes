@@ -33,8 +33,18 @@ export function JoinPage() {
     }
     api
       .previewRoom(code)
-      .then(setPreview)
-      .catch((err: unknown) => setLoadError(err instanceof ApiRequestError ? err.message : 'Erreur de chargement.'));
+      .then((p) => {
+        if (p.status === 'CLOSED') navigate('/', { replace: true, state: { notice: 'Cette ROOM n’existe plus.' } });
+        else setPreview(p);
+      })
+      .catch((err: unknown) => {
+        // ROOM inexistante ou supprimée : retour à l'accueil.
+        if (err instanceof ApiRequestError && err.status === 404) {
+          navigate('/', { replace: true, state: { notice: 'Cette ROOM n’existe plus.' } });
+          return;
+        }
+        setLoadError(err instanceof ApiRequestError ? err.message : 'Erreur de chargement.');
+      });
   }, [code, navigate]);
 
   async function onSubmit(e: FormEvent) {
@@ -116,8 +126,7 @@ export function JoinPage() {
                 </div>
                 <GoogleSignIn room={code} />
                 <p className="text-center text-xs text-muted">
-                  Se connecter ou créer un compte (facultatif) : il garde ta photo et tes statistiques. Tu reviens ici
-                  juste après.
+                  Facultatif. Garde ta photo, tes stats et tes succès.
                 </p>
               </div>
             )}

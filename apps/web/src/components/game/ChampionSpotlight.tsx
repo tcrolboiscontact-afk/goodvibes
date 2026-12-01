@@ -1,6 +1,7 @@
 import type { LeaderboardEntry, PublicPlayer } from '@musicover/shared';
 import { createPortal } from 'react-dom';
 import { Avatar } from '../Avatar.js';
+import { CrownIcon, DrumIcon } from './icons.js';
 import { Confetti } from './Confetti.js';
 import { StyledName, TitleTag } from '../PlayerName.js';
 
@@ -39,8 +40,8 @@ export function ChampionSpotlight({ champions, players, suspense, main }: Props)
             style={{ background: 'linear-gradient(180deg, rgba(255,240,200,0.35), rgba(255,240,200,0) 85%)', filter: 'blur(8px)' }}
           />
           <p className={`mc-pulse-soft relative font-semibold ${main ? 'text-5xl' : 'text-3xl'}`}>Et le champion est…</p>
-          <span className={`mc-drumroll relative mt-6 ${main ? 'text-8xl' : 'text-6xl'}`} aria-hidden>
-            🥁
+          <span className="mc-drumroll relative mt-6" aria-hidden>
+            <DrumIcon width={main ? 110 : 72} height={main ? 110 : 72} />
           </span>
         </>
       ) : (
@@ -58,12 +59,8 @@ export function ChampionSpotlight({ champions, players, suspense, main }: Props)
               return (
                 <div key={e.playerId} className="mc-zoom-in flex flex-col items-center gap-4">
                   <div className="relative">
-                    <span
-                      className="mc-crown-drop absolute top-0 left-1/2 z-10 leading-none"
-                      style={{ fontSize: Math.round(px * 0.32) }}
-                      aria-hidden
-                    >
-                      👑
+                    <span className="mc-crown-drop absolute top-0 left-1/2 z-10 leading-none" aria-hidden>
+                      <CrownIcon width={Math.round(px * 0.36)} height={Math.round(px * 0.36)} />
                     </span>
                     <div className="mc-halo rounded-full">
                       <Avatar nickname={p.nickname} photoUrl={p.photoUrl} composition={p.composition} size={px} />

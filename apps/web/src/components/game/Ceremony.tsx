@@ -8,6 +8,7 @@ import { useSteps } from '../../lib/motion.js';
 import { Artwork } from '../Artwork.js';
 import { Avatar } from '../Avatar.js';
 import { Confetti } from './Confetti.js';
+import { DrumIcon, SpeakerIcon, SpeakerOffIcon } from './icons.js';
 import { MEDAL } from './Leaderboard.js';
 import { StyledName, TitleTag } from '../PlayerName.js';
 
@@ -75,9 +76,9 @@ export function Ceremony({ game, players, meId, variant, playSound = false, sess
           className="fixed bottom-4 left-4 z-30 flex min-h-10 max-w-[70vw] items-center gap-2 rounded-full bg-white/10 px-3 text-xs text-white/80 backdrop-blur"
           aria-label={music.muted ? 'Remettre la musique' : 'Couper la musique'}
         >
-          <span aria-hidden>{music.muted ? '🔇' : '🔊'}</span>
+          {music.muted ? <SpeakerOffIcon width={16} height={16} /> : <SpeakerIcon width={16} height={16} />}
           <span className="truncate">
-            {music.track.title} — {music.track.artistName}
+            {music.track.title} · {music.track.artistName}
           </span>
         </button>
       )}
@@ -118,8 +119,8 @@ export function Ceremony({ game, players, meId, variant, playSound = false, sess
                     );
                   })}
                 {place === 1 && step === 3 && (
-                  <span className={`mc-drumroll ${main ? 'text-7xl' : 'text-4xl'}`} aria-label="Roulement de tambour">
-                    🥁
+                  <span className="mc-drumroll" role="img" aria-label="Roulement de tambour">
+                    <DrumIcon width={main ? 72 : 40} height={main ? 72 : 40} />
                   </span>
                 )}
               </div>
