@@ -1,4 +1,11 @@
-import { PHOTO_MAX_BYTES, compositionBodySchema, isValidRoomCode, normalizeRoomCode, updateProfileBodySchema } from '@musicover/shared';
+import {
+  PHOTO_MAX_BYTES,
+  compositionBodySchema,
+  equipCosmeticsBodySchema,
+  isValidRoomCode,
+  normalizeRoomCode,
+  updateProfileBodySchema,
+} from '@musicover/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Db } from '../db/types.js';
@@ -6,6 +13,7 @@ import { DomainError } from '../errors.js';
 import { requirePlayer, type HttpDeps } from '../http/deps.js';
 import type { PhotoService } from '../players/photoService.js';
 import { toAccountView, type AccountService } from './accountService.js';
+import type { AchievementService } from './achievementService.js';
 import type { HistoryService } from './historyService.js';
 import type { GoogleAuth } from './google.js';
 
@@ -15,6 +23,7 @@ const OAUTH_COOKIE = 'mc_oauth';
 export interface AccountRoutesDeps extends HttpDeps {
   accounts: AccountService;
   history: HistoryService;
+  achievements: AchievementService;
   db: Db;
   photos: PhotoService;
   /** null : connexion Google non configurée (bouton masqué). */
@@ -93,7 +102,23 @@ export async function registerAccountRoutes(app: FastifyInstance, deps: AccountR
     return deps.history.statsFor(deps.db, row.user.id);
   });
 
-  /** Efface l'historique de parties (le compte et le profil sont conservés). */
+  /** Succès (progression, dates de déblocage) et cosmétiques équipés (demande de Tim, 01/12/2026). */
+  app.get('/api/account/achievements', async (req) => {
+    const row = await requireAccount(req, false);
+    return deps.achievements.overview(row.user.id);
+  });
+
+  /** Garde-robe : équipe ou retire un titre et un effet de pseudo débloqués. */
+  app.put('/api/account/cosmetics', async (req) => {
+    const row = await requireAccount(req, true);
+    const body = equipCosmeticsBodySchema.parse(req.body);
+    const openRooms = await deps.achievements.equip(row.user.id, body);
+    // Les autres joueurs des ROOM ouvertes voient le changement tout de suite.
+    for (const roomId of openRooms) await deps.syncRoom(roomId);
+    return { ok: true };
+  });
+
+  /** Efface l'historique de parties (le compte, le profil et les succès acquis sont conservés). */
   app.delete('/api/account/history', async (req) => {
     const row = await requireAccount(req, true);
     await deps.history.clear(deps.db, row.user.id);

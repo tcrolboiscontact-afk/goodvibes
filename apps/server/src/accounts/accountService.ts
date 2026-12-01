@@ -1,4 +1,4 @@
-import { PHOTO_MAX_BYTES, nicknameSchema, sniffImageType, type CompositionItem } from '@musicover/shared';
+import { PHOTO_MAX_BYTES, nicknameSchema, sniffImageType, type CompositionItem, type EquippedCosmetics } from '@musicover/shared';
 import { randomBytes } from 'node:crypto';
 import { and, eq, gt, lt, sql } from 'drizzle-orm';
 import { userProfiles, userSessions, users, type UserProfileRow, type UserRow } from '../db/schema.js';
@@ -15,6 +15,7 @@ export interface AccountView {
   nickname: string;
   photoUrl: string | null;
   composition: CompositionItem[];
+  equipped: EquippedCosmetics;
 }
 
 export function toAccountView(user: UserRow, profile: UserProfileRow): AccountView {
@@ -23,6 +24,7 @@ export function toAccountView(user: UserRow, profile: UserProfileRow): AccountVi
     nickname: profile.nickname,
     photoUrl: profile.photoData ? `/api/account/photo?v=${profile.photoVersion}` : null,
     composition: profile.composition,
+    equipped: { title: profile.equippedTitle, nameEffect: profile.equippedNameEffect },
   };
 }
 

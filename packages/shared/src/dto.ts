@@ -38,6 +38,10 @@ export interface PublicPlayer {
   selectionComplete: boolean;
   /** Joue la partie (faux pour le MDJ en double affichage : écran principal). */
   isPlaying: boolean;
+  /** Titre équipé (compte Google uniquement, voir achievements.ts), null sinon. */
+  title: string | null;
+  /** Effet de pseudo équipé (compte Google uniquement), null sinon. */
+  nameEffect: string | null;
 }
 
 export interface PublicRoomState {
@@ -65,6 +69,8 @@ export interface PrivatePlayerState {
   hostPlayback: HostPlayback | null;
   /** Mode téléphones seuls, joueurs autres que le MDJ : extrait à jouer en même temps que lui. */
   phonePlayback: PhonePlayback | null;
+  /** Fin de partie : succès débloqués par cette partie (compte Google uniquement). */
+  newAchievements: string[];
 }
 
 /** Infos minimales renvoyées avant inscription (GET /api/rooms/:code). */

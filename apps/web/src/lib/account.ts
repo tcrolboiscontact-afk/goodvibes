@@ -1,4 +1,4 @@
-import type { AccountStats, CompositionItem } from '@musicover/shared';
+import type { AccountAchievements, AccountStats, CompositionItem, EquippedCosmetics } from '@musicover/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiRequestError } from './api.js';
 import type { StoredSession } from './session.js';
@@ -8,6 +8,8 @@ export interface Account {
   nickname: string;
   photoUrl: string | null;
   composition: CompositionItem[];
+  /** Titre et effet de pseudo équipés (garde-robe). */
+  equipped: EquippedCosmetics;
 }
 
 /** Jeton CSRF de la session de compte (en mémoire uniquement). */
@@ -43,6 +45,10 @@ export const accountApi = {
     call('PUT', '/api/account/composition', JSON.stringify({ items }), 'application/json'),
   /** Statistiques de toutes les parties terminées du compte. */
   stats: () => call<AccountStats>('GET', '/api/account/stats'),
+  /** Succès (progression) et cosmétiques équipés. */
+  achievements: () => call<AccountAchievements>('GET', '/api/account/achievements'),
+  /** Garde-robe : équipe ou retire (null) un titre et un effet de pseudo débloqués. */
+  equip: (equipped: EquippedCosmetics) => call('PUT', '/api/account/cosmetics', JSON.stringify(equipped), 'application/json'),
   clearHistory: () => call('DELETE', '/api/account/history'),
   logout: () => call('POST', '/api/auth/logout'),
   remove: () => call('DELETE', '/api/account'),

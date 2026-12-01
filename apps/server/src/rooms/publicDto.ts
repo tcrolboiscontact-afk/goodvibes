@@ -3,6 +3,9 @@ import {
   hostIsPlayer,
   parseStoredSettings,
   type CompositionItem,
+  type EquippedCosmetics,
+  findNameEffect,
+  findTitle,
   type OwnSelection,
   type PrivatePlayerState,
   type PublicPlayer,
@@ -33,6 +36,7 @@ export function toPublicPlayer(
   composition: CompositionItemRow[],
   selectedCount: number,
   hostPlays = true,
+  cosmetics: EquippedCosmetics | null = null,
 ): PublicPlayer {
   return {
     id: p.id,
@@ -44,6 +48,9 @@ export function toPublicPlayer(
     composition: toCompositionItems(composition),
     selectionComplete: isSelectionComplete(p, selectedCount),
     isPlaying: hostPlays || !p.isHost,
+    // Clés revalidées : une clé retirée du catalogue n'est plus diffusée.
+    title: findTitle(cosmetics?.title)?.key ?? null,
+    nameEffect: findNameEffect(cosmetics?.nameEffect)?.key ?? null,
   };
 }
 
@@ -53,6 +60,8 @@ export interface RoomSnapshot {
   compositions: CompositionItemRow[];
   /** Nombre de sélections par joueur (jamais exposé tel quel). */
   selectionCounts: Map<string, number>;
+  /** Cosmétiques équipés (joueurs liés à un compte uniquement). */
+  cosmetics?: Map<string, EquippedCosmetics>;
 }
 
 export function toPublicRoomState(s: RoomSnapshot, maxPlayers: number): PublicRoomState {
@@ -71,6 +80,7 @@ export function toPublicRoomState(s: RoomSnapshot, maxPlayers: number): PublicRo
           s.compositions.filter((c) => c.playerId === p.id),
           s.selectionCounts.get(p.id) ?? 0,
           hostIsPlayer(parseStoredSettings(s.room.settings)),
+          s.cosmetics?.get(p.id) ?? null,
         ),
       ),
     game: null,
@@ -98,6 +108,7 @@ export function toPrivatePlayerState(p: PlayerRow, own: SongSelectionRow[]): Pri
     currentVote: null,
     hostPlayback: null,
     phonePlayback: null,
+    newAchievements: [],
   };
 }
 

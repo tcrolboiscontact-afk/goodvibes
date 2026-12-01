@@ -122,6 +122,31 @@ confirmation des actions destructrices) ; à droite le classement en grand
 avec hiérarchie (podium or, argent, bronze). Dans le lobby : code de salle
 et QR code bien visibles. C'est lui qui diffuse la musique.
 
+## 8 bis bis. Succès et cosmétiques de pseudo
+
+Demande de Tim (01/12/2026), comptes Google uniquement.
+
+-   **Garde-robe** (page « Mon compte », onglet « Succès », `?onglet=succes#garde-robe`) : aperçu du
+    pseudo équipé, liste des titres puis des effets ; ce qui est débloqué
+    se touche pour l'équiper (re-toucher pour retirer), le reste est grisé
+    avec un cadenas et la condition à remplir. Sous la garde-robe : la
+    liste des succès avec barre de progression et date de déblocage.
+-   **Titres** : étiquette arrondie à côté (ou sous, sur téléphone) du
+    pseudo. Commun : contour discret ; rare : cyan ; épique : dégradé
+    violet avec un reflet qui passe ; légendaire : dégradé or-rose animé
+    et halo.
+-   **Effets de pseudo** : Doré (reflet), Vague (lettres qui ondulent),
+    Néon (lueur qui pulse), Braise (flammes), Holographique, Fantôme
+    (apparaît/disparaît, jamais sous 45 % d'opacité), Glitch, Arc-en-ciel.
+-   Où ils s'affichent : salon (titre sous le pseudo), vote, révélation,
+    récapitulatif, classement (titre masqué dans la version compacte),
+    podium, champion, lobby de l'écran principal. Pas dans les phrases
+    (« X a voté Y ») ni dans les commandes MDJ.
+-   `prefers-reduced-motion` : toutes les animations sont coupées, les
+    couleurs restent.
+-   Fin de partie : encart « Succès débloqué ! » sous la cérémonie, visible
+    du seul joueur concerné, avec lien vers la garde-robe.
+
 ## 8 ter. Emotes en direct
 
 Demande de Tim (01/12/2026). Pendant la partie (écoute, vote, révélation,

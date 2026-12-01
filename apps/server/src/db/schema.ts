@@ -6,6 +6,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   real,
   text,
   timestamp,
@@ -261,6 +262,9 @@ export const userProfiles = pgTable('user_profiles', {
   photoData: bytea('photo_data'),
   photoVersion: integer('photo_version').notNull().default(0),
   composition: jsonb('composition').$type<Array<{ key: string; x: number; y: number; scale: number; rotation: number }>>().notNull().default([]),
+  /** Garde-robe : titre et effet de pseudo équipés (clés de achievements.ts, débloqués uniquement). */
+  equippedTitle: varchar('equipped_title', { length: 40 }),
+  equippedNameEffect: varchar('equipped_name_effect', { length: 40 }),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -339,6 +343,24 @@ export const userGameSongs = pgTable(
   (t) => [index('user_game_songs_game_idx').on(t.userGameId)],
 );
 
+/**
+ * Succès débloqués par un compte (demande de Tim, 01/12/2026). Calculés côté serveur à partir de
+ * l'historique ; un succès débloqué reste acquis, même si l'historique est effacé.
+ */
+export const userAchievements = pgTable(
+  'user_achievements',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    achievementKey: varchar('achievement_key', { length: 40 }).notNull(),
+    unlockedAt: timestamp('unlocked_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Partie qui l'a débloqué (annonce en fin de partie), null s'il vient d'un rattrapage. */
+    roomId: uuid('room_id'),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.achievementKey] })],
+);
+
 export const schema = {
   rooms,
   players,
@@ -354,6 +376,7 @@ export const schema = {
   userSessions,
   userGames,
   userGameSongs,
+  userAchievements,
 };
 export type UserRow = typeof users.$inferSelect;
 export type UserGameRow = typeof userGames.$inferSelect;

@@ -45,6 +45,7 @@ synchronisés.
 -   [x] Capture/import photo.
 -   [x] Recadrage.
 -   [x] Accessoires photo (bibliothèque initiale visée : 30--50).
+-   [x] Succès et cosmétiques de pseudo pour les comptes (titres, effets, garde-robe ; demande de Tim, 01/12/2026).
 -   [x] Intégration Apple Music Catalog (recherche iTunes Search en développement ; API Apple Music préparée).
 -   [x] Recherche titre/artiste/album.
 -   [x] Affichage pochettes et métadonnées.

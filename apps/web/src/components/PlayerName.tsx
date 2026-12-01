@@ -1,0 +1,46 @@
+import { RARITY_LABEL, findNameEffect, findTitle } from '@musicover/shared';
+import type { CSSProperties } from 'react';
+
+/** Effets rendus par un dégradé découpé dans le texte. */
+const CLIPPED = new Set(['gold', 'ember', 'holo', 'rainbow']);
+
+/**
+ * Pseudo avec son effet équipé (compte Google, voir achievements.ts). Sans effet : texte brut.
+ * Les animations sont coupées par prefers-reduced-motion (index.css).
+ */
+export function StyledName({ nickname, effect }: { nickname: string; effect: string | null | undefined }) {
+  const fx = findNameEffect(effect);
+  if (!fx) return <>{nickname}</>;
+  if (fx.key === 'wave') {
+    return (
+      <span className="mc-fx mc-fx-wave">
+        <span className="sr-only">{nickname}</span>
+        <span aria-hidden>
+          {[...nickname].map((ch, i) => (
+            <span key={i} style={{ '--i': i } as CSSProperties}>
+              {ch === ' ' ? ' ' : ch}
+            </span>
+          ))}
+        </span>
+      </span>
+    );
+  }
+  return <span className={`mc-fx mc-fx-${fx.key} ${CLIPPED.has(fx.key) ? 'mc-fx-clip' : ''}`}>{nickname}</span>;
+}
+
+const SIZES = {
+  xs: 'px-1.5 text-[0.65rem]',
+  sm: 'px-2 text-xs',
+  lg: 'px-3 py-0.5 text-base',
+} as const;
+
+/** Titre équipé, affiché à côté du pseudo ; style selon sa rareté. */
+export function TitleTag({ titleKey, size = 'xs' }: { titleKey: string | null | undefined; size?: keyof typeof SIZES }) {
+  const t = findTitle(titleKey);
+  if (!t) return null;
+  return (
+    <span className={`mc-title mc-title-${t.rarity} ${SIZES[size]}`} title={`Titre ${RARITY_LABEL[t.rarity].toLowerCase()}`}>
+      {t.label}
+    </span>
+  );
+}

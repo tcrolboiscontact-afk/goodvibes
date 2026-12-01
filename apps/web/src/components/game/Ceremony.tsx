@@ -9,6 +9,7 @@ import { Artwork } from '../Artwork.js';
 import { Avatar } from '../Avatar.js';
 import { Confetti } from './Confetti.js';
 import { MEDAL } from './Leaderboard.js';
+import { StyledName, TitleTag } from '../PlayerName.js';
 
 interface Props {
   game: PublicGameState;
@@ -108,7 +109,10 @@ export function Ceremony({ game, players, meId, variant, playSound = false, sess
                             size={main ? (place === 1 ? 96 : 68) : place === 1 ? 64 : 48}
                           />
                         </span>
-                        <span className={`max-w-32 truncate font-semibold ${main ? 'text-xl' : 'text-sm'}`}>{p.nickname}</span>
+                        <span className={`max-w-32 truncate font-semibold ${main ? 'text-xl' : 'text-sm'}`}>
+                          <StyledName nickname={p.nickname} effect={p.nameEffect} />
+                        </span>
+                        <TitleTag titleKey={p.title} size={main ? 'sm' : 'xs'} />
                         <span className={`text-muted tabular-nums ${main ? 'text-lg' : 'text-xs'}`}>{e.score} pts</span>
                       </div>
                     );

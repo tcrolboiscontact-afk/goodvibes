@@ -28,7 +28,15 @@
     `GET /api/account/photo`, `POST /api/auth/logout`,
     `POST /api/rooms/{code}/players/me/apply-account-profile` (lie aussi le
     joueur au compte pour l'historique), `GET /api/account/stats`,
-    `DELETE /api/account/history` (demande de Tim, 01/12/2026).
+    `DELETE /api/account/history` (demande de Tim, 01/12/2026),
+    `GET /api/account/achievements` et `PUT /api/account/cosmetics`
+    (succès et garde-robe, demande de Tim, 01/12/2026).
+-   Succès : décidés uniquement par le serveur à partir de l'historique.
+    `PUT /api/account/cosmetics` (CSRF, corps strict `{ title, nameEffect }`,
+    `null` pour retirer) refuse une clé inconnue (400) ou non débloquée
+    (403). Les ROOM ouvertes du compte sont resynchronisées aussitôt. Les
+    succès d'une partie sont envoyés dans l'état privé du seul joueur
+    concerné (`newAchievements`).
 -   Statistiques : calculées côté serveur à partir de l'historique du seul
     compte connecté ; aucun identifiant de compte n'apparaît dans les DTO
     de ROOM.

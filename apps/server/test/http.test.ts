@@ -48,6 +48,8 @@ describe('API ROOM', () => {
         composition: [],
         selectionComplete: false,
         isPlaying: true,
+        title: null,
+        nameEffect: null,
       },
     ]);
     expect(s.room.settings).toEqual({

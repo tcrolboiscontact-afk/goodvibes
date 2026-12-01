@@ -33,3 +33,8 @@ comportement par défaut (PROPOSITION) en attendant ; voir aussi
 17. ~~Éditeur et contact~~ Réglé : Riann Chagaar, tcrolbois.contact@gmail.com (`apps/web/src/lib/legal.ts`). Textes à faire relire : ce n'est pas un avis juridique.
 18. ~~Âge minimum du compte~~ Réglé : 15 ans (validé par Tim).
 19. ~~Accueil sans Google~~ Réglé : « Mode invité » seulement (validé par Tim).
+
+## Succès et cosmétiques (01/12/2026)
+
+20. Liste des 22 succès, seuils, raretés et styles codés (voir `packages/shared/src/achievements.ts` et la garde-robe). À ajuster selon tes envies.
+21. Un succès acquis reste acquis même si tu effaces ton historique. OK ?

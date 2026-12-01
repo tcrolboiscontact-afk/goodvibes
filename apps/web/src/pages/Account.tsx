@@ -8,11 +8,14 @@ import { SiteHeader } from '../components/SiteHeader.js';
 import { PhotoCropper } from '../components/PhotoCropper.js';
 import { Button, Card, Notice, Screen, Tabs, TextField, Title } from '../components/ui.js';
 import { GoogleSignIn, LegalLinks } from '../components/GoogleSignIn.js';
+import { StyledName, TitleTag } from '../components/PlayerName.js';
+import { Wardrobe } from '../components/Wardrobe.js';
 import { accountApi, useAccount } from '../lib/account.js';
 import { errorMessage } from '../lib/api.js';
 
 const TABS = [
   { id: 'stats', label: 'Statistiques' },
+  { id: 'succes', label: 'Succès' },
   { id: 'profil', label: 'Mon profil' },
   { id: 'compte', label: 'Compte et données' },
 ] as const;
@@ -20,7 +23,7 @@ type TabId = (typeof TABS)[number]['id'];
 
 /**
  * Page « Mon compte », en onglets (demande de Tim, 01/12/2026) : statistiques, profil par défaut
- * (pseudo, photo, accessoires), compte et données (historique, déconnexion, suppression).
+ * (pseudo, photo, accessoires), succès et garde-robe, compte et données (historique, déconnexion, suppression).
  * L'onglet actif est dans l'URL (?onglet=…) pour pouvoir y revenir.
  */
 export function AccountPage() {
@@ -79,8 +82,8 @@ export function AccountPage() {
           <Card className="flex flex-col gap-3">
             <p className="text-sm">
               Un compte garde ton pseudo, ta photo et tes accessoires par défaut, pour les retrouver à chaque partie, et
-              l’historique de tes parties pour tes statistiques (victoires, bonnes réponses, artistes favoris…). Pas de
-              profil public. En invité, rien n’est conservé.
+              l’historique de tes parties pour tes statistiques (victoires, bonnes réponses, artistes favoris…), et des
+              succès qui débloquent des titres et des effets de pseudo visibles en partie. Pas de profil public. En invité, rien n’est conservé.
             </p>
             {googleEnabled ? (
               <>
@@ -108,7 +111,15 @@ export function AccountPage() {
       {header}
       <div className="flex flex-col items-center gap-4 md:flex-row md:gap-6">
         <Avatar nickname={account.nickname} photoUrl={account.photoUrl} composition={account.composition} size={120} />
-        <Title subtitle={account.email ?? undefined}>Mon compte</Title>
+        <div className="flex flex-col items-center gap-2 md:items-start">
+          <Title subtitle={account.email ?? undefined}>Mon compte</Title>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xl">
+              <StyledName nickname={account.nickname} effect={account.equipped.nameEffect} />
+            </span>
+            <TitleTag titleKey={account.equipped.title} size="sm" />
+          </div>
+        </div>
       </div>
       {error && <Notice tone="error">{error}</Notice>}
 
@@ -117,6 +128,12 @@ export function AccountPage() {
       {tab === 'stats' && (
         <div role="tabpanel" id="panel-stats" aria-labelledby="tab-stats">
           <AccountStatsPanel key={statsKey} />
+        </div>
+      )}
+
+      {tab === 'succes' && (
+        <div role="tabpanel" id="panel-succes" aria-labelledby="tab-succes" className="grid items-start gap-6 lg:grid-cols-2">
+          <Wardrobe key={`garde-robe-${statsKey}`} nickname={account.nickname} onEquipped={() => void refresh()} />
         </div>
       )}
 
@@ -171,8 +188,8 @@ export function AccountPage() {
           <Card className="flex flex-col gap-3 text-sm">
             <h2 className="font-medium">Ce qui est conservé</h2>
             <p className="text-muted">
-              Ton identifiant Google, ton e-mail, ton pseudo, ta photo et tes accessoires par défaut, ainsi que
-              l’historique de tes parties terminées (ton score, ton rang, tes votes et les morceaux que tu as apportés,
+              Ton identifiant Google, ton e-mail, ton pseudo, ta photo et tes accessoires par défaut, tes succès et ta
+              garde-robe, ainsi que l’historique de tes parties terminées (ton score, ton rang, tes votes et les morceaux que tu as apportés,
               rien sur les autres joueurs), tant que le compte existe. Les photos utilisées dans une ROOM sont des
               copies supprimées avec la ROOM.
             </p>
@@ -198,7 +215,7 @@ export function AccountPage() {
               onClick={() => {
                 if (
                   window.confirm(
-                    'Supprimer définitivement ton compte, ta photo, tes accessoires et ton historique de parties ? C’est irréversible.',
+                    'Supprimer définitivement ton compte, ta photo, tes accessoires, tes succès et ton historique de parties ? C’est irréversible.',
                   )
                 ) {
                   void run(async () => {

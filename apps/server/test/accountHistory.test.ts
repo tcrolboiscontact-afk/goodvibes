@@ -1,10 +1,10 @@
-import type { AccountStats, PublicRoomState, SessionResponse } from '@musicover/shared';
+import type { AccountAchievements, AccountStats, PrivatePlayerState, PublicRoomState, SessionResponse } from '@musicover/shared';
 import { asc, eq } from 'drizzle-orm';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import type { GoogleAuth, GoogleIdentity } from '../src/accounts/google.js';
-import { gameRounds, rooms, userGameSongs, userGames } from '../src/db/schema.js';
+import { gameRounds, rooms, userAchievements, userGameSongs, userGames } from '../src/db/schema.js';
 import type { Db } from '../src/db/types.js';
 import type { GameService } from '../src/game/gameService.js';
 import { createTestDb, testConfig } from './helpers.js';
@@ -214,5 +214,97 @@ describe('historique et statistiques des comptes (demande de Tim, 01/12/2026)', 
     await app.inject({ method: 'DELETE', url: '/api/account', cookies: { mc_session: tim.session }, headers: { 'x-csrf-token': tim.csrf } });
     expect(await db.select().from(userGames)).toHaveLength(0);
     expect(await db.select().from(userGameSongs)).toHaveLength(0);
+  });
+});
+
+const achievements = async (l: Login) =>
+  (await app.inject({ method: 'GET', url: '/api/account/achievements', cookies: { mc_session: l.session } })).json<AccountAchievements>();
+const equip = (l: Login, body: unknown, csrf = true) =>
+  app.inject({
+    method: 'PUT',
+    url: '/api/account/cosmetics',
+    cookies: { mc_session: l.session },
+    headers: csrf ? { 'x-csrf-token': l.csrf } : {},
+    payload: body as object,
+  });
+const unlocked = (a: AccountAchievements) => a.achievements.filter((x) => x.unlockedAt).map((x) => x.key);
+
+describe('succès et garde-robe (demande de Tim, 01/12/2026)', () => {
+  it('compte neuf : rien de débloqué, rien d’équipable', async () => {
+    expect((await app.inject({ method: 'GET', url: '/api/account/achievements' })).statusCode).toBe(401);
+    const tim = await login('tim');
+    const a = await achievements(tim);
+    expect(unlocked(a)).toEqual([]);
+    expect(a.achievements.find((x) => x.key === 'games_10')).toMatchObject({ current: 0, target: 10 });
+    expect(a.equipped).toEqual({ title: null, nameEffect: null });
+    expect((await equip(tim, { title: 'rookie', nameEffect: null })).statusCode).toBe(403);
+  });
+
+  it('fin de partie : succès débloqués, annoncés au seul joueur concerné', async () => {
+    const tim = await login('tim');
+    const { code, ps } = await playGame([tim, null, null]);
+    const a = await achievements(tim);
+    expect(unlocked(a)).toContain('first_game');
+    expect(a.achievements.find((x) => x.key === 'games_10')).toMatchObject({ current: 1, target: 10, unlockedAt: null });
+
+    const me = await app.inject({ method: 'GET', url: `/api/rooms/${code}/me`, headers: auth(ps[0]!) });
+    expect(me.json<PrivatePlayerState>().newAchievements).toEqual(expect.arrayContaining(['first_game']));
+    // Un invité de la même partie : rien.
+    const guest = await app.inject({ method: 'GET', url: `/api/rooms/${code}/me`, headers: auth(ps[1]!) });
+    expect(guest.json<PrivatePlayerState>().newAchievements).toEqual([]);
+
+    // Partie suivante : « Premiers pas » n'est plus annoncé (déjà acquis).
+    clock += 3600_000;
+    const g2 = await playGame([tim, null, null]);
+    const me2 = await app.inject({ method: 'GET', url: `/api/rooms/${g2.code}/me`, headers: auth(g2.ps[0]!) });
+    expect(me2.json<PrivatePlayerState>().newAchievements).not.toContain('first_game');
+  });
+
+  it('équiper : validé côté serveur, visible des autres joueurs, retirable', async () => {
+    const tim = await login('tim');
+    const { code, ps } = await playGame([tim, null, null]);
+    // Partie suivante, dans une ROOM ouverte.
+    const host = (await app.inject({ method: 'POST', url: '/api/rooms', payload: { nickname: 'Tim' } })).json<SessionResponse>();
+    await link(host.room.code, host, tim);
+
+    expect((await equip(tim, { title: 'rookie', nameEffect: null }, false)).statusCode).toBe(403); // CSRF
+    expect((await equip(tim, { title: 'inconnu', nameEffect: null })).statusCode).toBe(400);
+    expect((await equip(tim, { title: 'flawless', nameEffect: null })).statusCode).toBe(403); // pas débloqué
+    expect((await equip(tim, { title: 'rookie', nameEffect: 'rookie' })).statusCode).toBe(400); // mauvais type
+    expect((await equip(tim, { title: 'rookie', nameEffect: null, extra: 1 })).statusCode).toBe(400);
+    expect((await equip(tim, { title: 'rookie', nameEffect: null })).statusCode).toBe(200);
+    expect((await achievements(tim)).equipped).toEqual({ title: 'rookie', nameEffect: null });
+
+    const open = await stateOf(host, host.room.code);
+    expect(open.players.find((p) => p.id === host.playerId)).toMatchObject({ title: 'rookie', nameEffect: null });
+    // Partie terminée (ROOM encore ouverte) : le titre s'y affiche aussi ; invités sans cosmétique.
+    const ended = await stateOf(ps[0]!, code);
+    expect(ended.players.find((p) => p.id === ps[0]!.playerId)!.title).toBe('rookie');
+    expect(ended.players.find((p) => p.id === ps[1]!.playerId)).toMatchObject({ title: null, nameEffect: null });
+
+    expect((await equip(tim, { title: null, nameEffect: null })).statusCode).toBe(200);
+    expect((await stateOf(host, host.room.code)).players[0]).toMatchObject({ title: null, nameEffect: null });
+  });
+
+  it('succès acquis conservés après effacement de l’historique ; supprimés avec le compte', async () => {
+    const tim = await login('tim');
+    await playGame([tim, null, null]);
+    await app.inject({ method: 'DELETE', url: '/api/account/history', cookies: { mc_session: tim.session }, headers: { 'x-csrf-token': tim.csrf } });
+    const a = await achievements(tim);
+    expect(unlocked(a)).toContain('first_game');
+    expect(a.achievements.find((x) => x.key === 'first_game')).toMatchObject({ current: 1, target: 1 });
+    expect((await equip(tim, { title: 'rookie', nameEffect: null })).statusCode).toBe(200);
+
+    await app.inject({ method: 'DELETE', url: '/api/account', cookies: { mc_session: tim.session }, headers: { 'x-csrf-token': tim.csrf } });
+    expect(await db.select().from(userAchievements)).toHaveLength(0);
+  });
+
+  it('rattrapage : un historique antérieur débloque ses succès à la première consultation', async () => {
+    const tim = await login('tim');
+    await playGame([tim, null, null]);
+    await db.delete(userAchievements);
+    expect(unlocked(await achievements(tim))).toContain('first_game');
+    const [row] = await db.select().from(userAchievements).where(eq(userAchievements.achievementKey, 'first_game'));
+    expect(row!.roomId).toBeNull();
   });
 });

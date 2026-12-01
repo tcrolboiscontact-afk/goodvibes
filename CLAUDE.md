@@ -36,8 +36,9 @@ documents Markdown du dépôt sont la référence du produit.
     seuls, les téléphones des joueurs jouent aussi l'extrait, calés sur le
     démarrage chez le MDJ (demande de Tim, 01/12/2026).
 -   Ne pas persister de profils ou historiques entre les ROOM, sauf pour
-    les comptes Google : profil par défaut (30/11/2026) et historique des
-    parties terminées pour les statistiques (demande de Tim, 01/12/2026).
+    les comptes Google : profil par défaut (30/11/2026), historique des
+    parties terminées pour les statistiques, succès et garde-robe
+    (demandes de Tim, 01/12/2026).
     Les invités n'ont rien de persistant.
 -   Respecter la politique de purge des données temporaires.
 

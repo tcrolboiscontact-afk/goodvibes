@@ -2,6 +2,7 @@ import type { LeaderboardEntry, PublicPlayer } from '@musicover/shared';
 import { useLayoutEffect, useRef } from 'react';
 import { prefersReducedMotion, useCountUp } from '../../lib/motion.js';
 import { Avatar } from '../Avatar.js';
+import { StyledName, TitleTag } from '../PlayerName.js';
 
 export const MEDAL: Record<number, { label: string; ring: string; badge: string }> = {
   1: { label: 'Or', ring: 'ring-amber-400', badge: 'bg-amber-400 text-black' },
@@ -88,10 +89,13 @@ export function Leaderboard({ entries, players, meId, deltas, variant = 'full', 
               <Avatar nickname={p.nickname} photoUrl={p.photoUrl} composition={p.composition} size={size} />
             </span>
             <span
-              className={`min-w-0 flex-1 truncate ${big ? (first ? 'text-2xl font-semibold' : medal ? 'text-xl' : 'text-lg') : 'text-sm'}`}
+              className={`flex min-w-0 flex-1 ${big ? 'items-center gap-3' : 'flex-col items-start'} ${big ? (first ? 'text-2xl font-semibold' : medal ? 'text-xl' : 'text-lg') : 'text-sm'}`}
             >
-              {p.nickname}
-              {p.status === 'LEFT' && <span className="text-xs text-muted"> (parti)</span>}
+              <span className="max-w-full truncate">
+                <StyledName nickname={p.nickname} effect={p.nameEffect} />
+                {p.status === 'LEFT' && <span className="text-xs text-muted"> (parti)</span>}
+              </span>
+              {variant !== 'compact' && <TitleTag titleKey={p.title} size={big ? 'sm' : 'xs'} />}
             </span>
             {delta ? (
               <span key={`${e.playerId}-${delta}`} className={`mc-pop font-semibold text-success ${big ? 'text-lg' : 'text-xs'}`}>

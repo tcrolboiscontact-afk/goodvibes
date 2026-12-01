@@ -1,5 +1,6 @@
 import type { PublicPlayer, RevealData } from '@musicover/shared';
 import { Avatar } from '../Avatar.js';
+import { StyledName } from '../PlayerName.js';
 
 interface Props {
   reveal: RevealData;
@@ -29,7 +30,7 @@ export function RoundRecap({ reveal, players, meId, variant = 'phone' }: Props) 
         <div className={`flex items-center gap-3 rounded-xl bg-accent/15 px-3 py-2 ${text}`}>
           <Avatar nickname={owner.nickname} photoUrl={owner.photoUrl} composition={owner.composition} size={size} />
           <span className="min-w-0 flex-1 truncate">
-            <span className="font-semibold">{owner.id === meId ? 'Toi' : owner.nickname}</span>
+            <span className="font-semibold">{owner.id === meId ? 'Toi' : <StyledName nickname={owner.nickname} effect={owner.nameEffect} />}</span>
             <span className="text-muted"> — propriétaire du morceau</span>
           </span>
           <span className="font-semibold tabular-nums">+{reveal.ownerPoints}</span>
@@ -54,7 +55,7 @@ export function RoundRecap({ reveal, players, meId, variant = 'phone' }: Props) 
                 <td className="rounded-l-lg py-1 pl-2">
                   <span className="flex items-center gap-2">
                     <Avatar nickname={p.nickname} photoUrl={p.photoUrl} composition={p.composition} size={size} />
-                    <span className="max-w-28 truncate">{p.id === meId ? 'Toi' : p.nickname}</span>
+                    <span className="max-w-28 truncate">{p.id === meId ? 'Toi' : <StyledName nickname={p.nickname} effect={p.nameEffect} />}</span>
                   </span>
                 </td>
                 <td className="py-1">

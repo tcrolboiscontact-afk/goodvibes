@@ -6,6 +6,7 @@ export * from './roomCode.js';
 export * from './schemas.js';
 export * from './catalog.js';
 export * from './cosmetics.js';
+export * from './achievements.js';
 export * from './photo.js';
 export * from './settings.js';
 export * from './random.js';

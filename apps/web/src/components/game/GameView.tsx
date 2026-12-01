@@ -7,6 +7,7 @@ import type { RoomContext } from '../../pages/RoomLayout.js';
 import { Artwork } from '../Artwork.js';
 import { EmoteLayer } from '../emotes/EmoteLayer.js';
 import { EmotePicker } from '../emotes/EmotePicker.js';
+import { NewAchievements } from '../NewAchievements.js';
 import { Notice } from '../ui.js';
 import { Ceremony } from './Ceremony.js';
 import { Countdown, useRemaining } from './Countdown.js';
@@ -185,6 +186,7 @@ export function GameView({ room }: { room: RoomContext }) {
           session={session}
         />
       )}
+      {finished && <NewAchievements keys={privateState?.newAchievements ?? []} />}
 
       {/* Mode téléphones seuls : les autres joueurs entendent aussi l'extrait, calé sur le MDJ. */}
       {!isHost && !finished && (

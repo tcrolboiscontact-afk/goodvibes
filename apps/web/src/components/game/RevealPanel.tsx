@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useCountUp, useSteps } from '../../lib/motion.js';
 import { Avatar } from '../Avatar.js';
 import { Button } from '../ui.js';
+import { StyledName } from '../PlayerName.js';
 
 interface Props {
   reveal: RevealData;
@@ -41,7 +42,7 @@ export function RevealPanel({ reveal, players, meId, variant = 'phone' }: Props)
               <Avatar nickname={owner.nickname} photoUrl={owner.photoUrl} composition={owner.composition} size={avatar} />
             </span>
             <p className={`mc-fade-in font-semibold ${main ? 'text-5xl' : 'text-2xl'}`}>
-              {owner.id === meId ? 'Toi !' : owner.nickname}
+              {owner.id === meId ? 'Toi !' : <StyledName nickname={owner.nickname} effect={owner.nameEffect} />}
             </p>
           </>
         ) : (

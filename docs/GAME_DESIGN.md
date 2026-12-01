@@ -47,6 +47,23 @@ sans supprimer son compte ; la suppression du compte efface tout.
 Le choix précis des statistiques est une PROPOSITION. Genres musicaux : non
 disponibles pour l'instant (le catalogue ne les enregistre pas).
 
+**Succès et cosmétiques — demande de Tim (01/12/2026)** : réservés aux
+comptes Google. 22 succès calculés par le serveur à partir de l'historique
+(parties jouées, victoires, séries, podiums, titres de fin de partie, MDJ,
+artistes différents, morceau jamais trouvé, partie sans faute, victoire en
+Malicieux…). Chaque succès débloque **un** cosmétique : un **titre**
+(étiquette à côté du pseudo, 14 au total) ou un **effet de pseudo** (couleur
+ou animation du pseudo, 8 au total). Raretés : commun, rare, épique,
+légendaire. Dans sa **garde-robe** (page « Mon compte »), le joueur équipe
+au plus un titre et un effet, ou les retire. Les autres joueurs les voient
+en partie : salon, vote, révélation, récapitulatif, classement, podium et
+écran principal. Les succès débloqués par une partie sont annoncés au seul
+joueur concerné sur l'écran de fin. Un succès acquis le reste, même si
+l'historique est effacé (la suppression du compte efface tout). Un succès
+déjà rempli par un historique antérieur est débloqué à la première visite
+de la page. Liste, seuils, raretés et styles : PROPOSITION
+(`packages/shared/src/achievements.ts`).
+
 PROPOSITION : en rejoignant une ROOM avec un compte, le pseudo et la photo
 du compte sont préremplis et restent modifiables pour la partie sans
 toucher au profil (case « enregistrer aussi comme photo par défaut »). Le

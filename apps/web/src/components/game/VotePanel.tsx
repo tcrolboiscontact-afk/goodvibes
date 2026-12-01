@@ -5,6 +5,7 @@ import { haptic } from '../../lib/motion.js';
 import type { StoredSession } from '../../lib/session.js';
 import { Avatar } from '../Avatar.js';
 import { Button, Notice } from '../ui.js';
+import { StyledName } from '../PlayerName.js';
 
 interface Props {
   code: string;
@@ -74,7 +75,9 @@ export function VotePanel({ code, session, players, roundNumber, currentVote, ca
               } ${locked && !isSel ? 'opacity-40' : ''} disabled:cursor-default`}
             >
               <Avatar nickname={p.nickname} photoUrl={p.photoUrl} composition={p.composition} size={candidates.length > 4 ? 64 : 80} />
-              <span className="w-full truncate text-center text-sm font-medium">{p.nickname}</span>
+              <span className="w-full truncate text-center text-sm font-medium">
+                <StyledName nickname={p.nickname} effect={p.nameEffect} />
+              </span>
               {isSel && (
                 <span className="mc-pop absolute top-2 right-2 flex size-6 items-center justify-center rounded-full bg-accent text-xs text-white" aria-hidden>
                   {locked ? '🔒' : '✓'}

@@ -25,6 +25,7 @@ import { RevealPanel } from '../game/RevealPanel.js';
 import { RoundRecap } from '../game/RoundRecap.js';
 import { MoodBackground } from '../game/MoodBackground.js';
 import { MenuIcon, PauseIcon, PlayIcon, RestartIcon, SettingsIcon, SkipIcon, StopIcon } from '../game/icons.js';
+import { StyledName, TitleTag } from '../PlayerName.js';
 
 /**
  * Écran principal (double affichage, appareil du MDJ) : paysage 16/9, sans défilement.
@@ -181,7 +182,12 @@ export function MainScreen({ room }: { room: RoomContext }) {
                 <li key={p.id} className="mc-pop flex items-center gap-2">
                   <Avatar nickname={p.nickname} photoUrl={p.photoUrl} composition={p.composition} size={44} />
                   <span className="min-w-0">
-                    <span className="block truncate text-lg">{p.nickname}</span>
+                    <span className="flex items-center gap-2">
+                      <span className="truncate text-lg">
+                        <StyledName nickname={p.nickname} effect={p.nameEffect} />
+                      </span>
+                      <TitleTag titleKey={p.title} size="sm" />
+                    </span>
                     <span className="block text-xs text-muted">
                       {state.status === 'SELECTION' ? (p.selectionComplete ? 'prêt ✓' : 'choisit…') : p.photoUrl ? 'prêt' : 'photo…'}
                       {!p.connected && ' · hors ligne'}

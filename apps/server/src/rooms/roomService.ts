@@ -18,7 +18,7 @@ import {
 } from '@musicover/shared';
 import { and, asc, count, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { PlayerRow, RoomRow } from '../db/schema.js';
-import { photoCompositionItems, players, roomEvents, rooms, songSelections } from '../db/schema.js';
+import { photoCompositionItems, players, roomEvents, rooms, songSelections, userAchievements, userProfiles } from '../db/schema.js';
 import type { Db } from '../db/types.js';
 import { DomainError } from '../errors.js';
 import { generateReconnectToken, hashToken, verifyToken } from '../security/tokens.js';
@@ -101,11 +101,22 @@ export function createRoomService(db: Db, opts: RoomServiceOptions) {
       .from(songSelections)
       .where(eq(songSelections.roomId, roomId))
       .groupBy(songSelections.ownerPlayerId);
+    // Cosmétiques équipés des joueurs connectés à un compte (lus en direct : un changement de
+    // garde-robe se voit à la synchronisation suivante).
+    const userIds = [...new Set(list.map((p) => p.userId).filter((id): id is string => id !== null))];
+    const profiles = userIds.length
+      ? await db
+          .select({ userId: userProfiles.userId, title: userProfiles.equippedTitle, nameEffect: userProfiles.equippedNameEffect })
+          .from(userProfiles)
+          .where(inArray(userProfiles.userId, userIds))
+      : [];
+    const byUser = new Map(profiles.map((p) => [p.userId, { title: p.title, nameEffect: p.nameEffect }]));
     return {
       room,
       players: list,
       compositions,
       selectionCounts: new Map(counts.map((c) => [c.playerId, Number(c.n)])),
+      cosmetics: new Map(list.flatMap((p) => (p.userId && byUser.has(p.userId) ? [[p.id, byUser.get(p.userId)!] as const] : []))),
     };
   }
 
@@ -210,9 +221,17 @@ export function createRoomService(db: Db, opts: RoomServiceOptions) {
     if (!player) throw new DomainError('NOT_FOUND', 'Joueur introuvable.');
     const own = await db.select().from(songSelections).where(eq(songSelections.ownerPlayerId, playerId));
     const base = toPrivatePlayerState(player, own);
-    if (!opts.game) return base;
     const [room] = await db.select().from(rooms).where(eq(rooms.id, player.roomId)).limit(1);
-    return room ? { ...base, ...(await opts.game.getPrivateGame(room, player)) } : base;
+    if (room?.status === 'FINISHED' && player.userId) {
+      // Succès débloqués par cette partie : annoncés au seul joueur concerné.
+      const unlocked = await db
+        .select({ key: userAchievements.achievementKey })
+        .from(userAchievements)
+        .where(and(eq(userAchievements.userId, player.userId), eq(userAchievements.roomId, room.id)));
+      base.newAchievements = unlocked.map((u) => u.key);
+    }
+    if (!opts.game || !room) return base;
+    return { ...base, ...(await opts.game.getPrivateGame(room, player)) };
   }
 
   async function getRoomPreview(code: string): Promise<RoomPreview> {

@@ -1,5 +1,6 @@
 import type { PublicPlayer } from '@musicover/shared';
 import { Avatar } from './Avatar.js';
+import { StyledName, TitleTag } from './PlayerName.js';
 
 interface Props {
   players: PublicPlayer[];
@@ -14,12 +15,17 @@ export function PlayerList({ players, meId, showSelection }: Props) {
       {players.map((p) => (
         <li key={p.id} className="flex min-h-12 items-center gap-3">
           <Avatar nickname={p.nickname} photoUrl={p.photoUrl} composition={p.composition} size={40} />
-          <span className="flex min-w-0 flex-1 items-center gap-2">
-            <span className="truncate">{p.nickname}</span>
-            {p.id === meId && <span className="text-xs text-muted">(toi)</span>}
-            {p.isHost && (
-              <span className="rounded-md border border-line px-1.5 text-xs">{p.isPlaying ? 'MDJ' : 'MDJ · écran principal'}</span>
-            )}
+          <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+            <span className="flex w-full min-w-0 items-center gap-2">
+              <span className="truncate">
+                <StyledName nickname={p.nickname} effect={p.nameEffect} />
+              </span>
+              {p.id === meId && <span className="shrink-0 text-xs text-muted">(toi)</span>}
+              {p.isHost && (
+                <span className="shrink-0 rounded-md border border-line px-1.5 text-xs">{p.isPlaying ? 'MDJ' : 'MDJ · écran principal'}</span>
+              )}
+            </span>
+            <TitleTag titleKey={p.title} />
           </span>
           <span className="flex flex-col items-end gap-0.5 text-xs text-muted">
             <span className="flex items-center gap-1.5">

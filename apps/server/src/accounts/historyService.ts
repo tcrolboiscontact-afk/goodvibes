@@ -2,6 +2,7 @@ import {
   computeAccountStats,
   computeFinalStats,
   computePlayerGameFacts,
+  earnedAchievementKeys,
   hostIsPlayer,
   parseStoredSettings,
   rankPlayers,
@@ -11,10 +12,10 @@ import {
   type StatKey,
 } from '@musicover/shared';
 import { and, asc, desc, eq, inArray, isNotNull } from 'drizzle-orm';
-import { gameRounds, players, rooms, songSelections, userGameSongs, userGames, votes } from '../db/schema.js';
+import { gameRounds, players, rooms, songSelections, userAchievements, userGameSongs, userGames, votes } from '../db/schema.js';
 import type { Db } from '../db/types.js';
 
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
 /** Nombre maximal de parties relues pour la page de compte (bornage de la requête). */
 const MAX_HISTORY_GAMES = 1000;
@@ -124,11 +125,25 @@ export function createHistoryService() {
           })),
         );
       }
+      await syncAchievements(tx, userId, roomId);
     }
   }
 
-  /** Statistiques agrégées d'un compte (page « Mon compte »). */
-  async function statsFor(db: Db, userId: string): Promise<AccountStats> {
+  /**
+   * Débloque les succès dont la condition est remplie par l'historique (idempotent : un succès
+   * déjà acquis garde sa date et sa partie d'origine). roomId : partie qui vient de se terminer.
+   */
+  async function syncAchievements(db: Db | Tx, userId: string, roomId: string | null): Promise<void> {
+    const earned = earnedAchievementKeys(await loadRecords(db, userId));
+    if (earned.length === 0) return;
+    await db
+      .insert(userAchievements)
+      .values(earned.map((achievementKey) => ({ userId, achievementKey, roomId })))
+      .onConflictDoNothing();
+  }
+
+  /** Parties terminées d'un compte, les plus récentes d'abord (bornées à MAX_HISTORY_GAMES). */
+  async function loadRecords(db: Db | Tx, userId: string): Promise<PlayerGameRecord[]> {
     const games = await db
       .select()
       .from(userGames)
@@ -137,7 +152,7 @@ export function createHistoryService() {
       .limit(MAX_HISTORY_GAMES);
     const ids = games.map((g) => g.id);
     const songs = ids.length ? await db.select().from(userGameSongs).where(inArray(userGameSongs.userGameId, ids)) : [];
-    const records: PlayerGameRecord[] = games.map((g) => ({
+    return games.map((g) => ({
       finishedAt: g.finishedAt,
       mode: g.mode === 'ADULT' ? 'ADULT' : 'BASIC',
       malicious: g.malicious,
@@ -163,7 +178,11 @@ export function createHistoryService() {
           voterCount: s.voterCount,
         })),
     }));
-    return computeAccountStats(records);
+  }
+
+  /** Statistiques agrégées d'un compte (page « Mon compte »). */
+  async function statsFor(db: Db, userId: string): Promise<AccountStats> {
+    return computeAccountStats(await loadRecords(db, userId));
   }
 
   /** Efface tout l'historique d'un compte (le compte lui-même est conservé). */
@@ -171,7 +190,7 @@ export function createHistoryService() {
     await db.delete(userGames).where(eq(userGames.userId, userId));
   }
 
-  return { recordFinishedGame, statsFor, clear };
+  return { recordFinishedGame, loadRecords, syncAchievements, statsFor, clear };
 }
 
 export type HistoryService = ReturnType<typeof createHistoryService>;

@@ -2,6 +2,7 @@ import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import { registerAccountRoutes } from './accounts/accountRoutes.js';
 import { createAccountService } from './accounts/accountService.js';
+import { createAchievementService } from './accounts/achievementService.js';
 import { createHistoryService } from './accounts/historyService.js';
 import { createGoogleAuth, type GoogleAuth } from './accounts/google.js';
 import rateLimit from '@fastify/rate-limit';
@@ -185,7 +186,17 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
       : config.google
         ? createGoogleAuth({ ...config.google, redirectUri: `${googleBase}/api/auth/google/callback` })
         : null;
-  await registerAccountRoutes(app, { ...deps, accounts, history: createHistoryService(), db, photos, google, secureCookies: config.secureCookies ?? false });
+  const history = createHistoryService();
+  await registerAccountRoutes(app, {
+    ...deps,
+    accounts,
+    history,
+    achievements: createAchievementService(db, history),
+    db,
+    photos,
+    google,
+    secureCookies: config.secureCookies ?? false,
+  });
   await registerCelebrationRoute(app, deps, overrides.randomInt ?? ((n) => randomInt(n)));
   app.post('/api/rooms/:code/close', async (req) => {
     const { room, player } = await requirePlayer(deps, req);

@@ -8,7 +8,8 @@ définis après choix de la stack et de la base.
 -   Toutes les données de jeu sont rattachées à une ROOM.
 -   Comptes facultatifs (VALIDÉ (Tim, 30/11/2026)) : seules les tables `users`,
     `user_profiles`, `user_sessions` et, depuis le 01/12/2026 (demande de
-    Tim), `user_games` / `user_game_songs` (historique) survivent aux ROOM.
+    Tim), `user_games` / `user_game_songs` (historique) et
+    `user_achievements` (succès) survivent aux ROOM.
     L'historique ne contient que les données du compte lui-même.
 -   Les identifiants techniques ne dépendent jamais des pseudos.
 -   Les associations morceau-propriétaire sont privées et protégées.
@@ -48,7 +49,9 @@ Ne pas exposer `reconnect_token_hash` au client.
 ### UserProfile
 
 -   `user_id`, `nickname` (pseudo par défaut), photo par défaut (`photo_data`,
-    `photo_mime_type`, `photo_version`), `composition` (accessoires par défaut).
+    `photo_mime_type`, `photo_version`), `composition` (accessoires par défaut),
+    `equipped_title` et `equipped_name_effect` (garde-robe, migration 0005 ;
+    clés du catalogue de `achievements.ts`, débloquées uniquement).
 -   Conservé tant que le compte existe ; suppression définitive à la demande
     (cascade). En ROOM, la photo est **copiée** dans `photo_assets` et purgée
     avec la ROOM.
@@ -68,6 +71,21 @@ Ne pas exposer `reconnect_token_hash` au client.
 -   `players.user_id` (privé, jamais exposé) relie un joueur à son compte
     pendant la vie de la ROOM ; renseigné quand le front applique le profil
     du compte en rejoignant ou créant une ROOM.
+
+### UserAchievement (succès, demande de Tim, 01/12/2026)
+
+-   Clé primaire (`user_id`, `achievement_key`), `unlocked_at`, `room_id`
+    (partie qui l'a débloqué, sans clé étrangère ; null si débloqué en
+    rattrapage d'un historique antérieur). Migration 0005.
+-   Écrit par le serveur dans la transaction de fin de partie (insertion
+    idempotente) ; jamais retiré, même si l'historique est effacé.
+    Suppression en cascade avec le compte.
+-   Le catalogue des succès et des cosmétiques est statique dans le code
+    (pas de table), comme les accessoires.
+-   Les cosmétiques équipés d'un joueur lié à un compte sont lus en direct
+    dans `user_profiles` à chaque état de ROOM et exposés dans le DTO
+    joueur (`title`, `nameEffect` : clés seulement, jamais l'identifiant du
+    compte).
 
 ### UserSession
 

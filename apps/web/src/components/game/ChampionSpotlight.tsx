@@ -2,6 +2,7 @@ import type { LeaderboardEntry, PublicPlayer } from '@musicover/shared';
 import { createPortal } from 'react-dom';
 import { Avatar } from '../Avatar.js';
 import { Confetti } from './Confetti.js';
+import { StyledName, TitleTag } from '../PlayerName.js';
 
 interface Props {
   champions: LeaderboardEntry[];
@@ -68,7 +69,10 @@ export function ChampionSpotlight({ champions, players, suspense, main }: Props)
                       <Avatar nickname={p.nickname} photoUrl={p.photoUrl} composition={p.composition} size={px} />
                     </div>
                   </div>
-                  <p className={`font-bold ${main ? 'text-6xl' : 'text-3xl'}`}>{p.nickname}</p>
+                  <p className={`font-bold ${main ? 'text-6xl' : 'text-3xl'}`}>
+                    <StyledName nickname={p.nickname} effect={p.nameEffect} />
+                  </p>
+                  <TitleTag titleKey={p.title} size={main ? 'lg' : 'sm'} />
                   <p className={`text-amber-300 tabular-nums ${main ? 'text-3xl' : 'text-xl'}`}>{e.score} points</p>
                 </div>
               );
