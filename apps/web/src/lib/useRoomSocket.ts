@@ -31,14 +31,18 @@ export function useRoomSocket(code: string, session: StoredSession | null) {
     });
     socketRef.current = socket;
     setSocket(socket);
-    socket.on('connect', () => setStatus('connected'));
-    socket.on('disconnect', () => setStatus('reconnecting'));
+    // « fermée » et « refusée » sont définitifs : la déconnexion qui suit ne doit pas les écraser
+    // (sinon l'écran reste figé au lieu de revenir à l'accueil après « Fermer la ROOM »).
+    const keepFinal = (next: ConnectionStatus) => (prev: ConnectionStatus) =>
+      prev === 'closed' || prev === 'unauthorized' ? prev : next;
+    socket.on('connect', () => setStatus(keepFinal('connected')));
+    socket.on('disconnect', () => setStatus(keepFinal('reconnecting')));
     socket.on('connect_error', (err) => {
       if (err.message === 'UNAUTHORIZED' || err.message === 'FORBIDDEN') {
         setStatus('unauthorized');
         socket.disconnect();
       } else {
-        setStatus('reconnecting');
+        setStatus(keepFinal('reconnecting'));
       }
     });
     socket.on('room.state', (s) => {

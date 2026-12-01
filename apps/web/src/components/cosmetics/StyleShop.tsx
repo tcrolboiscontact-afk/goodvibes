@@ -174,7 +174,7 @@ function ItemCard({
   const [ref, visible] = useInView<HTMLButtonElement>();
   const mine = status.kind === 'equipped' || status.kind === 'owned';
   return (
-    <li>
+    <li className="flex min-w-0">
       <button
         ref={ref}
         type="button"
@@ -189,23 +189,28 @@ function ItemCard({
                 ? `${formatAmount(status.price.amount)} ${CURRENCY_LABEL[status.price.currency].many}`
                 : 'verrouillé'
         }`}
-        className={`relative flex w-full flex-col overflow-hidden rounded-xl border-2 bg-bg text-left transition hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-accent ${RARITY_RING[c.rarity]} ${
+        className={`relative flex h-full w-full min-w-0 flex-col overflow-hidden rounded-xl border-2 bg-bg text-left transition hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-accent ${RARITY_RING[c.rarity]} ${
           status.kind === 'equipped' ? 'ring-2 ring-accent' : ''
         }`}
       >
         <StatusBadge status={status} friend={friend} />
-        <span className={`flex h-24 items-center justify-center overflow-hidden px-2 ${c.kind === 'podium' ? 'p-2' : ''}`}>
+        <span className={`flex h-24 shrink-0 items-center justify-center overflow-hidden px-2 ${c.kind === 'podium' ? 'p-2' : ''}`}>
           <Preview c={c} me={me} />
         </span>
-        <span className="flex flex-col gap-0.5 border-t border-line px-3 py-2">
-          <span className="flex items-center gap-1.5 truncate text-sm font-semibold">
-            {!mine && <span className="text-muted">{status.kind === 'locked' ? <PadlockIcon size={12} /> : null}</span>}
-            {c.label}
+        {/* Pied de carte sur deux lignes fixes : toutes les cartes ont la même taille. */}
+        <span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 border-t border-line px-3 py-2">
+          <span className="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
+            {!mine && status.kind === 'locked' && (
+              <span className="shrink-0 text-muted">
+                <PadlockIcon size={12} />
+              </span>
+            )}
+            <span className="truncate">{c.label}</span>
           </span>
-          <span className={`text-xs font-medium ${RARITY_TEXT[c.rarity]}`}>
+          <span className={`truncate text-xs font-medium ${RARITY_TEXT[c.rarity]}`}>
             {RARITY_LABEL[c.rarity]}
-            {showKind && <span className="text-muted"> · {KIND_LABEL[c.kind].one}</span>}
           </span>
+          {showKind && <span className="truncate text-xs text-muted">{KIND_LABEL[c.kind].one}</span>}
         </span>
       </button>
     </li>

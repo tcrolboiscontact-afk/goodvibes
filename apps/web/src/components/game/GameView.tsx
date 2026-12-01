@@ -1,5 +1,5 @@
 import { INTERMISSION_DURATION_MS, REVEAL_DURATION_MS, VOTING_DURATION_MS } from '@musicover/shared';
-import { useState } from 'react';
+import { useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { api } from '../../lib/api.js';
 import { PHONE_DISPLAY, useEmotes } from '../../lib/emotes.js';
 import { useHostPlayer } from '../../lib/useHostPlayer.js';
@@ -241,19 +241,46 @@ export function GameView({ room }: { room: RoomContext }) {
       <EmoteLayer items={emotes.items} players={state.players} variant="phone" />
       <EmotePicker emotes={emotes} isHost={isHost} canSend={me?.status === 'CONNECTED' || me?.status === 'DISCONNECTED'} />
 
+      {/* Téléphone : onglet « Classement » toujours à portée de pouce, en bas à gauche
+          (les emotes sont à droite). Toucher ou tirer vers le haut ouvre le classement. */}
+      {!finished && !showBoard && (
+        <button
+          type="button"
+          onClick={() => setShowBoard(true)}
+          {...swipe((dy) => dy < -24 && setShowBoard(true))}
+          aria-label="Ouvrir le classement"
+          className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-3 z-30 flex min-h-12 touch-none items-center gap-2 rounded-full border border-white/15 bg-black/60 py-1 pr-4 pl-2 text-sm text-white shadow-lg backdrop-blur lg:hidden"
+        >
+          <span className="flex size-9 items-center justify-center rounded-full bg-white/15">
+            <TrophyIcon width={18} height={18} />
+          </span>
+          <span className="flex flex-col items-start leading-tight">
+            <span className="text-[11px] tracking-wide text-white/70 uppercase">Classement</span>
+            <span className="font-semibold tabular-nums">
+              {myEntry ? `${ordinal(myEntry.rank)} · ${myEntry.score} pt${myEntry.score > 1 ? 's' : ''}` : 'Voir'}
+            </span>
+          </span>
+          <ChevronUp />
+        </button>
+      )}
+
       {showBoard && (
         <div className="fixed inset-0 z-40 flex items-end bg-black/50" onClick={() => setShowBoard(false)} role="presentation">
           <div
             role="dialog"
             aria-label="Classement"
-            className="mc-slide-up max-h-[80dvh] w-full overflow-y-auto rounded-t-3xl bg-bg p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+            className="mc-slide-up max-h-[80dvh] w-full overflow-y-auto rounded-t-3xl bg-bg px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-lg font-semibold">Classement</h2>
-              <button type="button" className="min-h-11 px-3 text-sm underline" onClick={() => setShowBoard(false)}>
-                Fermer
-              </button>
+            {/* Poignée : tirer vers le bas pour refermer. */}
+            <div className="sticky top-0 z-10 -mx-4 touch-none bg-bg px-4 pt-2 pb-3" {...swipe((dy) => dy > 40 && setShowBoard(false))}>
+              <div aria-hidden className="mx-auto mb-2 h-1.5 w-10 rounded-full bg-line" />
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-semibold">Classement</h2>
+                <button type="button" className="min-h-11 px-3 text-sm underline" onClick={() => setShowBoard(false)}>
+                  Fermer
+                </button>
+              </div>
             </div>
             <Leaderboard entries={game.leaderboard} players={state.players} meId={session.playerId} />
           </div>
@@ -269,5 +296,35 @@ export function GameView({ room }: { room: RoomContext }) {
       </aside>
     )}
     </div>
+  );
+}
+
+/** Geste vertical simple (doigt ou souris) : appelle `onEnd` avec le déplacement vertical. */
+function swipe(onEnd: (dy: number) => void) {
+  let startY: number | null = null;
+  return {
+    onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
+      // Un bouton à l'intérieur de la zone (ex. « Fermer ») garde son comportement normal.
+      const inner = (e.target as Element).closest('button');
+      if (inner && inner !== e.currentTarget) return;
+      startY = e.clientY;
+      // Le doigt peut sortir de la zone pendant le geste : on garde la main jusqu'au relâchement.
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    },
+    onPointerUp: (e: ReactPointerEvent) => {
+      if (startY !== null) onEnd(e.clientY - startY);
+      startY = null;
+    },
+    onPointerCancel: () => {
+      startY = null;
+    },
+  };
+}
+
+function ChevronUp() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4 text-white/70" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M6 15l6-6 6 6" />
+    </svg>
   );
 }

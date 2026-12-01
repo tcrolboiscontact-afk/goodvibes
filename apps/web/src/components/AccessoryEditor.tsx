@@ -44,11 +44,21 @@ export function AccessoryEditor({ nickname, photoUrl, initial, onSave }: Props) 
   const areaRef = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture | null>(null);
 
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  // Aperçu à la largeur réelle de son conteneur (carte, page de ROOM…), 340 px au plus :
+  // jamais plus large que l'écran du téléphone.
   useEffect(() => {
-    const update = () => setView(Math.min(340, window.innerWidth - 48));
+    const el = rootRef.current;
+    if (!el) return;
+    const update = () => {
+      const w = el.clientWidth;
+      if (w > 0) setView(Math.min(340, Math.floor(w)));
+    };
     update();
-    window.addEventListener('resize', update);
-    return () => window.removeEventListener('resize', update);
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
   }, []);
 
   function commit(next: CompositionItem[]) {
@@ -185,7 +195,7 @@ export function AccessoryEditor({ nickname, photoUrl, initial, onSave }: Props) 
   const current = selected !== null ? items[selected] : undefined;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div ref={rootRef} className="flex min-w-0 flex-col gap-4">
       <div
         ref={areaRef}
         className="relative mx-auto touch-none select-none"
@@ -278,7 +288,7 @@ export function AccessoryEditor({ nickname, photoUrl, initial, onSave }: Props) 
       )}
 
       <div>
-        <div className="no-scrollbar mb-2 flex gap-1 overflow-x-auto overflow-y-hidden" role="tablist" aria-label="Catégories d’accessoires">
+        <div className="mb-2 flex flex-wrap gap-1" role="tablist" aria-label="Catégories d’accessoires">
           {CATEGORIES.map((c) => (
             <button
               key={c.key}
