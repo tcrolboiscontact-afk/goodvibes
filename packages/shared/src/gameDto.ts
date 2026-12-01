@@ -17,6 +17,8 @@ export interface PublicSong {
   artistName: string;
   albumName: string;
   artworkUrl: string | null;
+  /** Page du morceau sur Apple Music (mini logo cliquable) ; null en démonstration. */
+  appleMusicUrl: string | null;
 }
 
 /** Données de révélation : publiées uniquement après la fin du vote. */
@@ -111,6 +113,8 @@ export interface RoundRecap {
   title: string;
   artistName: string;
   artworkUrl: string | null;
+  /** Page du morceau sur Apple Music ; null en démonstration. */
+  appleMusicUrl: string | null;
   ownerId: string;
   /** PROPOSITION : un morceau passé est affiché « passé », sans points ni statistiques. */
   status: 'played' | 'skipped';

@@ -11,6 +11,7 @@ import { Confetti } from './Confetti.js';
 import { DrumIcon, SpeakerIcon, SpeakerOffIcon } from './icons.js';
 import { MEDAL } from './Leaderboard.js';
 import { StyledName, TitleTag } from '../PlayerName.js';
+import { AppleMusicLink } from '../brand/AppleMusicLink.js';
 
 interface Props {
   game: PublicGameState;
@@ -185,6 +186,7 @@ export function Ceremony({ game, players, meId, variant, playSound = false, sess
                       <span className="block truncate text-xs text-muted">
                         {r.artistName} · à {owner?.nickname ?? '?'}
                       </span>
+                      <AppleMusicLink url={r.appleMusicUrl} variant="inline" />
                     </span>
                     <span className="text-right text-xs text-muted">
                       {r.status === 'skipped' ? 'passé' : `${r.correctVoterIds.length} trouvé${r.correctVoterIds.length > 1 ? 's' : ''}`}

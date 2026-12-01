@@ -120,6 +120,8 @@ export function TermsPage() {
           iTunes). Les extraits sont lus sur l’appareil du maître du jeu et, en mode téléphones seuls, sur les téléphones des joueurs, dans le cadre d’une partie privée.
           Les droits sur les morceaux, pochettes et marques appartiennent à leurs titulaires ; Goodvibes n’est ni
           affilié à Apple ni approuvé par Apple. Les extraits ne doivent pas être enregistrés ni rediffusés.
+          Le lien « Écouter sur Apple Music » affiché avec chaque morceau ouvre sa page sur le site d’Apple, qui
+          applique alors ses propres conditions et sa propre politique de confidentialité.
           Les photos d’artistes affichées sur les profils proviennent de Deezer ; Goodvibes n’est pas affilié à
           Deezer.
         </p>

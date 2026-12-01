@@ -5,6 +5,7 @@ import { PHONE_DISPLAY, useEmotes } from '../../lib/emotes.js';
 import { useHostPlayer } from '../../lib/useHostPlayer.js';
 import type { RoomContext } from '../../pages/RoomLayout.js';
 import { Artwork } from '../Artwork.js';
+import { AppleMusicLink } from '../brand/AppleMusicLink.js';
 import { EmoteLayer } from '../emotes/EmoteLayer.js';
 import { EmotePicker } from '../emotes/EmotePicker.js';
 import { NewAchievements } from '../NewAchievements.js';
@@ -96,6 +97,12 @@ export function GameView({ room }: { room: RoomContext }) {
             <p className="mc-slide-up truncate text-muted" style={{ animationDelay: '100ms' }}>
               {game.song.artistName}
             </p>
+            {/* Le MDJ diffuse le son : pas de lien pendant l'écoute, quitter la page couperait l'extrait. */}
+            <AppleMusicLink
+              url={game.song.appleMusicUrl}
+              clickable={!(isHost && game.phase === 'PLAYING')}
+              className="mt-1"
+            />
           </div>
         </div>
       )}

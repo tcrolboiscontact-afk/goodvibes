@@ -2,7 +2,7 @@ import { createPrivateKey, sign, type KeyObject } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { CatalogSong } from '@musicover/shared';
 import { DomainError } from '../errors.js';
-import { MAX_SEARCH_RESULTS, toCatalogSong, type AppleMusicCatalog } from './catalog.js';
+import { MAX_SEARCH_RESULTS, appleMusicSongUrl, toCatalogSong, type AppleMusicCatalog } from './catalog.js';
 import type { CatalogEntry } from './fakeCatalog.js';
 import { normalizeText } from './search.js';
 
@@ -153,6 +153,7 @@ export function createAppleMusicApiCatalog(opts: AppleMusicApiOptions): AppleMus
 
   return {
     mode: 'apple-music',
+    songUrl: (catalogId) => appleMusicSongUrl(catalogId, storefront),
     async search(term, limit = MAX_SEARCH_RESULTS) {
       const key = normalizeText(term);
       if (!key) return [];

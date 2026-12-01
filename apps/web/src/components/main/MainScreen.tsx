@@ -23,6 +23,7 @@ import { HostAudio } from '../game/HostAudio.js';
 import { HostControls } from '../game/HostControls.js';
 import { Leaderboard } from '../game/Leaderboard.js';
 import { RevealPanel } from '../game/RevealPanel.js';
+import { AppleMusicLink } from '../brand/AppleMusicLink.js';
 import { RoundRecap } from '../game/RoundRecap.js';
 import { MoodBackground } from '../game/MoodBackground.js';
 import { MenuIcon, PauseIcon, PlayIcon, RestartIcon, SettingsIcon, SkipIcon, StopIcon, CheckIcon } from '../game/icons.js';
@@ -352,6 +353,8 @@ function GameCenter({
               <p className="mc-slide-up text-3xl text-muted" style={{ animationDelay: '120ms' }}>
                 {game.song.artistName}
               </p>
+              {/* Cet écran diffuse le son : lien inactif pendant l'écoute. */}
+              <AppleMusicLink url={game.song.appleMusicUrl} variant="main" clickable={voting} />
             </>
           )}
           <div className="mt-4">

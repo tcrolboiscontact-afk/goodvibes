@@ -726,6 +726,7 @@ export function createGameService(db: Db, opts: GameServiceOptions) {
         title: sel.title,
         artistName: sel.artistName,
         artworkUrl: sel.artworkUrl,
+        appleMusicUrl: catalog.songUrl?.(sel.appleCatalogSongId) ?? null,
         ownerId: round.ownerPlayerId,
         status: skipped ? 'skipped' : 'played',
         correctVoterIds: skipped ? [] : outcome.correctVoterIds,
@@ -754,7 +755,13 @@ export function createGameService(db: Db, opts: GameServiceOptions) {
     if (round && phase !== 'FINISHED') {
       const [sel] = await db.select().from(songSelections).where(eq(songSelections.id, round.songSelectionId));
       if (sel) {
-        song = { title: sel.title, artistName: sel.artistName, albumName: sel.albumName, artworkUrl: sel.artworkUrl };
+        song = {
+          title: sel.title,
+          artistName: sel.artistName,
+          albumName: sel.albumName,
+          artworkUrl: sel.artworkUrl,
+          appleMusicUrl: catalog.songUrl?.(sel.appleCatalogSongId) ?? null,
+        };
         listeningDurationMs = sel.previewDurationMs ?? FALLBACK_PREVIEW_DURATION_MS;
       }
     }

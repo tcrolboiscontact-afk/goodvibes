@@ -205,3 +205,24 @@ describe('Apple Music API (préparée, inactive sans identifiants)', () => {
     expect(await cat.getArtistImage!('Angèle')).toBeNull();
   });
 });
+
+describe('lien Apple Music du morceau', () => {
+  it('construit la page du morceau depuis l’identifiant Apple', async () => {
+    const { appleMusicSongUrl } = await import('../src/apple-music/catalog.js');
+    expect(appleMusicSongUrl('1440841766')).toBe('https://music.apple.com/fr/song/1440841766');
+    expect(appleMusicSongUrl('1440841766', 'US')).toBe('https://music.apple.com/us/song/1440841766');
+  });
+
+  it('pas de lien hors catalogue Apple (démo, tests, identifiant douteux)', async () => {
+    const { appleMusicSongUrl, createSimulatedCatalog } = await import('../src/apple-music/catalog.js');
+    expect(appleMusicSongUrl('fake.3')).toBeNull();
+    expect(appleMusicSongUrl('12/../x')).toBeNull();
+    expect(appleMusicSongUrl('')).toBeNull();
+    expect(createSimulatedCatalog().songUrl?.('1440841766') ?? null).toBeNull();
+  });
+
+  it('le catalogue iTunes fournit le lien selon son pays', () => {
+    const cat = createItunesCatalog({ fetch: vi.fn(), country: 'FR' });
+    expect(cat.songUrl?.('1440841766')).toBe('https://music.apple.com/fr/song/1440841766');
+  });
+});

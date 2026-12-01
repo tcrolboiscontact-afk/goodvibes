@@ -22,6 +22,22 @@ export interface AppleMusicCatalog {
    * iTunes Search et la démo n'en ont pas (le client affiche alors les pochettes de l'artiste).
    */
   getArtistImage?(artistName: string): Promise<string | null>;
+  /**
+   * Lien public du morceau sur Apple Music (mini logo cliquable pendant la partie).
+   * Absent ou null en démonstration : l'interface affiche alors le logo sans lien.
+   */
+  songUrl?(catalogId: string): string | null;
+}
+
+/**
+ * Lien de la page d'un morceau sur Apple Music, construit à partir de son identifiant de catalogue
+ * (les identifiants iTunes Search et Apple Music API sont les mêmes). Pas d'appel réseau.
+ * null si l'identifiant n'est pas un identifiant Apple (démonstration, tests).
+ */
+export function appleMusicSongUrl(catalogId: string, storefront = 'fr'): string | null {
+  if (!/^\d{1,15}$/.test(catalogId)) return null;
+  const sf = /^[a-z]{2}$/i.test(storefront) ? storefront.toLowerCase() : 'fr';
+  return `https://music.apple.com/${sf}/song/${catalogId}`;
 }
 
 export function toCatalogSong(e: CatalogEntry): CatalogSong {
