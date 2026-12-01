@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { createAppleMusicApiCatalog, createDeveloperToken, mapAppleSong } from '../src/apple-music/appleMusicApi.js';
+import { createAppleMusicApiCatalog, createDeveloperToken, mapAppleSong, pickArtistImage } from '../src/apple-music/appleMusicApi.js';
 import { createItunesCatalog, enlargeArtwork, mapItunesTrack } from '../src/apple-music/itunesCatalog.js';
 import { createCatalog, resolveMusicSource } from '../src/apple-music/source.js';
 import { DomainError } from '../src/errors.js';
@@ -176,5 +176,32 @@ describe('Apple Music API (préparée, inactive sans identifiants)', () => {
     expect(String(url)).toContain('https://api.music.apple.com/v1/catalog/fr/search?term=stromae&types=songs');
     expect((init!.headers as Record<string, string>).authorization).toMatch(/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/);
     expect(mapAppleSong({ id: '9' })).toBeNull();
+  });
+
+  it('photo d’artiste : nom exact (casse et accents ignorés), mise en cache, null en cas d’erreur', async () => {
+    const list = [
+      { id: '1', attributes: { name: 'Stromae Tribute', artwork: { url: 'https://img/bad/{w}x{h}.jpg' } } },
+      { id: '2', attributes: { name: 'STROMAÉ', artwork: { url: 'https://img/ok/{w}x{h}.jpg' } } },
+    ];
+    expect(pickArtistImage(list, 'Stromae')).toBe('https://img/ok/400x400.jpg');
+    expect(pickArtistImage(list, 'Angèle')).toBeNull();
+
+    const dir = mkdtempSync(join(tmpdir(), 'musicover-'));
+    const keyPath = join(dir, 'AuthKey_TEST.p8');
+    writeFileSync(keyPath, privateKey.export({ type: 'pkcs8', format: 'pem' }));
+    let fail = false;
+    const fetchMock = vi.fn(async (_url: string | URL | Request) =>
+      fail ? jsonResponse({}, 500) : jsonResponse({ results: { artists: { data: list } } }),
+    );
+    const cat = createAppleMusicApiCatalog({
+      credentials: { teamId: 'T', keyId: 'K', privateKeyPath: keyPath },
+      fetch: fetchMock as unknown as typeof fetch,
+    });
+    expect(await cat.getArtistImage!('Stromae')).toBe('https://img/ok/400x400.jpg');
+    expect(await cat.getArtistImage!('stromae')).toBe('https://img/ok/400x400.jpg');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0]![0])).toContain('types=artists');
+    fail = true;
+    expect(await cat.getArtistImage!('Angèle')).toBeNull();
   });
 });

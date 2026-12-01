@@ -105,10 +105,33 @@ describe('statistiques du compte', () => {
     expect(s.songsBrought).toBe(5);
     expect(s.distinctSongs).toBe(4);
     expect(s.distinctArtists).toBe(3);
-    expect(s.topArtists[0]).toEqual({ name: 'Daft Punk', count: 3 });
+    expect(s.topArtists[0]).toEqual({ name: 'Daft Punk', count: 3, artworkUrls: [], imageUrl: null });
     expect(s.topSongs[0]).toMatchObject({ catalogId: 'x', count: 2 });
     // Jamais trouvé, et le plus de votants : Stromae (5) plutôt que y (2) ; le morceau passé est ignoré.
     expect(s.bestHiddenSong).toMatchObject({ title: 'Titre z', foundCount: 0, voterCount: 5 });
+  });
+
+  it('pochettes : par artiste (les plus fréquentes d’abord), par partie', () => {
+    const art = (id: string, artist: string, url: string) => ({
+      ...song(id, artist),
+      artworkUrl: url,
+      skipped: false,
+      foundCount: 0,
+      voterCount: 2,
+    });
+    const s = computeAccountStats([
+      rec({ finishedAt: new Date(Date.UTC(2026, 0, 2)), songs: [art('a', 'Queen', 'u1'), art('b', 'Queen', 'u2')] }),
+      rec({ finishedAt: new Date(Date.UTC(2026, 0, 1)), songs: [art('b', 'Queen', 'u2'), { ...song('c', 'Queen'), skipped: false, foundCount: 0, voterCount: 2 }] }),
+    ]);
+    expect(s.topArtists[0]!.artworkUrls).toEqual(['u2', 'u1']);
+    expect(s.recentGames.map((g) => g.artworkUrls)).toEqual([['u1', 'u2'], ['u2']]);
+  });
+
+  it('répartition des places : 1re à 4e, puis 5e et au-delà', () => {
+    const ranks = [1, 1, 2, 3, 5, 7, 4];
+    const s = computeAccountStats(ranks.map((rank, i) => rec({ rank, finishedAt: new Date(Date.UTC(2026, 0, i + 1)) })));
+    expect(s.rankHistogram).toEqual([2, 1, 1, 1, 2]);
+    expect(computeAccountStats([]).rankHistogram).toEqual([0, 0, 0, 0, 0]);
   });
 
   it('les 10 dernières parties seulement', () => {

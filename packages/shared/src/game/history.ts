@@ -85,6 +85,14 @@ export interface RankedCount {
   count: number;
 }
 
+/** Artiste favori : pochettes de ses morceaux apportés (repli visuel) et photo si la source en fournit une. */
+export interface TopArtist extends RankedCount {
+  /** Pochettes distinctes des morceaux apportés de cet artiste (4 au plus, les plus fréquentes d'abord). */
+  artworkUrls: string[];
+  /** Photo de l'artiste, renseignée par le serveur quand le catalogue Apple Music la fournit. */
+  imageUrl: string | null;
+}
+
 export interface SongCount {
   catalogId: string;
   title: string;
@@ -110,6 +118,8 @@ export interface RecentGame {
   correctGuesses: number;
   guessOpportunities: number;
   mode: 'BASIC' | 'ADULT';
+  /** Pochettes des morceaux apportés pendant cette partie. */
+  artworkUrls: string[];
 }
 
 /** Statistiques de la page « Mon compte ». Les taux valent null tant qu'il n'y a rien à mesurer. */
@@ -135,7 +145,9 @@ export interface AccountStats {
   biggestGame: number | null;
   hostedGames: number;
   awards: Record<StatKey, number>;
-  topArtists: RankedCount[];
+  topArtists: TopArtist[];
+  /** Nombre de parties par place finale : index 0 = 1re place, … dernier index = 5e et au-delà. */
+  rankHistogram: number[];
   topSongs: SongCount[];
   /** Ton morceau le mieux caché (le moins souvent trouvé, à nombre de votants égal le plus disputé). */
   bestHiddenSong: HiddenSong | null;
@@ -145,7 +157,10 @@ export interface AccountStats {
 }
 
 const ratio = (a: number, b: number) => (b > 0 ? a / b : null);
-const TOP = 5;
+const TOP_ARTISTS = 5;
+const TOP_SONGS = 8;
+const ARTIST_COVERS = 4;
+const RANK_BUCKETS = 5;
 const RECENT = 10;
 
 export function computeAccountStats(records: readonly PlayerGameRecord[]): AccountStats {
@@ -164,12 +179,13 @@ export function computeAccountStats(records: readonly PlayerGameRecord[]): Accou
   for (const g of games) for (const a of g.awards) if (a in awards) awards[a]++;
 
   const songs = games.flatMap((g) => g.songs);
-  const artistCount = new Map<string, RankedCount>();
+  const artistCount = new Map<string, RankedCount & { covers: Map<string, number> }>();
   const songCount = new Map<string, SongCount>();
   for (const s of songs) {
     const key = s.artistName.trim().toLowerCase();
-    const a = artistCount.get(key) ?? { name: s.artistName, count: 0 };
+    const a = artistCount.get(key) ?? { name: s.artistName, count: 0, covers: new Map<string, number>() };
     a.count++;
+    if (s.artworkUrl) a.covers.set(s.artworkUrl, (a.covers.get(s.artworkUrl) ?? 0) + 1);
     artistCount.set(key, a);
     const t = songCount.get(s.catalogId) ?? { catalogId: s.catalogId, title: s.title, artistName: s.artistName, artworkUrl: s.artworkUrl, count: 0 };
     t.count++;
@@ -215,8 +231,22 @@ export function computeAccountStats(records: readonly PlayerGameRecord[]): Accou
     biggestGame: games.length ? Math.max(...games.map((g) => g.playerCount)) : null,
     hostedGames: games.filter((g) => g.wasHost).length,
     awards,
-    topArtists: [...artistCount.values()].sort(byCount((x) => x.name)).slice(0, TOP),
-    topSongs: [...songCount.values()].sort(byCount((x) => x.title)).slice(0, TOP),
+    topArtists: [...artistCount.values()]
+      .sort(byCount((x) => x.name))
+      .slice(0, TOP_ARTISTS)
+      .map(({ name, count, covers }) => ({
+        name,
+        count,
+        artworkUrls: [...covers.entries()]
+          .sort((x, y) => y[1] - x[1])
+          .slice(0, ARTIST_COVERS)
+          .map(([url]) => url),
+        imageUrl: null,
+      })),
+    rankHistogram: Array.from({ length: RANK_BUCKETS }, (_, i) =>
+      games.filter((g) => (i === RANK_BUCKETS - 1 ? g.rank >= RANK_BUCKETS : g.rank === i + 1)).length,
+    ),
+    topSongs: [...songCount.values()].sort(byCount((x) => x.title)).slice(0, TOP_SONGS),
     bestHiddenSong: hidden,
     firstPlayedAt: games[0]?.finishedAt.toISOString() ?? null,
     lastPlayedAt: games.at(-1)?.finishedAt.toISOString() ?? null,
@@ -232,6 +262,7 @@ export function computeAccountStats(records: readonly PlayerGameRecord[]): Accou
         correctGuesses: g.correctGuesses,
         guessOpportunities: g.guessOpportunities,
         mode: g.mode,
+        artworkUrls: [...new Set(g.songs.map((x) => x.artworkUrl).filter((u): u is string => !!u))],
       })),
   };
 }

@@ -189,7 +189,8 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
       : config.google
         ? createGoogleAuth({ ...config.google, redirectUri: `${googleBase}/api/auth/google/callback` })
         : null;
-  const history = createHistoryService();
+  const artistImage = catalog.getArtistImage?.bind(catalog);
+  const history = createHistoryService(artistImage ? { artistImage } : {});
   const achievements = createAchievementService(db, history);
   const friends = createFriendService(db, { history, achievements }, overrides.now);
   purgeInvitations = friends.purgeExpiredInvitations;

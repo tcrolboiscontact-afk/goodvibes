@@ -17,6 +17,11 @@ export interface AppleMusicCatalog {
   search(term: string, limit?: number): Promise<CatalogSong[]>;
   /** Relit un morceau par identifiant (le serveur ne fait jamais confiance aux métadonnées client). */
   getSong(catalogId: string): Promise<CatalogEntry | null>;
+  /**
+   * Photo d'un artiste (profil : artistes favoris). Seule l'Apple Music API la fournit ;
+   * iTunes Search et la démo n'en ont pas (le client affiche alors les pochettes de l'artiste).
+   */
+  getArtistImage?(artistName: string): Promise<string | null>;
 }
 
 export function toCatalogSong(e: CatalogEntry): CatalogSong {

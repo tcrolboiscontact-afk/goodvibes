@@ -1,7 +1,15 @@
-import type { AccountAchievements, AccountStats, PrivatePlayerState, PublicRoomState, SessionResponse } from '@musicover/shared';
+import {
+  computeAccountStats,
+  type AccountAchievements,
+  type AccountStats,
+  type PrivatePlayerState,
+  type PublicRoomState,
+  type SessionResponse,
+} from '@musicover/shared';
 import { asc, eq } from 'drizzle-orm';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { addArtistImages } from '../src/accounts/historyService.js';
 import { buildApp } from '../src/app.js';
 import type { GoogleAuth, GoogleIdentity } from '../src/accounts/google.js';
 import { gameRounds, rooms, userAchievements, userGameSongs, userGames } from '../src/db/schema.js';
@@ -306,5 +314,25 @@ describe('succès et garde-robe (demande de Tim, 01/12/2026)', () => {
     expect(unlocked(await achievements(tim))).toContain('first_game');
     const [row] = await db.select().from(userAchievements).where(eq(userAchievements.achievementKey, 'first_game'));
     expect(row!.roomId).toBeNull();
+  });
+});
+
+describe('photos des artistes favoris', () => {
+  const base = computeAccountStats([]);
+  const artist = (name: string) => ({ name, count: 1, artworkUrls: [], imageUrl: null });
+  const withArtists = { ...base, topArtists: [artist('Stromae'), artist('Angèle'), artist('Lent')] };
+
+  it('ajoute la photo quand la source en a une ; erreur ou délai dépassé : null', async () => {
+    const lookup = async (name: string) => {
+      if (name === 'Angèle') throw new Error('réseau');
+      if (name === 'Lent') return new Promise<string>((r) => setTimeout(() => r('https://trop-tard'), 200));
+      return `https://img/${name}`;
+    };
+    const s = await addArtistImages(withArtists, lookup, 50);
+    expect(s.topArtists.map((a) => a.imageUrl)).toEqual(['https://img/Stromae', null, null]);
+  });
+
+  it('sans source de photos (iTunes, démo) : statistiques inchangées', async () => {
+    expect(await addArtistImages(withArtists, undefined)).toBe(withArtists);
   });
 });

@@ -62,6 +62,22 @@ export function mapAppleSong(s: AppleSong): CatalogEntry | null {
   };
 }
 
+interface AppleArtist {
+  id: string;
+  attributes?: { name?: string; artwork?: { url?: string } };
+}
+
+/** Taille des photos d'artistes demandée à Apple (affichées en cercle, jusqu'à ~160 px en 2x). */
+export const ARTIST_IMAGE_SIZE = 400;
+
+/** Photo du premier artiste dont le nom correspond (casse et accents ignorés), sinon null. */
+export function pickArtistImage(list: AppleArtist[], artistName: string): string | null {
+  const wanted = normalizeText(artistName);
+  const match = list.find((a) => a.attributes?.name && normalizeText(a.attributes.name) === wanted);
+  const url = match?.attributes?.artwork?.url;
+  return url ? url.replace('{w}', String(ARTIST_IMAGE_SIZE)).replace('{h}', String(ARTIST_IMAGE_SIZE)) : null;
+}
+
 export interface AppleMusicApiOptions {
   credentials: AppleMusicCredentials;
   storefront?: string;
@@ -92,7 +108,19 @@ export function createAppleMusicApiCatalog(opts: AppleMusicApiOptions): AppleMus
     return token.value;
   }
 
+  const artistImages = new Map<string, { at: number; url: string | null }>();
+  const ARTIST_IMAGE_TTL_MS = 24 * 3600_000;
+  const MAX_ARTIST_IMAGES = 2000;
+
   async function call(path: string, params: Record<string, string>): Promise<AppleSong[]> {
+    const body = await callRaw(path, params);
+    return body?.results?.songs?.data ?? body?.data ?? [];
+  }
+
+  async function callRaw(
+    path: string,
+    params: Record<string, string>,
+  ): Promise<{ data?: AppleSong[]; results?: { songs?: { data?: AppleSong[] }; artists?: { data?: AppleArtist[] } } } | null> {
     const url = `${APPLE_MUSIC_BASE_URL}${path}?${new URLSearchParams(params).toString()}`;
     let res: Response;
     try {
@@ -105,11 +133,10 @@ export function createAppleMusicApiCatalog(opts: AppleMusicApiOptions): AppleMus
     }
     if (res.status === 429) throw new DomainError('CATALOG_RATE_LIMITED', 'Apple Music limite les requêtes : réessaie dans un instant.');
     if (!res.ok) throw new DomainError('CATALOG_UNAVAILABLE', 'Apple Music est indisponible pour le moment.');
-    const body = (await res.json().catch(() => null)) as {
+    return (await res.json().catch(() => null)) as {
       data?: AppleSong[];
-      results?: { songs?: { data?: AppleSong[] } };
+      results?: { songs?: { data?: AppleSong[] }; artists?: { data?: AppleArtist[] } };
     } | null;
-    return body?.results?.songs?.data ?? body?.data ?? [];
   }
 
   function remember(list: AppleSong[]): CatalogEntry[] {
@@ -145,6 +172,23 @@ export function createAppleMusicApiCatalog(opts: AppleMusicApiOptions): AppleMus
       if (known) return known;
       if (!/^\d{1,20}$/.test(catalogId)) return null;
       return remember(await call(`/catalog/${storefront}/songs`, { ids: catalogId }))[0] ?? null;
+    },
+    async getArtistImage(artistName) {
+      const key = normalizeText(artistName);
+      if (!key) return null;
+      const cached = artistImages.get(key);
+      if (cached && now() - cached.at < ARTIST_IMAGE_TTL_MS) return cached.url;
+      let url: string | null = null;
+      try {
+        const body = await callRaw(`/catalog/${storefront}/search`, { term: artistName.trim(), types: 'artists', limit: '5' });
+        url = pickArtistImage(body?.results?.artists?.data ?? [], artistName);
+      } catch {
+        // Photo facultative : en cas d'erreur, le profil affiche les pochettes (pas de mise en cache).
+        return null;
+      }
+      if (artistImages.size >= MAX_ARTIST_IMAGES) artistImages.delete(artistImages.keys().next().value!);
+      artistImages.set(key, { at: now(), url });
+      return url;
     },
   };
 }

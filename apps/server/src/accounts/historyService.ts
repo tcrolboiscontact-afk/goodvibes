@@ -20,11 +20,37 @@ export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 /** Nombre maximal de parties relues pour la page de compte (bornage de la requête). */
 const MAX_HISTORY_GAMES = 1000;
 
+export interface HistoryServiceOptions {
+  /** Photo d'un artiste (catalogue Apple Music) ; absent ou null : le client montre ses pochettes. */
+  artistImage?: (artistName: string) => Promise<string | null>;
+  /** Délai maximal accordé aux photos d'artistes avant de répondre sans elles. */
+  artistImageTimeoutMs?: number;
+}
+
+/** Ajoute les photos des artistes favoris quand la source en fournit ; jamais bloquant ni en erreur. */
+export async function addArtistImages(
+  stats: AccountStats,
+  lookup: ((artistName: string) => Promise<string | null>) | undefined,
+  timeoutMs = 2500,
+): Promise<AccountStats> {
+  if (!lookup || stats.topArtists.length === 0) return stats;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), timeoutMs);
+  });
+  try {
+    const images = await Promise.all(stats.topArtists.map((a) => Promise.race([lookup(a.name).catch(() => null), timeout])));
+    return { ...stats, topArtists: stats.topArtists.map((a, i) => ({ ...a, imageUrl: images[i] ?? null })) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Historique des parties par compte (demande de Tim, 01/12/2026).
  * Seuls les joueurs liés à un compte Google sont enregistrés ; les invités n'ont pas d'historique.
  */
-export function createHistoryService() {
+export function createHistoryService(opts: HistoryServiceOptions = {}) {
   /**
    * Enregistre (ou remplace, si une correction de score arrive après la fin) l'instantané de la
    * partie terminée pour chaque participant connecté à un compte. Idempotent.
@@ -182,7 +208,7 @@ export function createHistoryService() {
 
   /** Statistiques agrégées d'un compte (page « Mon compte »). */
   async function statsFor(db: Db, userId: string): Promise<AccountStats> {
-    return computeAccountStats(await loadRecords(db, userId));
+    return addArtistImages(computeAccountStats(await loadRecords(db, userId)), opts.artistImage, opts.artistImageTimeoutMs);
   }
 
   /** Efface tout l'historique d'un compte (le compte lui-même est conservé). */
