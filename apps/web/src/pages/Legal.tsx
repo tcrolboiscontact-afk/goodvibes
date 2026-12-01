@@ -4,6 +4,14 @@ import { LegalLinks } from '../components/GoogleSignIn.js';
 import { Screen } from '../components/ui.js';
 import { LEGAL } from '../lib/legal.js';
 
+function Mail() {
+  return (
+    <a href={`mailto:${LEGAL.contactEmail}`} className="underline">
+      {LEGAL.contactEmail}
+    </a>
+  );
+}
+
 /**
  * Pages légales (demande de Tim, 01/12/2026) : /CGU et /confidentialites.
  * Textes rédigés comme base de travail ; ce n'est pas un avis juridique.
@@ -50,7 +58,7 @@ export function TermsPage() {
 
       <S title="2. Éditeur">
         <p>
-          Le site est édité par {LEGAL.publisher}. Contact : {LEGAL.contactEmail}.
+          Le site est édité par {LEGAL.publisher}. Contact : <Mail />.
         </p>
       </S>
 
@@ -162,7 +170,7 @@ export function PrivacyPage() {
 
       <S title="1. Responsable du traitement">
         <p>
-          {LEGAL.publisher}, éditeur de Musicover. Contact pour toute question ou demande : {LEGAL.contactEmail}.
+          {LEGAL.publisher}, éditeur de Musicover. Contact pour toute question ou demande : <Mail />.
         </p>
       </S>
 
@@ -256,7 +264,7 @@ export function PrivacyPage() {
         <p>
           Tu peux accéder à tes données, les corriger, les supprimer, en demander une copie, t’opposer à un traitement
           ou en demander la limitation. Le pseudo, la photo, l’historique et le compte se gèrent directement depuis
-          « Mon compte » ; pour le reste, écris à {LEGAL.contactEmail}. Tu peux aussi saisir la CNIL (www.cnil.fr).
+          « Mon compte » ; pour le reste, écris à <Mail />. Tu peux aussi saisir la CNIL (www.cnil.fr).
         </p>
       </S>
 

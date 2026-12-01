@@ -30,6 +30,6 @@ comportement par défaut (PROPOSITION) en attendant ; voir aussi
 
 ## Accueil et pages légales (01/12/2026)
 
-17. CGU / confidentialité : nom de l'éditeur et e-mail de contact à fournir (champs entre crochets dans `apps/web/src/lib/legal.ts`). Textes à faire relire : ce n'est pas un avis juridique.
-18. Âge minimum pour créer un compte : 15 ans (majorité numérique en France) proposé. OK ?
-19. Sans Google activé, l'accueil affiche « Mode invité » à la place des boutons de compte. OK, ou préférer un bouton grisé « bientôt » ?
+17. ~~Éditeur et contact~~ Réglé : Riann Chagaar, tcrolbois.contact@gmail.com (`apps/web/src/lib/legal.ts`). Textes à faire relire : ce n'est pas un avis juridique.
+18. ~~Âge minimum du compte~~ Réglé : 15 ans (validé par Tim).
+19. ~~Accueil sans Google~~ Réglé : « Mode invité » seulement (validé par Tim).
