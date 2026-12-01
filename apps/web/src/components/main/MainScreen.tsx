@@ -8,10 +8,13 @@ import {
 import { useState, type ReactNode } from 'react';
 import { api, errorMessage } from '../../lib/api.js';
 import { useJoinUrl } from '../../lib/joinUrl.js';
+import { MAIN_DISPLAY, useEmotes } from '../../lib/emotes.js';
 import { useHostPlayer } from '../../lib/useHostPlayer.js';
 import type { RoomContext } from '../../pages/RoomLayout.js';
 import { Avatar } from '../Avatar.js';
 import { QrCode } from '../QrCode.js';
+import { EmoteLayer } from '../emotes/EmoteLayer.js';
+import { EmoteRailToggle } from '../emotes/EmoteRailToggle.js';
 import { SettingsPanel } from '../SettingsPanel.js';
 import { Ceremony } from '../game/Ceremony.js';
 import { Countdown } from '../game/Countdown.js';
@@ -33,6 +36,7 @@ export function MainScreen({ room }: { room: RoomContext }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const hostPlayer = useHostPlayer(code, session, true);
+  const emotes = useEmotes(socket.socket, MAIN_DISPLAY);
   const game = state?.game ?? null;
 
   if (!state) return <div className="fixed inset-0 flex items-center justify-center text-muted">Chargement…</div>;
@@ -85,12 +89,14 @@ export function MainScreen({ room }: { room: RoomContext }) {
               <RestartIcon />
             </RailButton>
             <span className="flex-1" />
+            <EmoteRailToggle emotes={emotes} onError={setError} />
             <RailButton label="Autres actions" onClick={() => setPanel(panel === 'menu' ? null : 'menu')} active={panel === 'menu'}>
               <MenuIcon />
             </RailButton>
           </>
         ) : game && phase === 'FINISHED' ? (
           <>
+          <EmoteRailToggle emotes={emotes} onError={setError} />
           <RailButton label="Nouvelle partie" onClick={() => run(() => api.newGame(code, session), 'Lancer une nouvelle partie dans cette ROOM ? Les joueurs et les photos sont conservés ; les musiques, les votes et les scores de cette partie seront effacés.')}>
             <RestartIcon />
           </RailButton>
@@ -187,6 +193,7 @@ export function MainScreen({ room }: { room: RoomContext }) {
           )}
         </div>
       </aside>
+      {game && <EmoteLayer items={emotes.items} players={state.players} variant="main" />}
     </div>
   );
 }

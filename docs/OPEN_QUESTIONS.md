@@ -117,6 +117,17 @@ les statistiques.
 La pochette est visible pendant l'écoute. Définir si elle apparaît aussi
 pendant la phase de vote et la révélation.
 
+### 11. Emotes en direct
+
+**Statut : À DÉCIDER (non bloquant)**
+
+La fonctionnalité est livrée avec des choix par défaut (voir
+`DECISIONS.md`). Restent des choix produit : emotes aussi dans le lobby
+et pendant la sélection (aujourd'hui : seulement pendant la partie) ;
+possibilité pour le MDJ de couper un seul joueur (aujourd'hui : tout le
+monde ou personne) ; coupure conservée après un redémarrage du serveur
+(aujourd'hui : non, réactivées).
+
 ## Décisions déjà validées --- rappel
 
 -   Nom : Musicover.

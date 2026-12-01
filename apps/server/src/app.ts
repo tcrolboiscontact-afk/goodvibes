@@ -27,6 +27,7 @@ import { resolveJoinBaseUrl } from './network.js';
 import { registerRoomRoutes } from './http/roomRoutes.js';
 import { registerSelectionRoutes } from './http/selectionRoutes.js';
 import { createPhotoService } from './players/photoService.js';
+import { attachEmotes } from './realtime/emotes.js';
 import { createSocketServer, type MusicoverIo } from './realtime/socketServer.js';
 import { createRetentionService, type RetentionService } from './rooms/retention.js';
 import { createRoomService, type RoomService } from './rooms/roomService.js';
@@ -106,6 +107,7 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
       }
     },
   });
+  attachEmotes({ db, sockets, log: app.log, now: overrides.now });
   const scheduler: GameScheduler = overrides.manualTimers
     ? { refresh: async () => undefined, recover: async () => undefined, stop: () => undefined }
     : createGameScheduler(game, sockets.syncRoom, app.log);

@@ -104,6 +104,34 @@ confirmation des actions destructrices) ; à droite le classement en grand
 avec hiérarchie (podium or, argent, bronze). Dans le lobby : code de salle
 et QR code bien visibles. C'est lui qui diffuse la musique.
 
+## 8 ter. Emotes en direct
+
+Demande de Tim (01/12/2026). Pendant la partie (écoute, vote, révélation,
+transition, pause, cérémonie), chaque joueur peut envoyer une emote. Elle
+apparaît collée à sa photo (ou son initiale) et à son pseudo, puis
+s'envole, sur tous les téléphones et sur l'écran principal.
+
+-   Téléphone : bouton rond « Réagir » en bas à droite (zone du pouce),
+    plateau de 8 emotes en grille 4×2, cibles d'au moins 48 px.
+-   Écran principal : les emotes montent dans la zone centrale, sans
+    masquer le classement ; avatar plus grand.
+-   Anti-flood visible : boutons grisés et message « Doucement !
+    Recharge en cours… » pendant l'attente.
+-   Plafond d'affichage : 6 emotes à la fois sur téléphone (2 par
+    joueur), 14 sur l'écran principal (3 par joueur) ; les plus
+    anciennes disparaissent d'abord. Durée de vie : 2,8 s.
+-   Le MDJ coupe ou rétablit les emotes pour tous (interrupteur dans le
+    plateau sur téléphone, icône barrée dans la colonne de l'écran
+    principal). Les joueurs voient « Emotes coupées par le MDJ ».
+-   Chacun peut masquer les emotes sur son propre appareil (préférence
+    locale).
+-   Accessibilité : avec `prefers-reduced-motion`, pas d'envol, une pile
+    fixe qui disparaît ; le calque est ignoré des lecteurs d'écran, les
+    boutons ont un libellé (« Bravo », « Mort de rire »…).
+
+Choix réversibles (jeu d'emotes, limites, durées) : voir
+`docs/DECISIONS.md`.
+
 ## 9. Interface MDJ
 
 Panneau de contrôle permanent, sans quitter l'écran de jeu : - Pause /

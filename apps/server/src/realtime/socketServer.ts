@@ -43,6 +43,10 @@ export function createSocketServer(httpServer: HttpServer, deps: SocketServerDep
   const openSockets = new Map<string, number>();
   /** Écouteurs de connexion / déconnexion (moteur de jeu : pause auto du MDJ, etc.). */
   const presenceListeners: Array<(roomId: string, playerId: string, connected: boolean) => void> = [];
+  /** Modules qui ajoutent leurs propres événements au socket (ex. emotes). */
+  const connectionHandlers: Array<(socket: MusicoverSocket) => void> = [];
+  /** Modules prévenus à la fermeture d'une ROOM (libération de leur état en mémoire). */
+  const roomClosedListeners: Array<(roomId: string) => void> = [];
 
   async function emitPrivate(playerId: string): Promise<void> {
     io.to(playerChannel(playerId)).emit('player.private', await rooms.getPrivateState(playerId));
@@ -74,6 +78,7 @@ export function createSocketServer(httpServer: HttpServer, deps: SocketServerDep
     const { roomId, playerId } = socket.data;
     void socket.join([roomChannel(roomId), playerChannel(playerId)]);
     openSockets.set(playerId, (openSockets.get(playerId) ?? 0) + 1);
+    for (const h of connectionHandlers) h(socket);
 
     void (async () => {
       try {
@@ -150,6 +155,14 @@ export function createSocketServer(httpServer: HttpServer, deps: SocketServerDep
     presenceListeners.push(listener);
   }
 
+  function onConnection(handler: (socket: MusicoverSocket) => void): void {
+    connectionHandlers.push(handler);
+  }
+
+  function onRoomClosed(listener: (roomId: string) => void): void {
+    roomClosedListeners.push(listener);
+  }
+
   /** Révoque la session d'un joueur (exclusion) : prévient ses onglets puis les déconnecte. */
   function revoke(playerId: string): void {
     io.to(playerChannel(playerId)).emit('session.revoked', { reason: 'EXCLUDED' });
@@ -160,9 +173,10 @@ export function createSocketServer(httpServer: HttpServer, deps: SocketServerDep
   function closeRoomChannel(roomId: string): void {
     io.to(roomChannel(roomId)).emit('session.revoked', { reason: 'ROOM_CLOSED' });
     io.in(roomChannel(roomId)).disconnectSockets(true);
+    for (const l of roomClosedListeners) l(roomId);
   }
 
-  return { io, syncRoom, emitPrivate, onPresence, revoke, closeRoomChannel, close };
+  return { io, syncRoom, emitPrivate, onPresence, onConnection, onRoomClosed, revoke, closeRoomChannel, close };
 }
 
 export type SocketServer = ReturnType<typeof createSocketServer>;

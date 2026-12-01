@@ -108,3 +108,14 @@ html {
 .mc-crown-drop { animation: mc-crown-drop 0.9s 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .mc-halo { animation: mc-halo 1.8s ease-in-out infinite; }
 .mc-zoom-in { animation: mc-zoom-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+/* Emotes en direct : envol puis disparition (statique si prefers-reduced-motion, voir EmoteLayer) */
+@keyframes mc-emote-rise {
+  0% { opacity: 0; transform: translateY(12px) scale(0.6); }
+  12% { opacity: 1; transform: translateY(0) scale(1.08); }
+  20% { transform: translateY(-4vh) scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-38vh) scale(0.95); }
+}
+.mc-emote-rise { animation: mc-emote-rise 2.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.mc-emote-rise-main { animation: mc-emote-rise 2.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; }

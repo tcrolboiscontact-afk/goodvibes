@@ -1,9 +1,12 @@
 import { INTERMISSION_DURATION_MS, REVEAL_DURATION_MS, VOTING_DURATION_MS } from '@musicover/shared';
 import { useState } from 'react';
 import { api } from '../../lib/api.js';
+import { PHONE_DISPLAY, useEmotes } from '../../lib/emotes.js';
 import { useHostPlayer } from '../../lib/useHostPlayer.js';
 import type { RoomContext } from '../../pages/RoomLayout.js';
 import { Artwork } from '../Artwork.js';
+import { EmoteLayer } from '../emotes/EmoteLayer.js';
+import { EmotePicker } from '../emotes/EmotePicker.js';
 import { Notice } from '../ui.js';
 import { Ceremony } from './Ceremony.js';
 import { Countdown, useRemaining } from './Countdown.js';
@@ -26,6 +29,7 @@ export function GameView({ room }: { room: RoomContext }) {
   const { state, privateState, session, code, isHost, me, socket } = room;
   const [showBoard, setShowBoard] = useState(false);
   const hostPlayer = useHostPlayer(code, session, isHost);
+  const emotes = useEmotes(socket.socket, PHONE_DISPLAY);
   const game = state?.game;
   const remaining = useRemaining(
     game && !game.paused ? game.deadlineAt : null,
@@ -215,6 +219,11 @@ export function GameView({ room }: { room: RoomContext }) {
           Fermer la ROOM
         </button>
       )}
+
+      {/* Emotes en direct : calque d'affichage + bouton « Réagir » (espace réservé en bas de page). */}
+      <div aria-hidden className="h-16" />
+      <EmoteLayer items={emotes.items} players={state.players} variant="phone" />
+      <EmotePicker emotes={emotes} isHost={isHost} canSend={me?.status === 'CONNECTED' || me?.status === 'DISCONNECTED'} />
 
       {showBoard && (
         <div className="fixed inset-0 z-40 flex items-end bg-black/50" onClick={() => setShowBoard(false)} role="presentation">

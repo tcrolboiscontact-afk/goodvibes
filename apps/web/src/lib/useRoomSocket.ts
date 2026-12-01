@@ -20,6 +20,8 @@ export function useRoomSocket(code: string, session: StoredSession | null) {
   const [privateState, setPrivateState] = useState<PrivatePlayerState | null>(null);
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
   const socketRef = useRef<RoomSocket | null>(null);
+  /** Socket courant, en état React : permet à d'autres modules (emotes) d'y brancher leurs écouteurs. */
+  const [socket, setSocket] = useState<RoomSocket | null>(null);
 
   useEffect(() => {
     if (!session) return;
@@ -28,6 +30,7 @@ export function useRoomSocket(code: string, session: StoredSession | null) {
       transports: ['websocket', 'polling'],
     });
     socketRef.current = socket;
+    setSocket(socket);
     socket.on('connect', () => setStatus('connected'));
     socket.on('disconnect', () => setStatus('reconnecting'));
     socket.on('connect_error', (err) => {
@@ -50,6 +53,7 @@ export function useRoomSocket(code: string, session: StoredSession | null) {
     return () => {
       socket.disconnect();
       socketRef.current = null;
+      setSocket(null);
     };
   }, [code, session]);
 
@@ -94,5 +98,6 @@ export function useRoomSocket(code: string, session: StoredSession | null) {
     clockOffset,
     emitWithAck,
     socketRef,
+    socket,
   };
 }

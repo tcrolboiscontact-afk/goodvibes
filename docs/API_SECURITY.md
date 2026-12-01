@@ -103,6 +103,15 @@ choix) - `game.reveal_started` - `game.reveal_data` -
 Ne jamais diffuser l'identité du propriétaire ou les votes individuels
 avant `game.reveal_data`.
 
+Emotes en direct (01/12/2026, Socket.IO) : `emote.send` (client → serveur,
+clé validée par Zod parmi une liste fermée), `emote.shown` (diffusé à la
+ROOM : identifiant, joueur, clé), `emote.toggle` (MDJ seulement,
+journalisé dans `room_events` sous `emotes.toggled`), `emote.config`
+(état activé/coupé, envoyé à la connexion et à chaque changement).
+Le serveur applique seul l'anti-flood (seau à jetons par joueur et par
+ROOM) et n'accepte une emote que pendant une partie. Rien n'est stocké
+en base : état en mémoire, libéré à la fermeture de la ROOM.
+
 ## 5. Confidentialité des votes et du propriétaire
 
 -   Les requêtes joueur ne doivent pas permettre d'énumérer les morceaux
