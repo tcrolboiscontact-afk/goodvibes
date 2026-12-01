@@ -12,7 +12,7 @@ export function NewAchievements({ keys }: { keys: readonly string[] }) {
   return (
     <section className="mc-pop flex flex-col gap-2 rounded-2xl border border-amber-400/50 bg-amber-400/10 p-4" aria-live="polite">
       <h2 className="text-sm font-semibold">
-        🏅 {defs.length > 1 ? `${defs.length} succès débloqués !` : 'Succès débloqué !'}
+        {defs.length > 1 ? `${defs.length} succès débloqués !` : 'Succès débloqué !'}
       </h2>
       <ul className="flex flex-col gap-2">
         {defs.map((d) => {

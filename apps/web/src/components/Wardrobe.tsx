@@ -125,7 +125,7 @@ export function Wardrobe({ nickname, onEquipped }: Props) {
                 {owned ? <StyledName nickname={nickname} effect={c.key} /> : nickname}
               </span>
             )}
-            <span className="shrink-0 text-xs text-muted">{active ? 'Équipé ✓' : owned ? RARITY_LABEL[c.rarity] : '🔒'}</span>
+            <span className="shrink-0 text-xs text-muted">{active ? 'Équipé' : owned ? RARITY_LABEL[c.rarity] : 'Verrouillé'}</span>
           </span>
           <span className="text-xs text-muted">
             {c.kind === 'nameEffect' && `${c.label} · `}
@@ -180,10 +180,9 @@ export function Wardrobe({ nickname, onEquipped }: Props) {
             const done = !!p?.unlockedAt;
             const ratio = p ? p.current / p.target : 0;
             return (
-              <li key={a.key} className={`flex flex-col gap-1 ${done ? '' : 'opacity-80'}`}>
+              <li key={a.key} className={`flex flex-col gap-1 ${done ? '' : 'opacity-70'}`}>
                 <span className="flex items-baseline justify-between gap-2">
                   <span className="text-sm font-medium">
-                    {done ? '🏅 ' : ''}
                     {a.name}
                   </span>
                   <span className="shrink-0 text-xs tabular-nums text-muted">
