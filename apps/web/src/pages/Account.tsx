@@ -6,6 +6,7 @@ import { AccountStatsPanel } from '../components/AccountStatsPanel.js';
 import { Avatar } from '../components/Avatar.js';
 import { PhotoCropper } from '../components/PhotoCropper.js';
 import { Button, Card, Notice, Screen, TextField, Title } from '../components/ui.js';
+import { GoogleSignIn, LegalLinks } from '../components/GoogleSignIn.js';
 import { accountApi, useAccount } from '../lib/account.js';
 import { errorMessage } from '../lib/api.js';
 
@@ -61,9 +62,13 @@ export function AccountPage() {
             profil public. En invité, rien n’est conservé.
           </p>
           {googleEnabled ? (
-            <a href="/api/auth/google" className="flex min-h-12 items-center justify-center rounded-xl bg-fg font-medium text-bg">
-              Se connecter avec Google
-            </a>
+            <>
+              <GoogleSignIn />
+              <p className="text-xs text-muted">
+                Pas encore de compte ? Il est créé à ta première connexion. En continuant, tu acceptes les conditions
+                d’utilisation et la politique de confidentialité.
+              </p>
+            </>
           ) : (
             <Notice>La connexion Google n’est pas encore activée sur ce serveur.</Notice>
           )}
@@ -71,6 +76,7 @@ export function AccountPage() {
         <Link to="/" className="text-sm text-muted underline">
           Retour à l’accueil (jouer en invité)
         </Link>
+        <LegalLinks />
       </Screen>
     );
   }
@@ -162,6 +168,7 @@ export function AccountPage() {
       <Link to="/" className="text-sm text-muted underline">
         Retour à l’accueil
       </Link>
+      <LegalLinks />
     </Screen>
   );
 }

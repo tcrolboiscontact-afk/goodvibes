@@ -27,3 +27,9 @@ comportement par défaut (PROPOSITION) en attendant ; voir aussi
 14. Révélation : 8 s puis 20 s de transition, OK ? Ou la révélation fait-elle partie des 20 s ?
 15. ~~Vote écourté ?~~ Réglé : 2 s dès que tous les joueurs connectés ont voté (validé le 30/11).
 16. Relancer une manche efface les votes de cette manche. OK ?
+
+## Accueil et pages légales (01/12/2026)
+
+17. CGU / confidentialité : nom de l'éditeur et e-mail de contact à fournir (champs entre crochets dans `apps/web/src/lib/legal.ts`). Textes à faire relire : ce n'est pas un avis juridique.
+18. Âge minimum pour créer un compte : 15 ans (majorité numérique en France) proposé. OK ?
+19. Sans Google activé, l'accueil affiche « Mode invité » à la place des boutons de compte. OK, ou préférer un bouton grisé « bientôt » ?

@@ -103,6 +103,38 @@ describe('comptes Google (VALIDÉ 30/11)', () => {
     expect(await db.select().from(users)).toHaveLength(1);
   });
 
+  it('invitation : ?room=CODE ramène dans la ROOM après Google ; valeur douteuse ignorée', async () => {
+    const start = await app.inject({ method: 'GET', url: '/api/auth/google?room=abc234' });
+    const oauth = cookieValue(start, 'mc_oauth')!;
+    expect(oauth).toBe('etat-123.verifier-abc.ABC234');
+    const cb = await app.inject({
+      method: 'GET',
+      url: '/api/auth/google/callback?code=bon-code&state=etat-123',
+      cookies: { mc_oauth: oauth },
+    });
+    expect(cb.headers.location).toBe('/r/ABC234');
+    expect(cookieValue(cb, 'mc_session')).toBeTruthy();
+
+    const failed = await app.inject({
+      method: 'GET',
+      url: '/api/auth/google/callback?code=bon-code&state=autre',
+      cookies: { mc_oauth: oauth },
+    });
+    expect(failed.headers.location).toBe('/r/ABC234?erreur=connexion');
+
+    // Pas de redirection ouverte : tout ce qui n'est pas un code de ROOM valide est ignoré.
+    for (const room of ['https://evil.test', '//evil.test', 'ABC23', 'ABC2340']) {
+      const res = await app.inject({ method: 'GET', url: `/api/auth/google?room=${encodeURIComponent(room)}` });
+      expect(cookieValue(res, 'mc_oauth')).toBe('etat-123.verifier-abc');
+    }
+    const forged = await app.inject({
+      method: 'GET',
+      url: '/api/auth/google/callback?code=bon-code&state=etat-123',
+      cookies: { mc_oauth: 'etat-123.verifier-abc.evil.test' },
+    });
+    expect(forged.headers.location).toBe('/compte');
+  });
+
   it('échec Google : aucun compte créé', async () => {
     const res = await app.inject({
       method: 'GET',

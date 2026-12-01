@@ -26,6 +26,24 @@
 Palette finale : À DÉFINIR. Éviter de figer les couleurs avant une
 première maquette.
 
+## 2 bis. Accueil, invitation et pages légales (demande de Tim, 01/12/2026)
+
+-   Accueil (`/`) : barre du compte en haut (« Mon compte » si connecté ;
+    « Se connecter » et « Créer un compte » si Google est activé ; sinon
+    « Mode invité »), gros bouton rond central « Jouer » qui ouvre deux
+    onglets Rejoindre (code) / Créer une ROOM (pseudo), puis le but, le
+    déroulé en 5 étapes, les points, les modes (Basique, +18, Malicieux,
+    affichage), invité ou compte, liens légaux.
+-   Invitation (`/r/CODE`, QR code ou lien) : « Entrer en invité » ; si
+    Google est activé côté serveur et que le joueur n'est pas connecté,
+    bouton « Continuer avec Google » qui le ramène sur l'invitation ;
+    sinon rien n'est affiché. Connecté : pseudo, photo et accessoires du
+    compte repris.
+-   Pages `/CGU` et `/confidentialites` (textes de travail, pas un avis
+    juridique ; nom de l'éditeur et e-mail de contact à compléter dans
+    `apps/web/src/lib/legal.ts`). Liées depuis l'accueil, l'invitation et
+    « Mon compte ».
+
 ## 3. Écrans joueur
 
 1.  Rejoindre une ROOM.

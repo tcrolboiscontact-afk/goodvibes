@@ -1,4 +1,4 @@
-import { PHOTO_MAX_BYTES, compositionBodySchema, updateProfileBodySchema } from '@musicover/shared';
+import { PHOTO_MAX_BYTES, compositionBodySchema, isValidRoomCode, normalizeRoomCode, updateProfileBodySchema } from '@musicover/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Db } from '../db/types.js';
@@ -47,19 +47,28 @@ export async function registerAccountRoutes(app: FastifyInstance, deps: AccountR
 
   app.get('/api/auth/config', async () => ({ google: deps.google !== null }));
 
-  app.get('/api/auth/google', { config: authLimit }, async (_req, reply) => {
+  /**
+   * ?room=CODE : connexion lancée depuis une invitation (QR code / lien) ; après Google, le
+   * joueur revient sur /r/CODE. Seul un code de ROOM valide est accepté (pas de redirection ouverte).
+   */
+  app.get('/api/auth/google', { config: authLimit }, async (req, reply) => {
     if (!deps.google) throw new DomainError('NOT_FOUND', 'Connexion Google non configurée.');
+    const rawRoom = (req.query as { room?: unknown }).room;
+    const room = typeof rawRoom === 'string' ? normalizeRoomCode(rawRoom) : '';
     const { url, state, codeVerifier } = deps.google.start();
-    reply.setCookie(OAUTH_COOKIE, `${state}.${codeVerifier}`, { ...cookieBase, path: '/api/auth', maxAge: 600 });
+    const value = isValidRoomCode(room) ? `${state}.${codeVerifier}.${room}` : `${state}.${codeVerifier}`;
+    reply.setCookie(OAUTH_COOKIE, value, { ...cookieBase, path: '/api/auth', maxAge: 600 });
     return reply.redirect(url);
   });
 
   app.get('/api/auth/google/callback', { config: authLimit }, async (req, reply: FastifyReply) => {
-    const fail = () => reply.clearCookie(OAUTH_COOKIE, { path: '/api/auth' }).redirect('/compte?erreur=connexion');
+    const stored = req.cookies[OAUTH_COOKIE];
+    const [state, verifier, rawRoom] = stored?.split('.') ?? [];
+    const room = rawRoom && isValidRoomCode(rawRoom) ? rawRoom : null;
+    const fail = () =>
+      reply.clearCookie(OAUTH_COOKIE, { path: '/api/auth' }).redirect(room ? `/r/${room}?erreur=connexion` : '/compte?erreur=connexion');
     if (!deps.google) return fail();
     const q = z.object({ code: z.string().min(1).max(2000), state: z.string().min(1).max(200) }).safeParse(req.query);
-    const stored = req.cookies[OAUTH_COOKIE];
-    const [state, verifier] = stored?.split('.') ?? [];
     if (!q.success || !state || !verifier || state !== q.data.state) return fail();
     try {
       const identity = await deps.google.exchange(q.data.code, verifier);
@@ -67,7 +76,7 @@ export async function registerAccountRoutes(app: FastifyInstance, deps: AccountR
       const session = await accounts.createSession(user.id);
       reply.clearCookie(OAUTH_COOKIE, { path: '/api/auth' });
       reply.setCookie(SESSION_COOKIE, session.token, { ...cookieBase, expires: session.expiresAt });
-      return reply.redirect('/compte');
+      return reply.redirect(room ? `/r/${room}` : '/compte');
     } catch {
       return fail();
     }

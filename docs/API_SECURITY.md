@@ -34,6 +34,12 @@
     de ROOM.
 -   Le jeton de reconnexion de ROOM est inchangé (un compte ne remplace
     pas la session de ROOM).
+-   Connexion depuis une invitation (demande de Tim, 01/12/2026) :
+    `GET /api/auth/google?room=CODE`. Le code est normalisé et validé
+    (6 caractères de l'alphabet des ROOM), puis gardé dans le cookie OAuth
+    (`état.vérificateur.CODE`). Au retour, succès → `/r/CODE`, échec →
+    `/r/CODE?erreur=connexion`. Toute autre valeur est ignorée (retour sur
+    `/compte`) : pas de redirection ouverte.
 
 ## 2. Authentification temporaire
 
