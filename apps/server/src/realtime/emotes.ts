@@ -8,6 +8,7 @@ import {
   fullBucket,
   isBaseEmote,
   rewardIds,
+  SHOP_EMOTES,
   takeToken,
   type AckResponse,
   type EmoteAck,
@@ -20,6 +21,7 @@ import { randomUUID } from 'node:crypto';
 import { players, roomEvents, rooms, userAchievements, userCosmetics } from '../db/schema.js';
 import type { Db } from '../db/types.js';
 import { roomChannel, type SocketServer } from './socketServer.js';
+import { isCreator } from '../accounts/creators.js';
 
 /**
  * Emotes en direct (demande de Tim, 01/12/2026).
@@ -76,7 +78,9 @@ export function attachEmotes({ db, sockets, log, now = () => new Date() }: Emote
       .where(and(eq(players.id, playerId), eq(players.roomId, roomId)))
       .limit(1);
     const keys = new Set<string>();
-    if (p?.userId) {
+    if (p?.userId && (await isCreator(db, p.userId))) {
+      for (const e of SHOP_EMOTES) keys.add(e.key);
+    } else if (p?.userId) {
       const [bought, unlocked] = await Promise.all([
         db.select({ key: userCosmetics.key }).from(userCosmetics).where(and(eq(userCosmetics.userId, p.userId), eq(userCosmetics.kind, 'emote'))),
         db.select({ key: userAchievements.achievementKey }).from(userAchievements).where(eq(userAchievements.userId, p.userId)),

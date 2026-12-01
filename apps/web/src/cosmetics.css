@@ -546,3 +546,179 @@
     linear-gradient(var(--color-bg), var(--color-bg)) padding-box,
     linear-gradient(135deg, #67e8f9, #a78bfa, #f0abfc, #fde68a) border-box;
 }
+
+/* ---------- Créateurs (cachés, demande de Tim, 01/12/2026) ---------- */
+@keyframes mc-lava {
+  from { background-position: 0% 50%; }
+  to { background-position: 200% 50%; }
+}
+@keyframes mc-ember {
+  0% { transform: translate(0, 0) scale(1); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translate(calc((var(--i) - 2) * 3px), -1.1em) scale(0.3); opacity: 0; }
+}
+.mc-fx-creator-wrap {
+  position: relative;
+  display: inline-block;
+}
+.mc-fx-creator {
+  font-weight: 800;
+  background-image: linear-gradient(90deg, #7f1d1d, #dc2626, #ff5a36, #ffd0b0, #ff5a36, #dc2626, #7f1d1d);
+  background-size: 200% 100%;
+  animation: mc-lava 2.2s linear infinite;
+  filter: drop-shadow(0 0 4px rgb(220 38 38 / 0.65));
+}
+.mc-fx-embers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.mc-fx-embers > i {
+  position: absolute;
+  bottom: 10%;
+  left: calc(10% + var(--i) * 19%);
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #ff7a45;
+  animation: mc-ember 1.6s ease-out infinite;
+  animation-delay: calc(var(--i) * -0.33s);
+}
+.mc-title.mc-title-creator {
+  border: 1px solid #fca5a5;
+  background: linear-gradient(90deg, #450a0a, #b91c1c, #ef4444, #f97316, #b91c1c, #450a0a);
+  background-size: 300% 100%;
+  color: #fff;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
+  filter: drop-shadow(0 0 5px rgb(239 68 68 / 0.6));
+  animation: mc-fx-pan 3s linear infinite;
+}
+.mc-title.mc-title-creator::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, rgb(255 237 213 / 0.8), transparent);
+  animation: mc-title-shine 1.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* ---------- Surcouche selon la rareté (épique, légendaire) ---------- */
+/* Bannières : reflet qui traverse (épique+), paillettes (légendaire+). */
+@keyframes mc-sweep {
+  0%, 55% { transform: translateX(-120%) skewX(-20deg); }
+  100% { transform: translateX(320%) skewX(-20deg); }
+}
+.mc-b-shine {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 35%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.28), transparent);
+  animation: mc-sweep 3.6s ease-in-out infinite;
+}
+.mc-b-glitter {
+  inset: 0;
+  background-image:
+    radial-gradient(1.6px 1.6px at 15% 30%, #fff, transparent),
+    radial-gradient(1.2px 1.2px at 40% 75%, #fef3c7, transparent),
+    radial-gradient(1.8px 1.8px at 68% 22%, #fff, transparent),
+    radial-gradient(1.2px 1.2px at 88% 66%, #e0f2fe, transparent);
+  background-size: 110px 56px;
+  animation: mc-twinkle 1.4s ease-in-out infinite;
+}
+/* Contours : halo qui respire (épique+), traînée de comète (orbite), braises (brasier). */
+.mc-f-aura {
+  inset: -24%;
+  background: radial-gradient(closest-side, transparent 58%, color-mix(in srgb, var(--c2) 75%, transparent) 70%, transparent);
+  animation-duration: 1.6s;
+}
+.mc-f-trail {
+  inset: 12%;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 70%, color-mix(in srgb, var(--c1) 80%, transparent) 100%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+}
+@keyframes mc-f-ember {
+  0% { transform: translate(-50%, 0) scale(1); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translate(calc(-50% + (var(--i) - 2.5) * 6px), -70%) scale(0.2); opacity: 0; }
+}
+.mc-f-embers {
+  inset: -10%;
+  border-radius: 0 !important;
+}
+.mc-f-embers > i {
+  position: absolute;
+  top: 12%;
+  left: calc(15% + var(--i) * 14%);
+  width: 6%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #fff7c2, var(--c3) 50%, transparent);
+  animation: mc-f-ember 1.4s ease-out infinite;
+  animation-delay: calc(var(--i) * -0.23s);
+}
+/* Emotes : onde lumineuse à l'envoi (épique+). */
+@keyframes mc-emo-halo {
+  0% { transform: scale(0.3); opacity: 0.9; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+.mc-emo-halo {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, transparent 55%, rgb(255 255 255 / 0.8) 68%, rgb(167 139 250 / 0.5) 80%, transparent);
+  animation: mc-emo-halo 0.9s ease-out 2;
+}
+.mc-emo-loop .mc-emo-halo {
+  animation-iteration-count: infinite;
+  animation-duration: 1.8s;
+}
+/* Podiums : faisceaux qui balaient (épique+), nuages d'orage (éclairs). */
+@keyframes mc-beam-left {
+  0%, 100% { transform: rotate(-28deg); }
+  50% { transform: rotate(8deg); }
+}
+@keyframes mc-beam-right {
+  0%, 100% { transform: rotate(28deg); }
+  50% { transform: rotate(-8deg); }
+}
+.mc-p-beam {
+  top: auto !important;
+  bottom: -5%;
+  width: 34vmin;
+  height: 120%;
+  margin-left: -17vmin;
+  transform-origin: 50% 100%;
+  clip-path: polygon(44% 100%, 56% 100%, 100% 0, 0 0);
+  will-change: transform;
+}
+.mc-p-beam-l {
+  left: 22% !important;
+  background: linear-gradient(0deg, color-mix(in srgb, var(--c1) 55%, transparent), transparent 85%);
+  animation: mc-beam-left 3.2s ease-in-out infinite;
+}
+.mc-p-beam-r {
+  left: 78% !important;
+  background: linear-gradient(0deg, color-mix(in srgb, var(--c2) 55%, transparent), transparent 85%);
+  animation: mc-beam-right 2.8s ease-in-out infinite;
+}
+@keyframes mc-clouds {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.mc-p-clouds {
+  left: 0 !important;
+  top: 0 !important;
+  width: 200%;
+  height: 40%;
+  background:
+    radial-gradient(ellipse 18% 60% at 10% 10%, rgb(30 27 75 / 0.95), transparent),
+    radial-gradient(ellipse 22% 70% at 32% 0%, rgb(49 46 129 / 0.9), transparent),
+    radial-gradient(ellipse 18% 60% at 55% 15%, rgb(30 27 75 / 0.95), transparent),
+    radial-gradient(ellipse 20% 70% at 80% 0%, rgb(49 46 129 / 0.9), transparent);
+  animation: mc-clouds 14s linear infinite;
+}

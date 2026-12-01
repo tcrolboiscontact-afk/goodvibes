@@ -44,3 +44,4 @@ comportement par défaut (PROPOSITION) en attendant ; voir aussi
 22. Gains et prix proposés (`packages/shared/src/shop/economy.ts`) : partie 20 dorés + 3 par bonne réponse + 30/20/10 pour le podium, 1 diamant par victoire, plafond 400 dorés et 3 diamants par 24 h ; prix 150 / 400 / 1 000 dorés, 25 et 60 diamants. À ajuster.
 23. Conversion dorés vers diamants : aucune pour l'instant. En veux-tu une ?
 24. Les invités ne gagnent rien. OK ?
+25. (Réglé) Comptes Créateur : plus aucun script SQL à lancer, le serveur reconnaît les deux codes amis tout seul. Pour en ajouter un, il suffit de l'ajouter dans `apps/server/src/accounts/creators.ts`.

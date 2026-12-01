@@ -31,6 +31,7 @@ banner({ key: 'plage', label: 'Plage', rarity: 'rare', preset: 'gradient', color
 - `colors` : 2 à 5 couleurs (format `#rrggbb`). Le rendu choisit où les mettre.
 - `description` : une phrase courte.
 - `forSale: false` : exclusivité, ne s'achète pas (à réserver aux succès).
+- `hidden: true` : cosmétique caché, absent de la boutique de ceux qui ne l'ont pas (ex. le titre « Créateur », donné d'office aux comptes Créateur).
 - `price: { currency: 'diamond', amount: 99 }` : prix particulier.
 - `asset: 'banners/plage.webp'` : ton image (rendu `image`).
 

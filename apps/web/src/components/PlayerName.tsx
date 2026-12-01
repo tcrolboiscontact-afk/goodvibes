@@ -25,6 +25,19 @@ export function StyledName({ nickname, effect }: { nickname: string; effect: str
       </span>
     );
   }
+  if (fx.key === 'creator') {
+    // Créateurs : lave en fusion et braises qui montent (transform/opacity seulement).
+    return (
+      <span className="mc-fx-creator-wrap">
+        <span className="mc-fx mc-fx-creator mc-fx-clip">{nickname}</span>
+        <span aria-hidden className="mc-fx-embers">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <i key={i} style={{ '--i': i } as CSSProperties} />
+          ))}
+        </span>
+      </span>
+    );
+  }
   return <span className={`mc-fx mc-fx-${fx.key} ${CLIPPED.has(fx.key) ? 'mc-fx-clip' : ''}`}>{nickname}</span>;
 }
 
@@ -39,7 +52,10 @@ export function TitleTag({ titleKey, size = 'xs' }: { titleKey: string | null | 
   const t = findTitle(titleKey);
   if (!t) return null;
   return (
-    <span className={`mc-title mc-title-${t.rarity} ${SIZES[size]}`} title={`Titre ${RARITY_LABEL[t.rarity].toLowerCase()}`}>
+    <span
+      className={`mc-title mc-title-${t.rarity} ${t.key === 'creator' ? 'mc-title-creator' : ''} ${SIZES[size]}`}
+      title={t.key === 'creator' ? 'Créateur du jeu' : `Titre ${RARITY_LABEL[t.rarity].toLowerCase()}`}
+    >
       {t.label}
     </span>
   );

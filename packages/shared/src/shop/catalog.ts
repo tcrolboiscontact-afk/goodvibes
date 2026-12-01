@@ -35,6 +35,8 @@ interface VisualBase {
   asset?: string;
   glyph?: number[];
   forSale?: boolean;
+  /** Caché : n'apparaît qu'à ceux qui le possèdent. */
+  hidden?: boolean;
   price?: Price;
 }
 

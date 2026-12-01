@@ -1,14 +1,17 @@
 import {
+  COSMETIC_KINDS,
   CURRENCY_LABEL,
   EQUIPPABLE_KINDS,
   KIND_LABEL,
   RARITY_LABEL,
   achievementFor,
   cosmeticId,
-  cosmeticsOf,
   findPodium,
   formatAmount,
   priceOf,
+  RARITIES,
+  rarityRank,
+  visibleCosmetics,
   type AccountAchievements,
   type AnyCosmetic,
   type CompositionItem,
@@ -35,6 +38,8 @@ import { EmoteArt } from './EmoteArt.js';
 const PodiumEffect = lazy(() => import('./PodiumEffect.js'));
 
 const KINDS: CosmeticKind[] = ['banner', 'frame', 'podium', 'emote', 'nameEffect', 'title'];
+type KindFilter = CosmeticKind | 'all';
+type OwnFilter = 'all' | 'mine' | 'forSale' | 'locked';
 
 const RARITY_RING: Record<Rarity, string> = {
   common: 'border-line',
@@ -82,7 +87,7 @@ function CheckIcon({ size = 14 }: { size?: number }) {
 }
 
 /** Badge d'état, toujours dans le coin : possédé (coche), à vendre (étiquette de prix), verrouillé (cadenas). */
-function StatusBadge({ status }: { status: Status }) {
+function StatusBadge({ status, friend }: { status: Status; friend?: boolean }) {
   const base = 'absolute top-2 right-2 z-10 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold shadow';
   if (status.kind === 'equipped')
     return (
@@ -93,7 +98,13 @@ function StatusBadge({ status }: { status: Status }) {
   if (status.kind === 'owned')
     return (
       <span className={`${base} bg-success text-white dark:text-black`}>
-        <CheckIcon /> À toi
+        <CheckIcon /> {friend ? 'Débloqué' : 'À toi'}
+      </span>
+    );
+  if (friend)
+    return (
+      <span className={`${base} bg-black/75 text-white`}>
+        <PadlockIcon /> Pas encore
       </span>
     );
   if (status.kind === 'forSale')
@@ -145,7 +156,21 @@ function Preview({ c, me, big = false }: { c: AnyCosmetic; me: Me; big?: boolean
   }
 }
 
-function ItemCard({ c, me, status, onOpen }: { c: AnyCosmetic; me: Me; status: Status; onOpen: () => void }) {
+function ItemCard({
+  c,
+  me,
+  status,
+  onOpen,
+  showKind,
+  friend,
+}: {
+  c: AnyCosmetic;
+  me: Me;
+  status: Status;
+  onOpen: () => void;
+  showKind: boolean;
+  friend?: boolean;
+}) {
   const [ref, visible] = useInView<HTMLButtonElement>();
   const mine = status.kind === 'equipped' || status.kind === 'owned';
   return (
@@ -168,7 +193,7 @@ function ItemCard({ c, me, status, onOpen }: { c: AnyCosmetic; me: Me; status: S
           status.kind === 'equipped' ? 'ring-2 ring-accent' : ''
         }`}
       >
-        <StatusBadge status={status} />
+        <StatusBadge status={status} friend={friend} />
         <span className={`flex h-24 items-center justify-center overflow-hidden px-2 ${c.kind === 'podium' ? 'p-2' : ''}`}>
           <Preview c={c} me={me} />
         </span>
@@ -177,7 +202,10 @@ function ItemCard({ c, me, status, onOpen }: { c: AnyCosmetic; me: Me; status: S
             {!mine && <span className="text-muted">{status.kind === 'locked' ? <PadlockIcon size={12} /> : null}</span>}
             {c.label}
           </span>
-          <span className={`text-xs font-medium ${RARITY_TEXT[c.rarity]}`}>{RARITY_LABEL[c.rarity]}</span>
+          <span className={`text-xs font-medium ${RARITY_TEXT[c.rarity]}`}>
+            {RARITY_LABEL[c.rarity]}
+            {showKind && <span className="text-muted"> · {KIND_LABEL[c.kind].one}</span>}
+          </span>
         </span>
       </button>
     </li>
@@ -213,32 +241,46 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
   );
 }
 
+/** Collection d'un ami, en lecture seule. */
+export interface FriendCollection {
+  owned: string[];
+  equipped: EquippedCosmetics;
+  achievements: AccountAchievements;
+}
+
 interface Props {
   me: Me;
   /** Appelé après un changement d'équipement (rafraîchit l'en-tête du compte). */
   onEquipped?: () => void;
+  /** Profil d'un ami : sa collection, sans achat ni équipement. */
+  friend?: FriendCollection;
 }
+
+const selectClass = 'min-h-10 rounded-full border border-line bg-bg px-3 text-sm';
 
 /**
  * Style et boutique (demande de Tim, 01/12/2026) : tous les cosmétiques sont visibles, même ceux
  * qu'on n'a pas, avec un aperçu sur son propre profil. Un badge distingue ce qui est à toi (coche),
  * ce qui s'achète (prix) et ce qui se gagne par un succès (cadenas). Le serveur fixe prix et soldes.
  */
-export default function StyleShop({ me, onEquipped }: Props) {
-  const shop = useShop();
-  const [achievements, setAchievements] = useState<AccountAchievements | null>(null);
-  const [kind, setKind] = useState<CosmeticKind>('banner');
+export default function StyleShop({ me, onEquipped, friend }: Props) {
+  const shop = useShop(!friend);
+  const [achievements, setAchievements] = useState<AccountAchievements | null>(friend?.achievements ?? null);
+  const [kind, setKind] = useState<KindFilter>('all');
+  const [rarity, setRarity] = useState<'all' | (typeof RARITIES)[number]>('all');
+  const [own, setOwn] = useState<OwnFilter>(friend ? 'mine' : 'all');
+  const [rarestFirst, setRarestFirst] = useState(true);
   const [open, setOpen] = useState<AnyCosmetic | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [replay, setReplay] = useState(0);
 
   useEffect(() => {
-    accountApi.achievements().then(setAchievements, () => setAchievements(null));
-  }, []);
+    if (!friend) accountApi.achievements().then(setAchievements, () => setAchievements(null));
+  }, [friend]);
 
-  if (shop.loading && !shop.state) return <Notice>Chargement de la boutique…</Notice>;
-  if (!shop.state)
+  if (!friend && shop.loading && !shop.state) return <Notice>Chargement de la boutique…</Notice>;
+  if (!friend && !shop.state)
     return (
       <Notice tone="error">
         {shop.error ?? 'Boutique indisponible.'}{' '}
@@ -248,7 +290,9 @@ export default function StyleShop({ me, onEquipped }: Props) {
       </Notice>
     );
 
-  const state: ShopState = shop.state;
+  const state: ShopState = friend
+    ? { wallet: { gold: 0, diamond: 0 }, owned: friend.owned, equipped: friend.equipped, daily: { earned: { gold: 0, diamond: 0 }, cap: { gold: 0, diamond: 0 } } }
+    : shop.state!;
   const owned = new Set(state.owned);
   const { equipped, wallet } = state;
   const progress = new Map(achievements?.achievements.map((a) => [a.key, a]) ?? []);
@@ -297,8 +341,19 @@ export default function StyleShop({ me, onEquipped }: Props) {
     }
   }
 
-  const items = cosmeticsOf(kind);
-  const ownedCount = items.filter((c) => owned.has(cosmeticId(c.kind, c.key))).length;
+  // Filtres : catégorie, rareté, possession ; tri par rareté (les plus rares d'abord par défaut).
+  const pool = kind === 'all' ? COSMETIC_KINDS.flatMap((k) => visibleCosmetics(k, owned)) : visibleCosmetics(kind, owned);
+  const items = pool
+    .filter((c) => rarity === 'all' || c.rarity === rarity)
+    .filter((c) => {
+      if (own === 'all') return true;
+      const st = statusOf(c).kind;
+      return own === 'mine' ? st === 'owned' || st === 'equipped' : st === own;
+    })
+    .map((c, i) => ({ c, i }))
+    .sort((a, b) => (rarestFirst ? -1 : 1) * (rarityRank(a.c.rarity) - rarityRank(b.c.rarity)) || a.i - b.i)
+    .map((x) => x.c);
+  const ownedCount = pool.filter((c) => owned.has(cosmeticId(c.kind, c.key))).length;
   const status = open ? statusOf(open) : null;
   const missing =
     status?.kind === 'forSale' ? Math.max(0, status.price.amount - wallet[status.price.currency]) : 0;
@@ -307,19 +362,27 @@ export default function StyleShop({ me, onEquipped }: Props) {
     <Card className="flex min-w-0 flex-col gap-4 lg:col-span-2">
       <div id="garde-robe" className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h2 className="text-sm font-medium">Style et boutique</h2>
-          <p className="text-xs text-muted">Ton style en partie, visible par tous les joueurs. Touche un cosmétique pour l’essayer.</p>
+          <h2 className="text-sm font-medium">{friend ? 'Collection' : 'Style et boutique'}</h2>
+          <p className="text-xs text-muted">
+            {friend
+              ? `${ownedCount} cosmétiques débloqués. Touche-en un pour le voir en grand.`
+              : 'Ton style en partie, visible par tous les joueurs. Touche un cosmétique pour l’essayer.'}
+          </p>
         </div>
-        <div className="flex items-center gap-3 rounded-xl bg-bg px-3 py-2 text-base font-semibold" aria-label="Mes Disques">
-          <Amount price={{ currency: 'gold', amount: wallet.gold }} size={20} />
-          <Amount price={{ currency: 'diamond', amount: wallet.diamond }} size={20} />
-        </div>
+        {!friend && (
+          <div className="flex items-center gap-3 rounded-xl bg-bg px-3 py-2 text-base font-semibold" aria-label="Mes Disques">
+            <Amount price={{ currency: 'gold', amount: wallet.gold }} size={20} />
+            <Amount price={{ currency: 'diamond', amount: wallet.diamond }} size={20} />
+          </div>
+        )}
       </div>
-      <p className="-mt-2 text-xs text-muted">
-        Gagnés en partie aujourd’hui : {formatAmount(state.daily.earned.gold)} / {formatAmount(state.daily.cap.gold)}{' '}
-        <CurrencyIcon currency="gold" size={12} /> · {state.daily.earned.diamond} / {state.daily.cap.diamond}{' '}
-        <CurrencyIcon currency="diamond" size={12} />. Les succès rapportent en plus.
-      </p>
+      {!friend && (
+        <p className="-mt-2 text-xs text-muted">
+          Gagnés en partie aujourd’hui : {formatAmount(state.daily.earned.gold)} / {formatAmount(state.daily.cap.gold)}{' '}
+          <CurrencyIcon currency="gold" size={12} /> · {state.daily.earned.diamond} / {state.daily.cap.diamond}{' '}
+          <CurrencyIcon currency="diamond" size={12} />. Les succès rapportent en plus.
+        </p>
+      )}
 
       {/* Carte de joueur avec tout ce qui est équipé. */}
       <BannerRow bannerKey={equipped.banner} className="flex min-h-20 items-center gap-3 rounded-xl bg-bg px-3 py-3">
@@ -334,7 +397,7 @@ export default function StyleShop({ me, onEquipped }: Props) {
       {message && <Notice>{message}</Notice>}
 
       <div className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto px-1" role="tablist" aria-label="Catégories de cosmétiques">
-        {KINDS.map((k) => (
+        {(['all', ...KINDS] as KindFilter[]).map((k) => (
           <button
             key={k}
             type="button"
@@ -345,19 +408,47 @@ export default function StyleShop({ me, onEquipped }: Props) {
               kind === k ? 'bg-fg text-bg' : 'border border-line text-muted hover:text-fg'
             }`}
           >
-            {KIND_LABEL[k].many}
+            {k === 'all' ? 'Tout' : KIND_LABEL[k].many}
           </button>
         ))}
       </div>
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtres">
+        <select className={selectClass} value={rarity} onChange={(e) => setRarity(e.target.value as typeof rarity)} aria-label="Rareté">
+          <option value="all">Toutes les raretés</option>
+          {RARITIES.map((r) => (
+            <option key={r} value={r}>
+              {RARITY_LABEL[r]}
+            </option>
+          ))}
+        </select>
+        <select className={selectClass} value={own} onChange={(e) => setOwn(e.target.value as OwnFilter)} aria-label="Possession">
+          <option value="all">{friend ? 'Tout le catalogue' : 'Tout'}</option>
+          <option value="mine">{friend ? 'Débloqués' : 'À moi'}</option>
+          {!friend && <option value="forSale">À acheter</option>}
+          {!friend && <option value="locked">Succès à débloquer</option>}
+        </select>
+        <button type="button" className={`${selectClass} font-medium`} onClick={() => setRarestFirst((v) => !v)} aria-pressed={rarestFirst}>
+          {rarestFirst ? 'Plus rares d’abord' : 'Plus communs d’abord'}
+        </button>
+      </div>
       <p className="text-xs text-muted">
-        {ownedCount} / {items.length} à toi
-        {kind === 'emote' ? ' · tes emotes s’ajoutent au bouton Réagir en partie' : ''}
-        {kind === 'podium' ? ' · jouée quand tu es champion' : ''}
+        {items.length} affichés · {ownedCount} / {pool.length} {friend ? 'débloqués' : 'à toi'}
+        {!friend && kind === 'emote' ? ' · tes emotes s’ajoutent au bouton Réagir en partie' : ''}
+        {kind === 'podium' ? ' · jouée quand on est champion' : ''}
       </p>
 
+      {items.length === 0 && <p className="py-6 text-center text-sm text-muted">Rien avec ces filtres.</p>}
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
         {items.map((c) => (
-          <ItemCard key={c.key} c={c} me={me} status={statusOf(c)} onOpen={() => (setOpen(c), setReplay((n) => n + 1))} />
+          <ItemCard
+            key={`${c.kind}:${c.key}`}
+            c={c}
+            me={me}
+            status={statusOf(c)}
+            showKind={kind === 'all'}
+            friend={!!friend}
+            onOpen={() => (setOpen(c), setReplay((n) => n + 1))}
+          />
         ))}
       </ul>
 
@@ -396,7 +487,12 @@ export default function StyleShop({ me, onEquipped }: Props) {
             </button>
           )}
 
-          {(status.kind === 'owned' || status.kind === 'equipped') &&
+          {friend && (
+            <p className="text-sm text-muted">
+              {status.kind === 'equipped' ? 'Équipé en ce moment.' : status.kind === 'owned' ? 'Débloqué.' : 'Pas encore débloqué.'}
+            </p>
+          )}
+          {!friend && (status.kind === 'owned' || status.kind === 'equipped') &&
             (equippable(open.kind) ? (
               <button
                 type="button"
@@ -410,7 +506,7 @@ export default function StyleShop({ me, onEquipped }: Props) {
               <Notice>Cette emote est dans ton bouton Réagir pendant les parties.</Notice>
             ))}
 
-          {status.kind === 'forSale' && (
+          {!friend && status.kind === 'forSale' && (
             <>
               <button
                 type="button"
@@ -428,7 +524,7 @@ export default function StyleShop({ me, onEquipped }: Props) {
             </>
           )}
 
-          {status.kind === 'locked' && (
+          {!friend && status.kind === 'locked' && (
             <div className="flex items-start gap-2 rounded-xl border border-line p-3 text-sm">
               <span className="mt-0.5 text-muted">
                 <PadlockIcon size={16} />

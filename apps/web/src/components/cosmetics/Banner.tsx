@@ -1,4 +1,4 @@
-import { findBanner, type BannerCosmetic } from '@musicover/shared';
+import { findBanner, rarityRank, type BannerCosmetic } from '@musicover/shared';
 import type { CSSProperties, ReactNode } from 'react';
 import { useInView } from '../../lib/inView.js';
 import { assetUrl } from '../../lib/shop.js';
@@ -103,6 +103,9 @@ export function BannerBackdrop({ bannerKey, veil = true }: { bannerKey: string |
       style={colorVars(b.colors)}
     >
       <BannerLayers b={b} />
+      {/* Épique et plus : reflet de lumière qui traverse ; légendaire et plus : paillettes. */}
+      {rarityRank(b.rarity) >= 2 && <span className="mc-b-shine" />}
+      {rarityRank(b.rarity) >= 3 && <span className="mc-b-glitter" />}
       {veil && <span className="mc-banner-veil" />}
     </span>
   );

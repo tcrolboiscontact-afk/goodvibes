@@ -1,4 +1,4 @@
-import { findPodium, type PodiumCosmetic } from '@musicover/shared';
+import { findPodium, rarityRank, type PodiumCosmetic } from '@musicover/shared';
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { prefersReducedMotion } from '../../lib/motion.js';
 import { assetUrl } from '../../lib/shop.js';
@@ -148,46 +148,83 @@ interface Spark {
   life: number;
   max: number;
   c: string;
+  /** Gravité propre (saule : tombe en traînant). */
+  g: number;
+  /** Crépite en fin de vie (petites étincelles blanches). */
+  crackle: boolean;
 }
 
+/**
+ * Feu d'artifice : bouquets variés (double anneau, saule qui retombe, crépitant), traînées
+ * courtes et scintillement. Étincelles plafonnées pour rester fluide.
+ */
 function fireworks(colors: string[], scale: number, W: number, H: number, dpr: number): Step {
   const sparks: Spark[] = [];
-  const rockets: Array<{ x: number; y: number; vy: number; top: number; c: string }> = [];
+  const rockets: Array<{ x: number; y: number; vy: number; top: number; c: string; c2: string }> = [];
+  const MAX = Math.round(900 * scale);
   let next = 0;
-  const perBurst = Math.round(70 * scale);
+  const perBurst = Math.round(80 * scale);
+  const burst = (x: number, y: number, c: string, c2: string) => {
+    const kind = pick(['ring', 'willow', 'crackle'] as const);
+    for (let k = 0; k < perBurst && sparks.length < MAX; k++) {
+      const a = (k / perBurst) * Math.PI * 2 + rand(-0.04, 0.04);
+      const outer = kind === 'ring' && k % 2 === 0;
+      const v = (kind === 'ring' ? (outer ? 6.5 : 3.5) : rand(2, 7)) * dpr;
+      sparks.push({
+        x,
+        y,
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v,
+        life: 0,
+        max: kind === 'willow' ? rand(1800, 2600) : rand(1000, 1600),
+        c: outer ? c2 : c,
+        g: (kind === 'willow' ? 0.09 : 0.05) * dpr,
+        crackle: kind === 'crackle',
+      });
+    }
+  };
   return (ctx, _W, _H, dt, t) => {
-    if (t > next && rockets.length < 4) {
-      rockets.push({ x: rand(0.15, 0.85) * W, y: H, vy: -rand(9, 13) * dpr, top: rand(0.15, 0.45) * H, c: pick(colors) });
-      next = t + rand(250, 500);
+    if (t > next && rockets.length < 5) {
+      rockets.push({ x: rand(0.12, 0.88) * W, y: H, vy: -rand(10, 14) * dpr, top: rand(0.12, 0.42) * H, c: pick(colors), c2: pick(colors) });
+      next = t + rand(220, 420);
     }
     for (let i = rockets.length - 1; i >= 0; i--) {
       const r = rockets[i]!;
       r.y += r.vy;
       ctx.fillStyle = '#fff7d6';
-      ctx.fillRect(r.x - dpr, r.y, 2 * dpr, 8 * dpr);
+      ctx.fillRect(r.x - dpr, r.y, 2 * dpr, 10 * dpr);
       if (r.y <= r.top) {
         rockets.splice(i, 1);
-        for (let k = 0; k < perBurst; k++) {
-          const a = (k / perBurst) * Math.PI * 2;
-          const v = rand(2, 6) * dpr;
-          sparks.push({ x: r.x, y: r.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0, max: rand(900, 1500), c: r.c });
-        }
+        burst(r.x, r.y, r.c, r.c2);
       }
     }
+    ctx.lineWidth = 2 * dpr;
     for (let i = sparks.length - 1; i >= 0; i--) {
       const s = sparks[i]!;
       s.life += dt;
       if (s.life > s.max) {
+        if (s.crackle && sparks.length < MAX) {
+          for (let k = 0; k < 3; k++) {
+            sparks.push({ x: s.x, y: s.y, vx: rand(-2, 2) * dpr, vy: rand(-2, 2) * dpr, life: 0, max: 260, c: '#ffffff', g: 0, crackle: false });
+          }
+        }
         sparks.splice(i, 1);
         continue;
       }
-      s.vx *= 0.985;
-      s.vy = s.vy * 0.985 + 0.05 * dpr;
+      const px = s.x;
+      const py = s.y;
+      s.vx *= 0.982;
+      s.vy = s.vy * 0.982 + s.g;
       s.x += s.vx;
       s.y += s.vy;
-      ctx.globalAlpha = Math.max(0, 1 - s.life / s.max);
-      ctx.fillStyle = s.c;
-      ctx.fillRect(s.x, s.y, 2.5 * dpr, 2.5 * dpr);
+      const k = s.life / s.max;
+      // Scintillement en fin de vie.
+      ctx.globalAlpha = Math.max(0, 1 - k) * (k > 0.6 && Math.random() < 0.3 ? 0.3 : 1);
+      ctx.strokeStyle = s.c;
+      ctx.beginPath();
+      ctx.moveTo(px - s.vx * 2, py - s.vy * 2);
+      ctx.lineTo(s.x, s.y);
+      ctx.stroke();
     }
     ctx.globalAlpha = 1;
   };
@@ -196,6 +233,7 @@ function fireworks(colors: string[], scale: number, W: number, H: number, dpr: n
 function lightning(colors: string[], scale: number, W: number, H: number, dpr: number): Step {
   const drops = Array.from({ length: Math.round(140 * scale) }, () => ({ x: Math.random() * W, y: Math.random() * H, v: rand(10, 16) * dpr }));
   let bolt: { pts: Array<[number, number]>; born: number } | null = null;
+  let branch: Array<[number, number]> = [];
   let next = 300;
   return (ctx, _W, _H, _dt, t) => {
     ctx.strokeStyle = 'rgba(186,230,253,0.35)';
@@ -219,6 +257,18 @@ function lightning(colors: string[], scale: number, W: number, H: number, dpr: n
         pts.push([x, y]);
         x += rand(-30, 30) * dpr;
       }
+      // Une branche part d'un point au hasard du tronc.
+      const from = pts[Math.floor(rand(0.3, 0.7) * pts.length)];
+      if (from) {
+        let [bx, by] = from;
+        const dir = Math.random() < 0.5 ? -1 : 1;
+        branch = [[bx, by]];
+        for (let k = 0; k < 6; k++) {
+          bx += dir * rand(10, 26) * dpr;
+          by += rand(14, 26) * dpr;
+          branch.push([bx, by]);
+        }
+      }
       bolt = { pts, born: t };
       next = t + rand(700, 1300);
     }
@@ -236,6 +286,7 @@ function lightning(colors: string[], scale: number, W: number, H: number, dpr: n
           ctx.lineWidth = w;
           ctx.beginPath();
           bolt.pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+          branch.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
           ctx.stroke();
         }
         ctx.globalAlpha = 1;
@@ -351,7 +402,19 @@ export function PodiumEffect({ podiumKey, durationMs = 6500, contained = false }
       className={`pointer-events-none absolute inset-0 overflow-hidden mc-podium mc-podium-${p.preset}`}
       style={{ ...colorVars(p.colors), '--fx-ms': `${durationMs}ms` } as CSSProperties}
     >
-      {p.preset === 'lightning' && <span className="mc-p-flash" />}
+      {/* Épique et plus : faisceaux de lumière qui balaient ; légendaire : ciel d'orage et éclair. */}
+      {rarityRank(p.rarity) >= 2 && p.preset !== 'supernova' && (
+        <>
+          <span className="mc-p-beam mc-p-beam-l" />
+          <span className="mc-p-beam mc-p-beam-r" />
+        </>
+      )}
+      {p.preset === 'lightning' && (
+        <>
+          <span className="mc-p-clouds" />
+          <span className="mc-p-flash" />
+        </>
+      )}
       {p.preset === 'supernova' && (
         <>
           <span className="mc-p-rays" />

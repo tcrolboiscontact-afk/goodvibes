@@ -45,7 +45,11 @@
     partir de ses données de fin de partie (rang, bonnes réponses), une
     seule fois par partie et par succès, plafonnés sur 24 h glissantes.
     Les emotes de boutique sont refusées (`FORBIDDEN`) à qui ne les possède
-    pas, contrôle fait côté serveur après l'anti-flood. Les ROOM ouvertes du compte sont resynchronisées aussitôt. Les
+    pas, contrôle fait côté serveur après l'anti-flood. Rôle Créateur : décidé par le serveur à partir du code ami du compte
+    (liste en dur, `creators.ts`), jamais par le client ; les cosmétiques
+    cachés ne sont envoyés qu'à leur propriétaire. Le profil d'un ami
+    (`GET /api/friends/:userId`, amis acceptés seulement) inclut sa
+    collection : cosmétiques possédés et équipés, rien d'autre. Les ROOM ouvertes du compte sont resynchronisées aussitôt. Les
     succès d'une partie sont envoyés dans l'état privé du seul joueur
     concerné (`newAchievements`).
 -   Statistiques : calculées côté serveur à partir de l'historique du seul

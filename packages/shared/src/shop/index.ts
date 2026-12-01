@@ -39,6 +39,11 @@ export function cosmeticsOf(kind: CosmeticKind): readonly AnyCosmetic[] {
   return [...list].sort((a, b) => RARITIES.indexOf(a.rarity) - RARITIES.indexOf(b.rarity));
 }
 
+/** Ce qu'un joueur voit dans la boutique : tout, sauf les cosmétiques cachés qu'il ne possède pas. */
+export function visibleCosmetics(kind: CosmeticKind, owned: ReadonlySet<string>): AnyCosmetic[] {
+  return cosmeticsOf(kind).filter((c) => !c.hidden || owned.has(`${c.kind}:${c.key}`));
+}
+
 export function allCosmetics(): AnyCosmetic[] {
   return COSMETIC_KINDS.flatMap((k) => cosmeticsOf(k));
 }
@@ -66,7 +71,7 @@ export function findShopEmote(key: string | null | undefined) {
  * `forSale: false` (exclusivité).
  */
 export function priceOf(c: AnyCosmetic): Price | null {
-  if (achievementFor(c.kind, c.key)) return null;
+  if (c.hidden || achievementFor(c.kind, c.key)) return null;
   if (c.forSale === false) return null;
   if ('price' in c && c.price) return c.price;
   return RARITY_PRICE[c.rarity];

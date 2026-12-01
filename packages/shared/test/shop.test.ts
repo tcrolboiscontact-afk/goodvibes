@@ -24,6 +24,7 @@ import {
   priceOf,
   purchaseBodySchema,
   rewardOf,
+  visibleCosmetics,
 } from '../src/index.js';
 
 const PRESETS: Record<string, readonly string[]> = {
@@ -55,6 +56,12 @@ describe('catalogue de la boutique', () => {
 
   it('tout cosmétique s’obtient : en boutique, ou par un succès (jamais les deux)', () => {
     for (const c of allCosmetics()) {
+      if (c.hidden) {
+        // Cachés (créateurs) : ni en vente, ni récompense de succès.
+        expect(priceOf(c), c.key).toBeNull();
+        expect(achievementFor(c.kind, c.key), c.key).toBeNull();
+        continue;
+      }
       const fromAchievement = achievementFor(c.kind, c.key);
       const price = priceOf(c);
       expect(!!fromAchievement !== !!price, `${c.kind}:${c.key}`).toBe(true);
@@ -72,6 +79,12 @@ describe('catalogue de la boutique', () => {
     for (const kind of ['banner', 'frame', 'podium', 'emote'] as const) {
       expect(cosmeticsOf(kind).some((c) => c.rarity === 'mythic' || c.rarity === 'legendary'), kind).toBe(true);
     }
+  });
+
+  it('cachés : invisibles sauf pour qui les possède', () => {
+    expect(visibleCosmetics('title', new Set()).some((c) => c.key === 'creator')).toBe(false);
+    expect(visibleCosmetics('title', new Set(['title:creator'])).some((c) => c.key === 'creator')).toBe(true);
+    expect(findCosmetic('nameEffect', 'creator')?.hidden).toBe(true);
   });
 
   it('recherche tolérante', () => {

@@ -77,4 +77,6 @@ export interface FriendProfile {
   friend: FriendSummary;
   stats: AccountStats;
   achievements: AccountAchievements;
+  /** Collection de l'ami : cosmétiques possédés (« kind:key ») et équipés. */
+  cosmetics: { owned: string[]; equipped: EquippedCosmetics };
 }

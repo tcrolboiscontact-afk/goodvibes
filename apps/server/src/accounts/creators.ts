@@ -1,0 +1,43 @@
+import { ACHIEVEMENTS, COSMETIC_KINDS, cosmeticId, cosmeticsOf } from '@musicover/shared';
+import { eq, sql } from 'drizzle-orm';
+import { userAchievements, userWallets, users } from '../db/schema.js';
+import type { Db } from '../db/types.js';
+
+/**
+ * Comptes créateurs du jeu (demande de Tim, 01/12/2026) : désignés ici, côté serveur uniquement,
+ * par leur code ami (unique et attribué par le serveur). Aucun client ne peut se l'attribuer.
+ * Ils possèdent tous les cosmétiques, cachés compris (titre et effet « Créateur »), tous les
+ * succès, et un porte-monnaie maintenu à un très gros solde. Les autres comptes ne changent pas.
+ */
+export const CREATOR_FRIEND_CODES: ReadonlySet<string> = new Set(['7E095153', 'F03B6785']);
+
+/** Solde minimal des créateurs, remis à niveau à chaque consultation de la boutique. */
+export const CREATOR_WALLET = { gold: 1_000_000, diamond: 100_000 } as const;
+
+/** Tous les cosmétiques, cachés compris (« kind:key »). */
+export function everyCosmeticId(): string[] {
+  return COSMETIC_KINDS.flatMap((k) => cosmeticsOf(k).map((c) => cosmeticId(c.kind, c.key)));
+}
+
+export async function isCreator(db: Db, userId: string): Promise<boolean> {
+  const [u] = await db.select({ code: users.friendCode }).from(users).where(eq(users.id, userId)).limit(1);
+  return !!u && CREATOR_FRIEND_CODES.has(u.code);
+}
+
+/** Débloque tous les succès et remet le porte-monnaie au niveau créateur (idempotent). */
+export async function grantCreatorPerks(db: Db, userId: string): Promise<void> {
+  await db
+    .insert(userAchievements)
+    .values(ACHIEVEMENTS.map((a) => ({ userId, achievementKey: a.key, roomId: null })))
+    .onConflictDoNothing();
+  await db
+    .insert(userWallets)
+    .values({ userId, gold: CREATOR_WALLET.gold, diamond: CREATOR_WALLET.diamond })
+    .onConflictDoUpdate({
+      target: userWallets.userId,
+      set: {
+        gold: sql`greatest(${userWallets.gold}, ${CREATOR_WALLET.gold})`,
+        diamond: sql`greatest(${userWallets.diamond}, ${CREATOR_WALLET.diamond})`,
+      },
+    });
+}

@@ -1,4 +1,4 @@
-import { findFrame, type FrameCosmetic } from '@musicover/shared';
+import { findFrame, rarityRank, type FrameCosmetic } from '@musicover/shared';
 import type { CSSProperties } from 'react';
 import { useInView } from '../../lib/inView.js';
 import { assetUrl } from '../../lib/shop.js';
@@ -22,11 +22,17 @@ function Extras({ f, size }: { f: FrameCosmetic; size: number }) {
         <>
           <span className="mc-f-flame mc-f-flame-a" />
           <span className="mc-f-flame mc-f-flame-b" />
+          <span className="mc-f-embers">
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <i key={i} style={{ '--i': i } as CSSProperties} />
+            ))}
+          </span>
         </>
       );
     case 'orbit':
       return (
         <span className="mc-f-orbit" style={{ '--r': `${Math.round(size * 0.58)}px` } as CSSProperties}>
+          <span className="mc-f-trail" />
           {[0, 1, 2].map((i) => (
             <span key={i} style={{ '--a': `${i * 120}deg`, fontSize: Math.max(10, size * 0.2) } as CSSProperties}>
               {glyph}
@@ -82,7 +88,15 @@ export function FrameOverlay({ frameKey, size, lite }: { frameKey: string | null
           {f.preset === 'vinyl' && <span className="mc-f-label" />}
         </span>
       )}
+      {!small && rarityRank(f.rarity) >= 2 && f.preset !== 'diamond' && <span className="mc-f-glow mc-f-aura" />}
       {!small && <Extras f={f} size={size} />}
+      {!small && rarityRank(f.rarity) === 3 && f.preset !== 'orbit' && (
+        <span className="mc-f-orbit mc-f-orbit-fast" style={{ '--r': `${Math.round(size * 0.6)}px` } as CSSProperties}>
+          {[0, 1, 2].map((i) => (
+            <span key={i} className="mc-f-spark" style={{ '--a': `${i * 120}deg` } as CSSProperties} />
+          ))}
+        </span>
+      )}
     </span>
   );
 }

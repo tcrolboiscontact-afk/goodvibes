@@ -185,7 +185,9 @@ export function createFriendService(
       deps.history.statsFor(db, friendId),
       deps.achievements.overview(friendId),
     ]);
-    return { friend, stats, achievements };
+    // Après overview (rattrapage des succès) : la collection est à jour.
+    const cosmetics = await deps.achievements.collection(friendId);
+    return { friend, stats, achievements, cosmetics };
   }
 
   async function photo(userId: string, friendId: string) {

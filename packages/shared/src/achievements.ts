@@ -21,8 +21,10 @@ export interface TitleCosmetic {
   key: string;
   label: string;
   rarity: Rarity;
-  /** Prix particulier en boutique (sinon prix de la rareté ; les récompenses de succès ne sont pas en vente). */
+  /** false : pas en vente (les récompenses de succès ne le sont jamais). */
   forSale?: boolean;
+  /** Caché : n'apparaît qu'à ceux qui le possèdent (cosmétiques des créateurs). */
+  hidden?: boolean;
 }
 
 /** Effet appliqué au pseudo (couleur, dégradé, animation). Rendu par une classe CSS côté client. */
@@ -33,6 +35,7 @@ export interface NameEffectCosmetic {
   rarity: Rarity;
   description: string;
   forSale?: boolean;
+  hidden?: boolean;
 }
 
 export type NameCosmetic = TitleCosmetic | NameEffectCosmetic;
@@ -66,6 +69,8 @@ export const TITLES: readonly TitleCosmetic[] = [
   title('vip', 'VIP', 'epic'),
   title('icon', 'Icône', 'legendary'),
   title('living_myth', 'Mythe vivant', 'mythic'),
+  // Réservé aux comptes créateurs (demande de Tim, 01/12/2026), invisible pour les autres.
+  { kind: 'title', key: 'creator', label: 'Créateur', rarity: 'mythic', hidden: true },
 ];
 
 export const NAME_EFFECTS: readonly NameEffectCosmetic[] = [
@@ -80,6 +85,7 @@ export const NAME_EFFECTS: readonly NameEffectCosmetic[] = [
   // En boutique (demande de Tim, 01/12/2026).
   effect('frost', 'Givre', 'epic', 'Pseudo glacé qui scintille'),
   effect('cosmic', 'Cosmique', 'mythic', 'Une galaxie entière dans tes lettres'),
+  { kind: 'nameEffect', key: 'creator', label: 'Créateur', rarity: 'mythic', description: 'Lave rouge en fusion, réservée aux créateurs du jeu', hidden: true },
 ];
 
 export const TITLE_KEYS = TITLES.map((t) => t.key);

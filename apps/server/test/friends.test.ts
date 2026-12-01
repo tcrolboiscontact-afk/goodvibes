@@ -1,4 +1,7 @@
-import type { FriendProfile, FriendsOverview, SessionResponse } from '@musicover/shared';
+import type { AccountAchievements, FriendProfile, FriendsOverview, SessionResponse, ShopState } from '@musicover/shared';
+import { eq } from 'drizzle-orm';
+import { CREATOR_WALLET } from '../src/accounts/creators.js';
+import { users } from '../src/db/schema.js';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
@@ -172,5 +175,36 @@ describe('amis (demande de Tim, 01/12/2026)', () => {
     await call(tim, 'POST', `/api/rooms/${host.room.code}/invitations`, { userId: riann.id }, { authorization: `Bearer ${host.playerId}.${host.token}` });
     clock += 16 * 60_000;
     expect((await overview(riann)).invitations).toHaveLength(0);
+  });
+
+  it('créateurs : tout débloqué, gros soldes, titre et effet cachés ; collection visible des amis', async () => {
+    const tim = await login('g-tim', 'Tim');
+    const riann = await login('g-riann', 'Riann');
+    // Le rôle vient du code ami, attribué par le serveur : on simule le compte de Tim.
+    await db.update(users).set({ friendCode: '7E095153' }).where(eq(users.friendCode, tim.code));
+    tim.code = '7E095153';
+    await befriend(tim, riann);
+
+    const shop = (await call(tim, 'GET', '/api/account/shop')).json<ShopState>();
+    expect(shop.wallet.gold).toBeGreaterThanOrEqual(CREATOR_WALLET.gold);
+    expect(shop.wallet.diamond).toBeGreaterThanOrEqual(CREATOR_WALLET.diamond);
+    expect(shop.owned).toEqual(expect.arrayContaining(['title:creator', 'nameEffect:creator', 'podium:supernova', 'frame:laurel']));
+    const ach = (await call(tim, 'GET', '/api/account/achievements')).json<AccountAchievements>();
+    expect(ach.achievements.every((a) => a.unlockedAt)).toBe(true);
+    const equip = (u: User, body: object) => app.inject({ method: 'PUT', url: '/api/account/cosmetics', cookies: { mc_session: u.session }, headers: { 'x-csrf-token': u.csrf }, payload: body });
+    expect((await equip(tim, { title: 'creator', nameEffect: 'creator', frame: 'diamond_core' })).statusCode).toBe(200);
+
+    // Un autre compte : rien de caché, ni à voir, ni à acheter, ni à équiper.
+    const other = (await call(riann, 'GET', '/api/account/shop')).json<ShopState>();
+    expect(other.wallet).toEqual({ gold: 0, diamond: 0 });
+    expect(other.owned).not.toContain('title:creator');
+    expect((await call(riann, 'POST', '/api/account/shop/purchase', { kind: 'title', key: 'creator' })).statusCode).toBe(403);
+    expect((await equip(riann, { title: 'creator' })).statusCode).toBe(403);
+
+    // Profil d'ami : collection et équipement.
+    const profile = (await call(riann, 'GET', `/api/friends/${tim.id}`)).json<FriendProfile>();
+    expect(profile.cosmetics.owned).toContain('nameEffect:creator');
+    expect(profile.cosmetics.equipped).toMatchObject({ title: 'creator', nameEffect: 'creator', frame: 'diamond_core' });
+    expect(profile.friend.equipped.title).toBe('creator');
   });
 });

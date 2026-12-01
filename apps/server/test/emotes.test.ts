@@ -180,4 +180,13 @@ describe('emotes en direct', () => {
     await settle();
     expect(h.shown.map((e) => e.emote)).toEqual(['cool', 'fire']);
   });
+
+  it('créateur : toutes les emotes de boutique', async () => {
+    const { lea, setStatus } = await setup();
+    await setStatus('PLAYING');
+    const [user] = await db.insert(users).values({ googleSub: 'g-createur', friendCode: 'F03B6785' }).returning();
+    await db.update(playersTable).set({ userId: user!.id }).where(eq(playersTable.id, lea.playerId));
+    const l = await open(lea);
+    expect(await send(l.socket, 'diamond')).toEqual({ ok: true });
+  });
 });

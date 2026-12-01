@@ -1,5 +1,5 @@
 import type { FriendProfile } from '@musicover/shared';
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { AccountStatsPanel } from '../components/AccountStatsPanel.js';
 import { FriendAvatar, presenceLabel } from '../components/FriendRow.js';
@@ -11,12 +11,15 @@ import { useAccount } from '../lib/account.js';
 import { errorMessage } from '../lib/api.js';
 import { friendsApi, useFriends } from '../lib/friends.js';
 
+const StyleShop = lazy(() => import('../components/cosmetics/StyleShop.js'));
+
 const TABS = [
   { id: 'stats', label: 'Stats' },
   { id: 'succes', label: 'Succès' },
+  { id: 'collection', label: 'Collection' },
 ] as const;
 
-/** Profil d'un ami : stats et succès en lecture seule (demande de Tim, 01/12/2026). */
+/** Profil d'un ami : stats, succès et cosmétiques débloqués, en lecture seule (demandes de Tim, 01/12/2026). */
 export function FriendProfilePage() {
   const userId = useParams().id ?? '';
   const { account, googleEnabled, loading } = useAccount();
@@ -84,8 +87,15 @@ export function FriendProfilePage() {
               <div className="lg:col-span-2">
                 <AccountStatsPanel source={stats} friend={profile.friend.nickname} />
               </div>
-            ) : (
+            ) : tab === 'succes' ? (
               <Wardrobe view="achievements" nickname={profile.friend.nickname} source={achievements} friend />
+            ) : (
+              <Suspense fallback={<Notice>Chargement de la collection…</Notice>}>
+                <StyleShop
+                  me={{ nickname: profile.friend.nickname, photoUrl: profile.friend.photoUrl, composition: [] }}
+                  friend={{ owned: profile.cosmetics.owned, equipped: profile.cosmetics.equipped, achievements: profile.achievements }}
+                />
+              </Suspense>
             )}
           </div>
           <button type="button" onClick={onRemove} className="self-start text-sm text-muted underline">

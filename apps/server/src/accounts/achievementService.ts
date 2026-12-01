@@ -22,6 +22,7 @@ import type { Db } from '../db/types.js';
 import { DomainError } from '../errors.js';
 import type { HistoryService } from './historyService.js';
 import { gameEarningsBefore, readWallet } from './wallet.js';
+import { everyCosmeticId, grantCreatorPerks, isCreator } from './creators.js';
 
 /** Colonnes de user_profiles par catégorie équipable. */
 const COLUMN = {
@@ -62,6 +63,8 @@ export function createAchievementService(db: Db, history: HistoryService, now: (
 
   /** Cosmétiques possédés (« kind:key ») : récompenses de succès et achats. */
   async function ownedIds(userId: string, unlocked?: Map<string, Date>): Promise<Set<string>> {
+    // Créateurs : tout, cachés compris (décidé côté serveur, voir creators.ts).
+    if (await isCreator(db, userId)) return new Set(everyCosmeticId());
     const [keys, bought] = await Promise.all([
       unlocked ? Promise.resolve(unlocked) : unlockedKeys(userId),
       db.select({ kind: userCosmetics.kind, key: userCosmetics.key }).from(userCosmetics).where(eq(userCosmetics.userId, userId)),
@@ -76,6 +79,7 @@ export function createAchievementService(db: Db, history: HistoryService, now: (
 
   /** Progression de tous les succès et cosmétiques équipés. Rattrape les succès d'un historique antérieur. */
   async function overview(userId: string): Promise<AccountAchievements> {
+    if (await isCreator(db, userId)) await grantCreatorPerks(db, userId);
     await history.syncAchievements(db, userId, null);
     const [records, unlocked, profile] = await Promise.all([history.loadRecords(db, userId), unlockedKeys(userId), profileOf(userId)]);
     const values = achievementValues(records);
@@ -97,6 +101,7 @@ export function createAchievementService(db: Db, history: HistoryService, now: (
 
   /** Porte-monnaie, cosmétiques possédés et équipés, gains du jour. */
   async function shop(userId: string): Promise<ShopState> {
+    if (await isCreator(db, userId)) await grantCreatorPerks(db, userId);
     await history.syncAchievements(db, userId, null);
     const [wallet, owned, profile, earned] = await Promise.all([
       readWallet(db, userId),
@@ -178,7 +183,13 @@ export function createAchievementService(db: Db, history: HistoryService, now: (
     return open.map((r) => r.roomId);
   }
 
-  return { overview, shop, purchase, equip, ownedIds };
+  /** Collection visible par les amis : possédés et équipés. */
+  async function collection(userId: string): Promise<{ owned: string[]; equipped: EquippedCosmetics }> {
+    const [owned, profile] = await Promise.all([ownedIds(userId), profileOf(userId)]);
+    return { owned: [...owned].sort(), equipped: onlyOwned(equippedFromProfile(profile), owned) };
+  }
+
+  return { overview, shop, purchase, equip, ownedIds, collection };
 }
 
 export type AchievementService = ReturnType<typeof createAchievementService>;
