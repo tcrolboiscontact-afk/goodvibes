@@ -17,6 +17,7 @@ import {
   type ShopState,
   isVipActive,
   vipCosmeticIds,
+  starterCosmeticIds,
 } from '@musicover/shared';
 import { and, eq, gte, ne, sql } from 'drizzle-orm';
 import { players, rooms, userAchievements, userCosmetics, userProfiles, userWallets, walletTransactions, type UserProfileRow } from '../db/schema.js';
@@ -83,6 +84,8 @@ export function createAchievementService(db: Db, history: HistoryService, now: (
       ...bought.map((b) => cosmeticId(b.kind as EquippableKind, b.key)),
       // Exclusivités VIP : possédées tant que le statut est actif.
       ...(vip ? vipCosmeticIds() : []),
+      // Offerts à tous (premier décor de Ma salle…).
+      ...starterCosmeticIds(),
     ]);
   }
 

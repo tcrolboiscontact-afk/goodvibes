@@ -1,0 +1,585 @@
+/*
+ * « Ma salle » (demande de Tim, 02/12/2026). Scène 2,5D en CSS pur, chargée seulement avec la page.
+ * Règles de fluidité (docs/MA_SALLE.md) : n'animer que transform et opacity, moins de 15
+ * animations continues par scène, tout en pause hors écran / onglet caché, rien en « réduire les
+ * animations ». Les tailles sont en cqw (largeur de la scène) : le décor garde ses proportions.
+ * Couleurs du décor : --c0 mur, --c1 accent 1, --c2 accent 2, --c3 sol.
+ */
+
+.lg-viewport {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  border-radius: 1.25rem;
+}
+.lg-viewport::-webkit-scrollbar {
+  display: none;
+}
+
+.lg-scene {
+  position: relative;
+  container-type: inline-size;
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  background: var(--c0);
+  isolation: isolate;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* Téléphone : la salle reste assez grande pour lire les pochettes ; on la parcourt du doigt. */
+.lg-viewport > .lg-scene {
+  min-width: 640px;
+}
+
+.lg-wall {
+  position: absolute;
+  inset: 0 0 26% 0;
+}
+.lg-floor {
+  position: absolute;
+  inset: 74% 0 0 0;
+  overflow: hidden;
+  perspective: 30cqw;
+  perspective-origin: 50% 0;
+}
+.lg-floor-plane {
+  position: absolute;
+  inset: 0 -40% -60% -40%;
+  transform: rotateX(58deg);
+  transform-origin: 50% 0;
+}
+.lg-floor::after {
+  /* Ombre au pied du mur. */
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 40%;
+  background: linear-gradient(rgb(0 0 0 / 0.55), transparent);
+}
+.lg-ornaments,
+.lg-ornaments > * {
+  position: absolute;
+  pointer-events: none;
+}
+.lg-ornaments {
+  inset: 0;
+}
+.lg-booth > *,
+.lg-counter > * {
+  position: absolute;
+}
+.lg-front {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.lg-front > * {
+  pointer-events: auto;
+}
+
+/* ---------- Emplacements de cartes ---------- */
+
+.lg-slot {
+  position: absolute;
+  aspect-ratio: 1;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: #1b1b1f;
+  box-shadow: 0 0.6cqw 1.2cqw rgb(0 0 0 / 0.45);
+  z-index: 2;
+}
+button.lg-slot {
+  cursor: pointer;
+}
+button.lg-slot:focus-visible {
+  outline: 0.35cqw solid #fff;
+  outline-offset: 0.3cqw;
+}
+.lg-slot img,
+.lg-art-fallback {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.lg-art-fallback {
+  background: linear-gradient(135deg, hsl(var(--h) 70% 55%), hsl(calc(var(--h) + 60) 70% 30%));
+}
+.lg-slot-poster {
+  border: 0.45cqw solid #f4f1ea;
+}
+.lg-slot-poster::before,
+.lg-slot-poster::after {
+  /* Morceaux de scotch. */
+  content: '';
+  position: absolute;
+  top: -0.9cqw;
+  width: 3cqw;
+  height: 1.2cqw;
+  background: rgb(255 255 240 / 0.55);
+  z-index: 1;
+}
+.lg-slot-poster::before {
+  left: -0.6cqw;
+  transform: rotate(-35deg);
+}
+.lg-slot-poster::after {
+  right: -0.6cqw;
+  transform: rotate(35deg);
+}
+.lg-slot-frame {
+  border: 0.8cqw solid #3a2a1c;
+  outline: 0.2cqw solid #b08850;
+  outline-offset: -0.5cqw;
+}
+.lg-slot-cover {
+  overflow: visible;
+}
+.lg-slot-cover::after {
+  /* Le disque qui dépasse de la pochette. */
+  content: '';
+  position: absolute;
+  inset: 4%;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--rc, #ef4444) 0 14%, #111 15% 17%, #222 18%, #111 40%, #2a2a2a 41%, #0d0d0d 70%);
+  transform: translateX(32%);
+  z-index: -1;
+}
+.lg-slot-free {
+  background: rgb(255 255 255 / 0.06);
+  border: 0.3cqw dashed rgb(255 255 255 / 0.55);
+  box-shadow: none;
+}
+.lg-slot-free::before,
+.lg-slot-free::after {
+  display: none;
+}
+.lg-empty {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  color: rgb(255 255 255 / 0.85);
+  font-size: 3cqw;
+  font-weight: 700;
+}
+.lg-slot-locked .lg-empty {
+  font-size: 1.5cqw;
+  color: #a5f3fc;
+}
+
+/* Rareté : halo fixe dès Tube ; Classique et Légende brillent (opacité / translation seulement). */
+.lg-r-tube,
+.lg-r-classique,
+.lg-r-legende {
+  box-shadow:
+    0 0 0 0.25cqw var(--rc),
+    0 0 2.2cqw var(--rc),
+    0 0.6cqw 1.2cqw rgb(0 0 0 / 0.45);
+}
+.lg-shine {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.lg-shine::before {
+  content: '';
+  position: absolute;
+  inset: -20% auto -20% -60%;
+  width: 45%;
+  background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.55), transparent);
+  transform: translateX(0) skewX(-15deg);
+  animation: lg-sweep 4.5s ease-in-out infinite;
+}
+.lg-r-legende .lg-shine::before {
+  animation-duration: 3s;
+}
+.lg-r-legende .lg-shine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 2cqw var(--rc);
+  animation: lg-pulse 2.4s ease-in-out infinite;
+}
+@keyframes lg-sweep {
+  0%,
+  55% {
+    transform: translateX(0) skewX(-15deg);
+  }
+  100% {
+    transform: translateX(420%) skewX(-15deg);
+  }
+}
+@keyframes lg-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* ---------- Boîte de nuit ---------- */
+
+.lg-club .lg-wall {
+  background:
+    radial-gradient(ellipse 45% 70% at 50% 35%, color-mix(in srgb, var(--c1) 35%, transparent), transparent 70%),
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.035) 0 0.3cqw, transparent 0.3cqw 6cqw),
+    linear-gradient(var(--c0), color-mix(in srgb, var(--c0) 70%, var(--c3)));
+}
+.lg-club .lg-floor {
+  background: var(--c3);
+}
+.lg-club .lg-floor-plane {
+  background:
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.6) 0 0.4cqw, transparent 0.4cqw 8cqw),
+    repeating-linear-gradient(0deg, rgb(0 0 0 / 0.6) 0 0.4cqw, transparent 0.4cqw 8cqw),
+    conic-gradient(from 0deg at 50% 50%, color-mix(in srgb, var(--c1) 55%, #000) 25%, color-mix(in srgb, var(--c2) 45%, #000) 0 50%, color-mix(in srgb, var(--c1) 55%, #000) 0 75%, color-mix(in srgb, var(--c2) 45%, #000) 0);
+  background-size:
+    auto,
+    auto,
+    16cqw 16cqw;
+}
+.lg-club .lg-floor-plane::after {
+  /* Dalles qui s'allument : un seul calque dont on anime l'opacité. */
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(from 0deg at 50% 50%, transparent 25%, rgb(255 255 255 / 0.22) 0 50%, transparent 0 75%, rgb(255 255 255 / 0.22) 0);
+  background-size: 16cqw 16cqw;
+  animation: lg-pulse 1.8s steps(2, jump-none) infinite;
+}
+.lg-neon-line {
+  left: 4%;
+  right: 4%;
+  top: 3.5%;
+  height: 0.35cqw;
+  border-radius: 1cqw;
+  background: var(--c2);
+  box-shadow:
+    0 0 1cqw var(--c2),
+    0 0 3cqw var(--c2);
+}
+.lg-disco {
+  left: 50%;
+  top: 3%;
+  width: 7cqw;
+  aspect-ratio: 1;
+  margin-left: -3.5cqw;
+  border-radius: 50%;
+  overflow: hidden;
+  clip-path: circle(50%);
+  background: radial-gradient(circle at 35% 30%, #fff, #9ca3af 45%, #374151 80%);
+  box-shadow: 0 0 3cqw rgb(255 255 255 / 0.45);
+}
+.lg-disco-facets {
+  position: absolute;
+  inset: -50%;
+  background:
+    repeating-linear-gradient(0deg, rgb(0 0 0 / 0.35) 0 0.15cqw, transparent 0.15cqw 0.9cqw),
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.35) 0 0.15cqw, transparent 0.15cqw 0.9cqw),
+    repeating-conic-gradient(from 0deg, rgb(255 255 255 / 0.5) 0 8deg, transparent 8deg 22deg);
+  mix-blend-mode: overlay;
+  animation: lg-spin 9s linear infinite;
+}
+.lg-beam {
+  top: 9%;
+  left: 50%;
+  width: 26cqw;
+  height: 60cqw;
+  margin-left: -13cqw;
+  transform-origin: 50% 0;
+  clip-path: polygon(48% 0, 52% 0, 100% 100%, 0 100%);
+  opacity: 0.22;
+  mix-blend-mode: screen;
+}
+.lg-beam-l {
+  background: linear-gradient(var(--c1), transparent 75%);
+  animation: lg-swing-l 6s ease-in-out infinite alternate;
+}
+.lg-beam-r {
+  background: linear-gradient(var(--c2), transparent 75%);
+  animation: lg-swing-r 7s ease-in-out infinite alternate;
+}
+@keyframes lg-swing-l {
+  from {
+    transform: rotate(35deg);
+  }
+  to {
+    transform: rotate(5deg);
+  }
+}
+@keyframes lg-swing-r {
+  from {
+    transform: rotate(-35deg);
+  }
+  to {
+    transform: rotate(-5deg);
+  }
+}
+@keyframes lg-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.lg-sign {
+  left: 50%;
+  top: 31%;
+  transform: translateX(-50%);
+  font-size: 2.6cqw;
+  font-weight: 800;
+  letter-spacing: 0.5cqw;
+  color: #fff;
+  white-space: nowrap;
+  text-shadow:
+    0 0 0.4cqw var(--c1),
+    0 0 1.2cqw var(--c1),
+    0 0 2.5cqw var(--c1);
+}
+.lg-booth {
+  left: 34%;
+  width: 32%;
+  top: 56%;
+  height: 22%;
+  border-radius: 0.6cqw 0.6cqw 0 0;
+  background:
+    linear-gradient(90deg, transparent 8%, color-mix(in srgb, var(--c2) 70%, transparent) 8% 9%, transparent 9% 91%, color-mix(in srgb, var(--c2) 70%, transparent) 91% 92%, transparent 92%),
+    linear-gradient(#26262e, #0e0e12);
+  box-shadow:
+    0 -0.25cqw 0 color-mix(in srgb, var(--c1) 80%, #fff),
+    0 1cqw 2cqw rgb(0 0 0 / 0.6);
+  z-index: 1;
+}
+.lg-deck {
+  top: -2.2cqw;
+  width: 5.4cqw;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--c1) 0 12%, #111 13% 16%, transparent 17%),
+    repeating-radial-gradient(circle, #1a1a1a 0 0.25cqw, #2b2b2b 0.25cqw 0.4cqw);
+  transform: scaleY(0.4);
+}
+.lg-deck::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: linear-gradient(90deg, transparent 48%, rgb(255 255 255 / 0.35) 50%, transparent 52%);
+  animation: lg-spin 1.8s linear infinite;
+}
+.lg-deck-l {
+  left: 10%;
+}
+.lg-deck-r {
+  right: 10%;
+}
+.lg-mixer {
+  left: 41%;
+  top: -1.3cqw;
+  width: 18%;
+  height: 1.6cqw;
+  border-radius: 0.3cqw;
+  background: repeating-linear-gradient(90deg, #444 0 0.5cqw, #1a1a1a 0.5cqw 1cqw);
+}
+.lg-speaker {
+  top: 54%;
+  width: 6%;
+  height: 32%;
+  border-radius: 0.6cqw;
+  background: linear-gradient(#22222a, #101014);
+  box-shadow: 0 1cqw 1.5cqw rgb(0 0 0 / 0.6);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  z-index: 1;
+}
+.lg-speaker i {
+  display: block;
+  width: 70%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #555 0 18%, #0a0a0a 20% 55%, #333 57% 62%, #111 64%);
+}
+.lg-speaker i:last-child {
+  width: 82%;
+  animation: lg-thump 0.48s ease-out infinite;
+}
+@keyframes lg-thump {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  20% {
+    transform: scale(1.06);
+  }
+}
+.lg-speaker-l {
+  left: 1.5%;
+}
+.lg-speaker-r {
+  right: 1.5%;
+}
+
+/* ---------- Disquaire ---------- */
+
+.lg-vinyl_shop .lg-wall {
+  background:
+    radial-gradient(ellipse 30% 40% at 38% 18%, rgb(255 200 120 / 0.18), transparent),
+    radial-gradient(ellipse 30% 40% at 62% 18%, rgb(255 200 120 / 0.18), transparent),
+    linear-gradient(transparent 62%, rgb(0 0 0 / 0.25) 62% 63%, transparent 63%),
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.18) 0 0.25cqw, transparent 0.25cqw 4.5cqw),
+    linear-gradient(color-mix(in srgb, var(--c0) 85%, #fff), var(--c0));
+}
+.lg-vinyl_shop .lg-floor {
+  background: var(--c3);
+}
+.lg-vinyl_shop .lg-floor-plane {
+  background:
+    conic-gradient(color-mix(in srgb, var(--c3) 60%, #fff) 25%, color-mix(in srgb, var(--c3) 70%, #000) 0 50%, color-mix(in srgb, var(--c3) 60%, #fff) 0 75%, color-mix(in srgb, var(--c3) 70%, #000) 0);
+  background-size: 12cqw 12cqw;
+}
+.lg-vinyl_shop .lg-sign {
+  top: 7%;
+  font-size: 3cqw;
+  color: color-mix(in srgb, var(--c2) 40%, #fff);
+  text-shadow:
+    0 0 0.4cqw var(--c2),
+    0 0 1.2cqw var(--c2),
+    0 0 2.5cqw var(--c2);
+  animation: lg-flicker 7s linear infinite;
+}
+@keyframes lg-flicker {
+  0%,
+  91%,
+  93%,
+  96%,
+  100% {
+    opacity: 1;
+  }
+  92%,
+  95% {
+    opacity: 0.55;
+  }
+}
+.lg-lamp {
+  top: 0;
+  width: 4cqw;
+  height: 12cqw;
+  margin-left: -2cqw;
+  transform-origin: 50% 0;
+  animation: lg-sway 5s ease-in-out infinite alternate;
+}
+.lg-lamp::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 0.2cqw;
+  height: 8cqw;
+  background: #111;
+}
+.lg-lamp::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 8cqw;
+  width: 4cqw;
+  height: 2.4cqw;
+  border-radius: 2cqw 2cqw 0.4cqw 0.4cqw;
+  background: var(--c1);
+  box-shadow: 0 1.5cqw 2.5cqw rgb(255 210 140 / 0.65);
+}
+.lg-lamp-l {
+  left: 40%;
+}
+.lg-lamp-r {
+  left: 60%;
+  animation-duration: 6s;
+  animation-direction: alternate-reverse;
+}
+@keyframes lg-sway {
+  from {
+    transform: rotate(-3deg);
+  }
+  to {
+    transform: rotate(3deg);
+  }
+}
+.lg-shelf {
+  top: 36%;
+  width: 25%;
+  height: 36%;
+  background:
+    /* Trois étagères de tranches de disques. */
+    linear-gradient(#5b3a24 0 0) 0 31% / 100% 0.6cqw no-repeat,
+    linear-gradient(#5b3a24 0 0) 0 64% / 100% 0.6cqw no-repeat,
+    linear-gradient(#5b3a24 0 0) 0 97% / 100% 0.6cqw no-repeat,
+    repeating-linear-gradient(90deg, #1f2937 0 0.45cqw, #b91c1c 0.45cqw 0.7cqw, #111 0.7cqw 1.2cqw, var(--c1) 1.2cqw 1.45cqw, #0f172a 1.45cqw 2cqw, #e5e7eb 2cqw 2.2cqw, #1e3a8a 2.2cqw 2.8cqw);
+  box-shadow: 0 1cqw 1.5cqw rgb(0 0 0 / 0.35);
+}
+.lg-shelf-l {
+  left: 2%;
+}
+.lg-shelf-r {
+  right: 2%;
+}
+.lg-crate {
+  top: 76%;
+  width: 18%;
+  height: 16%;
+  border-radius: 0.3cqw;
+  background:
+    repeating-linear-gradient(90deg, #111 0 1cqw, #374151 1cqw 1.15cqw, var(--c2) 1.15cqw 1.3cqw, #111 1.3cqw 2cqw) top / 100% 30% no-repeat,
+    repeating-linear-gradient(0deg, #8b5a2b 0 1.6cqw, #6b4423 1.6cqw 1.9cqw);
+  box-shadow: 0 1cqw 1.4cqw rgb(0 0 0 / 0.5);
+  z-index: 1;
+}
+.lg-crate-l {
+  left: 6%;
+}
+.lg-crate-r {
+  right: 6%;
+}
+.lg-counter {
+  left: 32%;
+  width: 36%;
+  top: 60%;
+  height: 20%;
+  border-radius: 0.5cqw 0.5cqw 0 0;
+  background:
+    linear-gradient(#a0703f 0 0) top / 100% 1cqw no-repeat,
+    repeating-linear-gradient(90deg, #6b4423 0 3.8cqw, #5a381c 3.8cqw 4cqw);
+  box-shadow: 0 1cqw 2cqw rgb(0 0 0 / 0.55);
+  z-index: 1;
+}
+.lg-counter .lg-deck {
+  left: 40%;
+  top: -2.4cqw;
+}
+
+/* ---------- Pauses : hors écran, onglet caché, aperçu figé, réduire les animations ---------- */
+
+.lg-scene[data-paused] *,
+.lg-scene[data-paused] *::before,
+.lg-scene[data-paused] *::after {
+  animation-play-state: paused !important;
+}
+.lg-still *,
+.lg-still *::before,
+.lg-still *::after {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lg-scene *,
+  .lg-scene *::before,
+  .lg-scene *::after {
+    animation: none !important;
+  }
+}

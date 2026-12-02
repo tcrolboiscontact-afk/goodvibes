@@ -1,0 +1,151 @@
+import {
+  DEFAULT_DECOR,
+  findDecor,
+  usableSlots,
+  type LoungeCard,
+  type LoungeLikeResult,
+  type LoungeSlotId,
+  type LoungeUpdate,
+  type LoungeView,
+} from '@musicover/shared';
+import { and, count, eq, inArray } from 'drizzle-orm';
+import { loungeLikes, onlineTracks, userCards, userLounges, userProfiles, type OnlineTrackRow } from '../db/schema.js';
+import type { Db } from '../db/types.js';
+import { DomainError } from '../errors.js';
+import { toCardView } from '../online/collections.js';
+
+export interface LoungeServiceDeps {
+  /** Cosmétiques possédés (« kind:key »), offerts et VIP compris. */
+  ownedCosmetics: (userId: string) => Promise<Set<string>>;
+  isVip: (userId: string) => Promise<boolean>;
+  now?: () => Date;
+}
+
+/**
+ * « Ma salle » (demande de Tim, 02/12/2026). Ce qui est stocké n'est qu'un souhait : à chaque
+ * lecture, le décor doit être possédé, chaque carte possédée et posée sur un emplacement
+ * utilisable (VIP seulement pour les emplacements VIP). Sinon on retombe sur le décor offert et
+ * la carte n'est pas montrée, sans rien effacer (un VIP qui revient retrouve sa salle).
+ */
+export function createLoungeService(db: Db, deps: LoungeServiceDeps) {
+  const now = deps.now ?? (() => new Date());
+
+  async function ownedTracks(userId: string, trackIds: string[]): Promise<Map<string, OnlineTrackRow>> {
+    if (trackIds.length === 0) return new Map();
+    const rows = await db
+      .select({ track: onlineTracks })
+      .from(userCards)
+      .innerJoin(onlineTracks, eq(onlineTracks.id, userCards.trackId))
+      .where(and(eq(userCards.userId, userId), inArray(userCards.trackId, trackIds)));
+    return new Map(rows.map((r) => [r.track.id, r.track]));
+  }
+
+  async function likesOf(ownerId: string, viewerId: string): Promise<LoungeLikeResult> {
+    const [total] = await db.select({ n: count() }).from(loungeLikes).where(eq(loungeLikes.ownerId, ownerId));
+    const [mine] =
+      viewerId === ownerId
+        ? []
+        : await db
+            .select({ ownerId: loungeLikes.ownerId })
+            .from(loungeLikes)
+            .where(and(eq(loungeLikes.ownerId, ownerId), eq(loungeLikes.likerId, viewerId)))
+            .limit(1);
+    return { likes: Number(total?.n ?? 0), likedByMe: !!mine };
+  }
+
+  async function view(ownerId: string, viewerId: string): Promise<LoungeView> {
+    const [[row], [profile], owned, vip] = await Promise.all([
+      db.select().from(userLounges).where(eq(userLounges.userId, ownerId)).limit(1),
+      db
+        .select({ nickname: userProfiles.nickname, nameEffect: userProfiles.equippedNameEffect, title: userProfiles.equippedTitle })
+        .from(userProfiles)
+        .where(eq(userProfiles.userId, ownerId))
+        .limit(1),
+      deps.ownedCosmetics(ownerId),
+      deps.isVip(ownerId),
+    ]);
+    if (!profile) throw new DomainError('NOT_FOUND', 'Salle introuvable.');
+    const decor = row && findDecor(row.decor) && owned.has(`decor:${row.decor}`) ? row.decor : DEFAULT_DECOR;
+    const slots = new Set<string>(usableSlots(decor, vip).map((s) => s.id));
+    const stored = (row?.cards ?? []).filter((c) => slots.has(c.slot));
+    const ids = [...new Set([...stored.map((c) => c.trackId), ...(row?.ambientTrackId ? [row.ambientTrackId] : [])])];
+    const tracks = await ownedTracks(ownerId, ids);
+    const cards: LoungeCard[] = stored.flatMap((c) => {
+      const t = tracks.get(c.trackId);
+      return t ? [{ slot: c.slot as LoungeSlotId, card: toCardView(t) }] : [];
+    });
+    const amb = row?.ambientTrackId ? tracks.get(row.ambientTrackId) : undefined;
+    const likes = await likesOf(ownerId, viewerId);
+    return {
+      ownerId,
+      nickname: profile.nickname,
+      nameEffect: owned.has(`nameEffect:${profile.nameEffect}`) ? profile.nameEffect : null,
+      title: owned.has(`title:${profile.title}`) ? profile.title : null,
+      vip,
+      mine: ownerId === viewerId,
+      decor,
+      cards,
+      ambient: amb?.previewUrl ? { trackId: amb.id, title: amb.title, artist: amb.artist } : null,
+      ...likes,
+    };
+  }
+
+  /** Modifie sa salle. Tout est validé ici : le client ne choisit que parmi ce qu'il possède. */
+  async function update(userId: string, body: LoungeUpdate): Promise<LoungeView> {
+    const [row] = await db.select().from(userLounges).where(eq(userLounges.userId, userId)).limit(1);
+    const owned = await deps.ownedCosmetics(userId);
+    let decor = row?.decor ?? DEFAULT_DECOR;
+    if (body.decor !== undefined) {
+      if (!findDecor(body.decor)) throw new DomainError('VALIDATION', 'Décor inconnu.');
+      if (!owned.has(`decor:${body.decor}`)) throw new DomainError('FORBIDDEN', 'Ce décor ne t’appartient pas encore.');
+      decor = body.decor;
+    }
+    let cards = row?.cards ?? [];
+    if (body.cards !== undefined) {
+      const slots = new Map(usableSlots(decor, true).map((s) => [s.id as string, s]));
+      const seenSlots = new Set<string>();
+      const seenTracks = new Set<string>();
+      for (const c of body.cards) {
+        if (!slots.has(c.slot)) throw new DomainError('VALIDATION', 'Emplacement inconnu.');
+        if (seenSlots.has(c.slot)) throw new DomainError('VALIDATION', 'Un seul morceau par emplacement.');
+        if (seenTracks.has(c.trackId)) throw new DomainError('VALIDATION', 'Cette carte est déjà exposée.');
+        seenSlots.add(c.slot);
+        seenTracks.add(c.trackId);
+      }
+      if (body.cards.some((c) => slots.get(c.slot)?.vip) && !(await deps.isVip(userId))) {
+        throw new DomainError('FORBIDDEN', 'Emplacement réservé aux VIP.');
+      }
+      const tracks = await ownedTracks(
+        userId,
+        body.cards.map((c) => c.trackId),
+      );
+      if (tracks.size !== body.cards.length) throw new DomainError('NOT_FOUND', 'Carte introuvable dans ta collection.');
+      cards = body.cards;
+    }
+    let ambientTrackId = row?.ambientTrackId ?? null;
+    if (body.ambientTrackId !== undefined) {
+      if (body.ambientTrackId) {
+        const t = (await ownedTracks(userId, [body.ambientTrackId])).get(body.ambientTrackId);
+        if (!t) throw new DomainError('NOT_FOUND', 'Carte introuvable dans ta collection.');
+        if (!t.previewUrl) throw new DomainError('VALIDATION', 'Pas d’extrait pour ce morceau.');
+      }
+      ambientTrackId = body.ambientTrackId;
+    }
+    await db
+      .insert(userLounges)
+      .values({ userId, decor, cards, ambientTrackId, updatedAt: now() })
+      .onConflictDoUpdate({ target: userLounges.userId, set: { decor, cards, ambientTrackId, updatedAt: now() } });
+    return view(userId, userId);
+  }
+
+  async function like(ownerId: string, likerId: string, on: boolean): Promise<LoungeLikeResult> {
+    if (ownerId === likerId) throw new DomainError('VALIDATION', 'Tu ne peux pas aimer ta propre salle.');
+    if (on) await db.insert(loungeLikes).values({ ownerId, likerId, createdAt: now() }).onConflictDoNothing();
+    else await db.delete(loungeLikes).where(and(eq(loungeLikes.ownerId, ownerId), eq(loungeLikes.likerId, likerId)));
+    return likesOf(ownerId, likerId);
+  }
+
+  return { view, update, like };
+}
+
+export type LoungeService = ReturnType<typeof createLoungeService>;

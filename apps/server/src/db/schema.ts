@@ -635,6 +635,35 @@ export const pushSubscriptions = pgTable(
   (t) => [uniqueIndex('push_subscriptions_endpoint_uq').on(t.endpoint), index('push_subscriptions_user_idx').on(t.userId)],
 );
 
+/**
+ * « Ma salle » (demande de Tim, 02/12/2026) : décor installé, cartes posées sur les emplacements
+ * muraux et son d'ambiance. Tout est revérifié à la lecture (possession, statut VIP).
+ */
+export const userLounges = pgTable('user_lounges', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  decor: varchar('decor', { length: 40 }).notNull().default('club'),
+  cards: jsonb('cards').$type<Array<{ slot: string; trackId: string }>>().notNull().default([]),
+  ambientTrackId: varchar('ambient_track_id', { length: 40 }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** « J'aime » laissés par les amis sur une salle (un par visiteur). */
+export const loungeLikes = pgTable(
+  'lounge_likes',
+  {
+    ownerId: uuid('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    likerId: uuid('liker_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.ownerId, t.likerId] }), index('lounge_likes_liker_idx').on(t.likerId)],
+);
+
 export const schema = {
   rooms,
   players,
@@ -663,6 +692,8 @@ export const schema = {
   pushSubscriptions,
   adminActions,
   vipPerkUses,
+  userLounges,
+  loungeLikes,
 };
 export type UserRow = typeof users.$inferSelect;
 export type FriendshipRow = typeof friendships.$inferSelect;

@@ -26,6 +26,9 @@ import { RoomLayout } from './pages/RoomLayout.js';
 import { SignInPage } from './pages/SignIn.js';
 
 const AdminPage = safeLazy<object>(() => import('./pages/Admin.js').then((m) => ({ default: m.AdminPage })));
+// Ma salle : code et dessin CSS chargés seulement à l'ouverture (budget de poids, docs/MA_SALLE.md).
+const MyLoungePage = safeLazy<object>(() => import('./pages/Lounge.js').then((m) => ({ default: m.MyLoungePage })));
+const FriendLoungePage = safeLazy<object>(() => import('./pages/Lounge.js').then((m) => ({ default: m.FriendLoungePage })));
 
 setupInstallApp();
 
@@ -48,6 +51,22 @@ createRoot(root).render(
           <Route path="/amis/:id" element={<FriendProfilePage />} />
           <Route path="/amis/:id/collection/:key" element={<CollectionDetailPage />} />
           <Route path="/ami/:code" element={<AddFriendPage />} />
+          <Route
+            path="/salle"
+            element={
+              <Suspense fallback={null}>
+                <MyLoungePage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/amis/:id/salle"
+            element={
+              <Suspense fallback={null}>
+                <FriendLoungePage />
+              </Suspense>
+            }
+          />
           {/* Administration cachée (VIP) : aucun lien, réservée par le serveur. */}
           <Route
             path="/coulisses"

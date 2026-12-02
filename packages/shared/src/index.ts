@@ -19,3 +19,4 @@ export * from './emotes.js';
 export * from './friends.js';
 export * from './online/index.js';
 export * from './vip.js';
+export * from './lounge/index.js';

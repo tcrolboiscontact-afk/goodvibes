@@ -369,7 +369,8 @@ describe('boutique et Disques (demande de Tim, 01/12/2026)', () => {
     const tim = await login('tim');
     const s = await shopOf(tim);
     expect(s.wallet).toEqual({ gold: 0, diamond: 0 });
-    expect(s.owned).toEqual([]);
+    // Seul le décor offert de Ma salle (02/12/2026).
+    expect(s.owned).toEqual(['decor:club']);
     expect(s.daily.cap).toEqual(DAILY_GAME_CAP);
     const r = await buy(tim, 'banner', 'dusk');
     expect(r.statusCode).toBe(409);

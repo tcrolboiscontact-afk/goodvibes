@@ -33,13 +33,16 @@ import { Card, Notice } from '../ui.js';
 import { BannerRow, colorVars } from './Banner.js';
 import { Amount, CurrencyIcon } from './Currency.js';
 import { EmoteArt } from './EmoteArt.js';
+import { LoungeScene } from '../lounge/LoungeScene.js';
+import '../../lounge.css';
+import { Link } from 'react-router';
 
 // Les animations de podium (canvas) ne se chargent qu'à la première ouverture d'un aperçu.
 import { safeLazy } from '../../lib/safeLazy.js';
 
 const PodiumEffect = safeLazy(() => import('./PodiumEffect.js'));
 
-const KINDS: CosmeticKind[] = ['banner', 'frame', 'podium', 'emote', 'nameEffect', 'title'];
+const KINDS: CosmeticKind[] = ['banner', 'frame', 'podium', 'emote', 'nameEffect', 'title', 'decor'];
 
 type KindFilter = CosmeticKind | 'all';
 type OwnFilter = 'all' | 'mine' | 'forSale' | 'locked';
@@ -145,6 +148,9 @@ function Preview({ c, me, big = false }: { c: AnyCosmetic; me: Me; big?: boolean
       return <Avatar nickname={me.nickname} photoUrl={me.photoUrl} composition={me.composition} size={big ? 120 : 56} frame={c.key} />;
     case 'emote':
       return <EmoteArt emoteKey={c.key} size={big ? 72 : 36} loop />;
+    case 'decor':
+      // Vignette figée (aucune animation) ; en grand, le décor vit.
+      return <LoungeScene decor={c.key} cards={[]} vip={false} still={!big} className="w-full" />;
     case 'podium': {
       const p = findPodium(c.key);
       return (
@@ -535,6 +541,10 @@ export default function StyleShop({ me, onEquipped, friend, mode }: Props) {
               >
                 {status.kind === 'equipped' ? 'Retirer' : 'Équiper'}
               </button>
+            ) : open.kind === 'decor' ? (
+              <Link to="/salle" className="flex min-h-12 items-center justify-center rounded-xl bg-fg px-4 font-semibold text-bg">
+                L’installer dans Ma salle
+              </Link>
             ) : (
               <Notice>Cette emote est dans ton bouton Réagir pendant les parties.</Notice>
             ))}

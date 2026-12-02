@@ -83,8 +83,8 @@ export function TermsPage() {
       <S title="4. Le compte">
         <p>
           Le compte garde ton pseudo, ta photo et tes accessoires par défaut, ainsi que l’historique de tes parties
-          terminées pour tes statistiques, et ta collection de cartes du mode en ligne. Tu peux ajouter des amis avec leur code : ils voient alors ta présence, tes
-          statistiques et tes succès. Tu peux effacer ton historique ou supprimer ton compte à tout moment depuis
+          terminées pour tes statistiques, ta collection de cartes du mode en ligne et ta salle. Tu peux ajouter des amis avec leur code : ils voient alors ta présence, tes
+          statistiques, tes succès, tes cartes et ta salle. Tu peux effacer ton historique ou supprimer ton compte à tout moment depuis
           la page « Mon compte » ; la suppression est définitive. Tu es responsable de l’accès à ton compte : garde ton mot de passe
           secret (il ne peut pas être récupéré sans compte Google lié) et l’accès à ton compte Google.
         </p>
@@ -264,11 +264,11 @@ export function PrivacyPage() {
           </li>
           <li>
             En ligne, les autres joueurs de ta partie voient ton pseudo, ta photo, tes cosmétiques équipés et ton score. Ta collection de cartes
-            reste privée.
+            n’est visible que par tes amis.
           </li>
           <li>
             Tes amis, et eux seuls, voient ton pseudo, ta photo, ton titre, si tu es en ligne ou en partie (avec le code
-            de la ROOM), tes statistiques et tes succès. Ils ne voient ni ton e-mail ni ton historique détaillé. Retirer
+            de la ROOM), tes statistiques, tes succès, tes cartes et ta salle (où ils peuvent laisser un j’aime). Ils ne voient ni ton e-mail ni ton historique détaillé. Retirer
             un ami coupe cet accès aussitôt.
           </li>
           <li>Il n’y a pas de profil public : sans être ton ami, personne n’accède à ton compte.</li>

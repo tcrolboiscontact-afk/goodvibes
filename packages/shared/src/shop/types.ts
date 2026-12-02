@@ -15,7 +15,8 @@ export const RARITY_LABEL: Record<Rarity, string> = {
 };
 
 /** Catégories de cosmétiques. Les titres et effets de pseudo existaient avant la boutique. */
-export const COSMETIC_KINDS = ['title', 'nameEffect', 'banner', 'frame', 'podium', 'emote'] as const;
+/** decor : décor de « Ma salle » (02/12/2026), installé depuis la page Ma salle (pas « équipé »). */
+export const COSMETIC_KINDS = ['title', 'nameEffect', 'banner', 'frame', 'podium', 'emote', 'decor'] as const;
 export type CosmeticKind = (typeof COSMETIC_KINDS)[number];
 
 export const KIND_LABEL: Record<CosmeticKind, { one: string; many: string }> = {
@@ -25,6 +26,7 @@ export const KIND_LABEL: Record<CosmeticKind, { one: string; many: string }> = {
   frame: { one: 'Contour', many: 'Contours' },
   podium: { one: 'Animation de podium', many: 'Podiums' },
   emote: { one: 'Emote', many: 'Emotes' },
+  decor: { one: 'Décor de salle', many: 'Décors' },
 };
 
 /** Catégories qu'on équipe (une seule à la fois). Les emotes possédées sont toutes disponibles en partie. */

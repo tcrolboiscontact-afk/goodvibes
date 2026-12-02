@@ -142,6 +142,9 @@ export function AccountPage() {
             </span>
             <TitleTag titleKey={account.equipped.title} size="sm" />
           </div>
+          <Link to="/salle" className="rounded-full bg-fg px-4 py-1.5 text-sm font-semibold text-bg">
+            Ma salle
+          </Link>
           <Link to="/amis" className="text-sm text-muted">
             Code ami{' '}
             <span className="font-mono font-semibold tracking-widest text-fg">
@@ -237,7 +240,7 @@ export function AccountPage() {
               Ton identifiant de connexion et le hash de ton mot de passe (jamais le mot de passe lui-même), ton
               identifiant Google et ton e-mail si tu as lié Google, ton pseudo, ta photo et tes accessoires par défaut, tes succès, ta
               garde-robe, tes Disques et tes achats, ainsi que l’historique de tes parties terminées (ton score, ton rang, tes votes et les
-              morceaux que tu as apportés, rien sur les autres joueurs), tes cartes du mode en ligne et tes abonnements aux notifications, tant que le compte existe. Les photos utilisées
+              morceaux que tu as apportés, rien sur les autres joueurs), tes cartes du mode en ligne, ta salle (décor, cartes exposées, son d’ambiance, j’aime reçus) et tes abonnements aux notifications, tant que le compte existe. Les photos utilisées
               dans une ROOM sont des copies supprimées avec la ROOM.
             </p>
             <Button

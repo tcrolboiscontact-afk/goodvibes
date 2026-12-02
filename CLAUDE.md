@@ -40,7 +40,9 @@ documents Markdown du dépôt sont la référence du produit.
     parties terminées pour les statistiques, succès et garde-robe,
     Disques (monnaie du jeu, sans argent réel) et cosmétiques achetés
     (demandes de Tim, 01/12/2026), cartes du mode en ligne et heure de
-    la dernière partie en ligne (demande de Tim, 02/12/2026).
+    la dernière partie en ligne (demande de Tim, 02/12/2026), salle
+    (décor, cartes exposées, son d'ambiance, j'aime des amis ; demande
+    de Tim, 02/12/2026).
     Les invités n'ont rien de persistant.
 -   Respecter la politique de purge des données temporaires.
 

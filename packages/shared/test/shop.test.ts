@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ACHIEVEMENTS,
   BANNER_PRESETS,
+  DECOR_PRESETS,
   COSMETIC_KINDS,
   DAILY_GAME_CAP,
   EMOTE_KEYS,
@@ -32,6 +33,7 @@ const PRESETS: Record<string, readonly string[]> = {
   frame: FRAME_PRESETS,
   podium: PODIUM_PRESETS,
   emote: EMOTE_PRESETS,
+  decor: DECOR_PRESETS,
 };
 
 describe('catalogue de la boutique', () => {
@@ -56,8 +58,8 @@ describe('catalogue de la boutique', () => {
 
   it('tout cosmétique s’obtient : en boutique, ou par un succès (jamais les deux)', () => {
     for (const c of allCosmetics()) {
-      if (c.hidden || c.vip) {
-        // Cachés (créateurs) et exclusivités VIP : ni en vente, ni récompense de succès.
+      if (c.hidden || c.vip || ('starter' in c && c.starter)) {
+        // Cachés (créateurs), exclusivités VIP et cadeaux de départ : ni en vente, ni récompense de succès.
         expect(priceOf(c), c.key).toBeNull();
         expect(achievementFor(c.kind, c.key), c.key).toBeNull();
         continue;

@@ -73,6 +73,12 @@ export function FriendProfilePage() {
               {profile.friendCode && <FriendCodeLine code={profile.friendCode} />}
             </div>
           </div>
+          <Link
+            to={`/amis/${encodeURIComponent(userId)}/salle`}
+            className="flex min-h-12 items-center justify-center rounded-xl border border-line font-semibold hover:bg-surface md:max-w-xs"
+          >
+            Visiter sa salle
+          </Link>
           {profile.friend.room?.joinable && (
             <button
               type="button"

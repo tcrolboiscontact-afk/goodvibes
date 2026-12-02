@@ -47,6 +47,8 @@ import { isOnlineTester, onlineCooldownOverride } from './accounts/creators.js';
 import { createVipService, isVip } from './accounts/vip.js';
 import { registerAdminRoutes } from './accounts/adminRoutes.js';
 import { createVipPerks } from './accounts/vipPerks.js';
+import { createLoungeService } from './lounge/loungeService.js';
+import { registerLoungeRoutes } from './lounge/loungeRoutes.js';
 import { ownedEmoteKeys } from './realtime/emotes.js';
 import { createPushService, type PushSender } from './push/pushService.js';
 import { registerPushRoutes } from './push/pushRoutes.js';
@@ -250,6 +252,13 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
     google,
     secureCookies: config.secureCookies ?? false,
   });
+  // ---------- Ma salle (demande de Tim, 02/12/2026) ----------
+  const lounge = createLoungeService(db, {
+    ownedCosmetics: (userId) => achievements.ownedIds(userId),
+    isVip: (userId) => isVip(db, userId, overrides.now?.() ?? new Date()),
+    now: overrides.now,
+  });
+  await registerLoungeRoutes(app, { accounts, lounge, requireFriend: (a, b) => friends.requireFriend(a, b) });
   // ---------- Mode en ligne et collection (demande de Tim, 02/12/2026) ----------
   const onlineStore = createOnlineStore(db, {
     now: overrides.now,

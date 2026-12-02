@@ -66,3 +66,7 @@ comportement par défaut (PROPOSITION) en attendant ; voir aussi
 38. Succès et cosmétiques du mode en ligne (02/12/2026, docs/COSMETIQUES.md section 7) : 24 succès (de 1 partie à 200 parties, de 10 à 1 500 cartes, 1 et 10 Légendes, 10 collections, 3 victoires d'affilée, partie parfaite…). (Les cadres de carte ont été retirés le 02/12.) Objectifs, récompenses et prix (barème habituel par rareté) à ajuster ?
 39. VIP (docs/VIP.md) : diamants x1,5 arrondis au plus proche (1 donne 2, 2 donne 3) ; manches bonus hors classement (carte gagnée, podium sur les 8 manches seulement). OK ?
 40. [RÉPONDU 02/12/2026 : « ça me va », seuil de 80 % et choix libre VALIDÉS] Carte offerte VIP du mois : possible dès 80 % de la collection, et on choisit n'importe quelle silhouette (même une Légende). OK, ou seulement une carte au hasard ?
+
+## Ma salle, avatar et coffres (02/12/2026, docs/MA_SALLE.md)
+
+41. Ma salle : Disquaire à 400 Disques dorés, 6 cadres pour tous et 2 de plus pour les VIP, visite réservée aux amis, pas de notification quand on reçoit un j'aime. OK ?

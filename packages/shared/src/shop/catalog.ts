@@ -26,7 +26,7 @@ export type FramePreset = (typeof FRAME_PRESETS)[number];
 export type PodiumPreset = (typeof PODIUM_PRESETS)[number];
 export type EmotePreset = (typeof EMOTE_PRESETS)[number];
 
-interface VisualBase {
+export interface VisualBase {
   key: string;
   label: string;
   rarity: Rarity;
@@ -39,6 +39,8 @@ interface VisualBase {
   hidden?: boolean;
   /** Réservé aux VIP (possédé tant que le statut est actif, demande de Tim du 02/12/2026). */
   vip?: boolean;
+  /** Offert à tous les comptes dès le départ (ex. le premier décor de Ma salle). */
+  starter?: boolean;
   price?: Price;
 }
 

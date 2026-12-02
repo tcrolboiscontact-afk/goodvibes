@@ -9,6 +9,7 @@ import {
 } from '../achievements.js';
 import { BANNERS, FRAMES, PODIUMS, SHOP_EMOTES, type VisualCosmetic } from './catalog.js';
 import { RARITY_PRICE } from './economy.js';
+import { DECORS, type DecorCosmetic } from '../lounge/decors.js';
 import { COSMETIC_KINDS, RARITIES, type CosmeticKind, type Currency, type Price, type Rarity } from './types.js';
 
 export * from './types.js';
@@ -20,7 +21,7 @@ export * from './economy.js';
  * le client l'affiche, le serveur le revalide à chaque achat ou équipement.
  */
 
-export type AnyCosmetic = TitleCosmetic | NameEffectCosmetic | VisualCosmetic;
+export type AnyCosmetic = TitleCosmetic | NameEffectCosmetic | VisualCosmetic | DecorCosmetic;
 
 /** Tous les cosmétiques d'une catégorie, du moins rare au plus rare (ordre stable du catalogue sinon). */
 export function cosmeticsOf(kind: CosmeticKind): readonly AnyCosmetic[] {
@@ -35,7 +36,9 @@ export function cosmeticsOf(kind: CosmeticKind): readonly AnyCosmetic[] {
             ? FRAMES
             : kind === 'podium'
               ? PODIUMS
-              : SHOP_EMOTES;
+              : kind === 'decor'
+                ? DECORS
+                : SHOP_EMOTES;
   return [...list].sort((a, b) => RARITIES.indexOf(a.rarity) - RARITIES.indexOf(b.rarity));
 }
 
@@ -47,6 +50,11 @@ export function visibleCosmetics(kind: CosmeticKind, owned: ReadonlySet<string>)
 /** Cosmétiques réservés aux VIP (« kind:key »). */
 export function vipCosmeticIds(): string[] {
   return COSMETIC_KINDS.flatMap((k) => cosmeticsOf(k).filter((c) => c.vip).map((c) => `${c.kind}:${c.key}`));
+}
+
+/** Cosmétiques offerts à tous les comptes (« kind:key »). */
+export function starterCosmeticIds(): string[] {
+  return COSMETIC_KINDS.flatMap((k) => cosmeticsOf(k).filter((c) => 'starter' in c && c.starter).map((c) => `${c.kind}:${c.key}`));
 }
 
 export function allCosmetics(): AnyCosmetic[] {
@@ -76,7 +84,7 @@ export function findShopEmote(key: string | null | undefined) {
  * `forSale: false` (exclusivité).
  */
 export function priceOf(c: AnyCosmetic): Price | null {
-  if (c.hidden || c.vip || achievementFor(c.kind, c.key)) return null;
+  if (c.hidden || c.vip || ('starter' in c && c.starter) || achievementFor(c.kind, c.key)) return null;
   if (c.forSale === false) return null;
   if ('price' in c && c.price) return c.price;
   return RARITY_PRICE[c.rarity];

@@ -1,0 +1,106 @@
+# Ma salle, avatar et coffres
+
+Demandé par Tim le 02/12/2026. Chaque joueur a une **salle** : une pièce de profil dans un décor
+musical, où il expose ses cartes du mode en ligne. Ses amis la visitent depuis son profil et
+peuvent laisser un « j'aime ». Ordre de réalisation : 1) Ma salle, 2) avatar, 3) coffres,
+4) meubles et contenu VIP.
+
+## 1. Choix techniques et budget de fluidité
+
+Contrainte de Tim : « 3D très légère, rien de laggy ni de lourd, surtout sur téléphone ».
+
+**Rendu 2,5D en CSS pur, sans bibliothèque 3D.** La salle est une scène 16:9 dessinée en CSS
+(mur, sol en perspective, objets du décor), avec les pochettes posées en positions absolues.
+three.js aurait coûté plus de 150 Ko compressés, un canvas WebGL qui chauffe les téléphones et
+des modèles 3D à fabriquer : écarté. Le relief vient d'une seule transformation fixe (le sol
+incliné), d'ombres et de dégradés.
+
+| Règle | Valeur | Mesuré (02/12/2026) |
+| --- | --- | --- |
+| Poids de la page Ma salle (chargée seulement à l'ouverture) | 30 Ko compressés au plus | **9,5 Ko** (JS 6,4 Ko + CSS 3,1 Ko) |
+| Images à télécharger pour un décor | aucune (CSS) ; image facultative de Tim : WebP 120 Ko max | 0 |
+| Animations continues par scène | 15 au plus, `transform` et `opacity` seulement | 11 |
+| Éléments dans la scène | 150 au plus | 34 |
+| Fluidité sur téléphone lent (Pixel 5 simulé, processeur ralenti 6 fois) | 60 images/s, aucune image de plus de 50 ms | **60 images/s**, pire image 17 ms |
+| Temps d'affichage de la salle (même téléphone ralenti) | moins de 1 s | 0,42 s |
+
+Garde-fous dans le code (`apps/web/src/components/lounge/LoungeScene.tsx`, `apps/web/src/lounge.css`) :
+
+- toutes les animations se mettent **en pause** quand la scène sort de l'écran ou que l'onglet
+  est caché (`data-paused`), et sont **coupées** avec le réglage « réduire les animations » du
+  téléphone ;
+- les vignettes de la boutique et du choix de décor sont **figées** (aucune animation) ;
+- les pochettes sont chargées en 300 px, paresseusement (`loading="lazy"`) ;
+- sur téléphone, la salle garde une largeur de 640 px et se parcourt du doigt (sinon les
+  pochettes seraient trop petites) ; elle s'ouvre centrée ;
+- le son d'ambiance ne démarre qu'au toucher (règle des navigateurs), en boucle à 40 % du
+  volume, et se coupe quand on quitte la page ou l'onglet.
+
+Mesure refaite à chaque étape (script Playwright : profil Pixel 5, ralentissement 6x, images
+par seconde sur 5 s, temps du fil principal, nombre d'animations actives).
+
+## 2. Ma salle (étape 1, 02/12/2026)
+
+- **Page** `/salle` (bouton « Ma salle » dans Mon compte). Visite d'un ami : bouton
+  « Visiter sa salle » sur son profil (`/amis/:id/salle`), réservée aux amis (vérifié par le serveur).
+- **Décors** : Boîte de nuit (offerte à tous) et Disquaire (en boutique). Un décor s'achète en
+  Disques dorés ou de diamant, depuis la boutique (catégorie « Décors ») ou directement depuis
+  « Changer de décor ».
+- **Cartes au mur** : 6 emplacements par décor (affiches scotchées, cadres, pochettes de vinyle
+  avec le disque qui dépasse), **+2 emplacements VIP**. Seules ses propres cartes ; une carte une
+  seule fois. Changer de décor garde les cartes (mêmes emplacements a à h dans tous les décors).
+- **Rareté visible** : halo de la couleur de rareté dès Tube ; reflet qui passe pour Classique ;
+  reflet plus rapide et lueur qui respire pour Légende.
+- **J'aime** : un par ami et par salle, retirable. Le propriétaire voit le total.
+- **Son d'ambiance** : une de ses cartes (comme la musique de victoire), jouée en boucle quand
+  le visiteur touche « Mettre l'ambiance ». Le son passe par le serveur, qui vérifie que la
+  carte appartient bien au propriétaire de la salle.
+- **Toujours revérifié à la lecture** : décor possédé, cartes possédées, statut VIP. Un VIP
+  expiré garde ses cartes en base mais les emplacements VIP sont masqués ; s'il redevient VIP,
+  il les retrouve.
+
+Données (migration 0016) : `user_lounges` (décor, cartes posées en JSON, son d'ambiance) et
+`lounge_likes` (un j'aime par couple propriétaire / visiteur). Routes : `GET/PUT /api/lounge`,
+`GET /api/friends/:id/lounge`, `POST/DELETE /api/friends/:id/lounge/like`.
+
+## 3. Ajouter un décor
+
+### Même dessin, autres couleurs (une ligne, aucun code)
+
+Dans `packages/shared/src/lounge/decors.ts`, liste `DECORS` :
+
+```ts
+decor({ key: 'club_rouge', label: 'Club rouge', rarity: 'epic', preset: 'club', colors: ['#1a0505', '#ef4444', '#f59e0b', '#2a0a0a'], description: 'Ambiance feutrée et néons rouges' }),
+```
+
+- `key` : identifiant unique (minuscules, chiffres, `_`). **Ne jamais le changer une fois en
+  ligne.**
+- `preset` : le dessin (`club` ou `vinyl_shop`).
+- `colors` : 4 couleurs dans l'ordre **mur, accent 1, accent 2, sol**.
+- `rarity` fixe le prix par défaut (comme les autres cosmétiques) ; `price` pour un prix
+  particulier ; `vip: true` pour une exclusivité VIP ; `forSale: false` pour un décor à
+  trouver seulement dans les coffres (étape 3).
+
+### Nouveau dessin (studio, loft, salle de concert, karaoké…)
+
+Il faut un peu de code, ou un dessin de Tim :
+
+1. ajouter le nom du dessin dans `DECOR_PRESETS` et ses emplacements dans `DECOR_LAYOUTS`
+   (positions en % de la scène, les mêmes identifiants a à h, g et h réservés aux VIP) ;
+2. dessiner le décor dans `apps/web/src/lounge.css` (classes `.lg-<preset>`) et ses objets dans
+   `Ornaments` (`LoungeScene.tsx`).
+
+**Si tu dessines toi-même le fond** : une image **1600 × 900 px** (16:9), **WebP, 120 Ko au
+plus**, sans les cartes (elles sont posées par le jeu), avec des murs dégagés aux endroits des
+cadres. Le sol commence à 74 % de la hauteur. Dépose-la dans
+`apps/web/public/cosmetics/decors/` et dis-moi où tu veux les 8 cadres : je fais le reste.
+
+Les tests (`pnpm test`) vérifient chaque décor : 4 couleurs, emplacements dans le mur, mêmes
+identifiants partout, emplacements VIP g et h.
+
+## 4. Valeurs par défaut (PROPOSITION, à valider par Tim)
+
+- Disquaire : rareté Rare, **400 Disques dorés** (barème habituel).
+- 6 emplacements de cartes pour tous, **+2 pour les VIP**.
+- Un j'aime par ami, retirable ; pas de notification quand on reçoit un j'aime.
+- Seuls les amis visitent une salle (pas de visite publique).
