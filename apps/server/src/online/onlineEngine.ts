@@ -9,6 +9,9 @@ import {
   podiumReward,
   rankOnline,
   VIP_RULES,
+  MUSIC_STYLES,
+  type MusicStyleKey,
+  type OnlineSearchOptions,
   type OnlineBonusSponsor,
   type CardView,
   type CompositionItem,
@@ -58,6 +61,8 @@ interface Invite {
 }
 
 interface Player extends OnlineUser {
+  /** Avantages VIP utilisés pour entrer (enregistrés au départ de la partie). */
+  perks: { dailyBonus: boolean; style: boolean };
   connected: boolean;
   left: boolean;
   correct: number;
@@ -82,6 +87,8 @@ interface Room {
   tracks: OnlineTrackRow[];
   /** Manches normales ; les suivantes sont des manches bonus VIP (hors classement). */
   mainRounds: number;
+  /** Partie au style choisi par un VIP (null : tous les styles). */
+  style: MusicStyleKey | null;
   bonusSponsors: OnlineBonusSponsor[];
   ranked: boolean;
   players: Map<string, Player>;
@@ -112,6 +119,12 @@ export interface OnlineEngineDeps {
   cooldownOverride?: (userId: string) => Promise<number | null>;
   /** Statut VIP actif (3 parties par heure, manches bonus). Revérifié en base. */
   isVip?: (userId: string) => Promise<boolean>;
+  /** Avantages VIP à usage limité (partie bonus du jour, partie au style choisi). */
+  vipPerks?: {
+    dailyGameReadyAt: (userId: string) => Promise<Date | null>;
+    styleGameAvailable: (userId: string) => Promise<boolean>;
+    use: (userId: string, perk: 'daily_game' | 'style_game', ref: string) => Promise<boolean>;
+  };
   /** Invitation envoyée : notification (push) du destinataire. */
   onInvite?: (invite: { toUserId: string; fromNickname: string }) => void;
   log?: { error: (obj: unknown, msg?: string) => void };
@@ -159,6 +172,7 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
       mainRounds: r.mainRounds || ONLINE_RULES.rounds,
       bonusSponsors: r.bonusSponsors,
       ranked: r.ranked,
+      style: r.style,
       players: [...r.players.values()]
         .filter((p) => !(r.phase === 'lobby' && p.left))
         .map((p) => ({
@@ -248,20 +262,38 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
     return { vip, gamesPerHour: VIP_RULES.onlineGamesPerHour, gamesLeft: Math.max(0, VIP_RULES.onlineGamesPerHour - used) };
   }
 
-  async function checkCanPlay(user: OnlineUser): Promise<void> {
+  /**
+   * Vérifie qu'une partie est possible. VIP (demandes de Tim, 02/12/2026) : la partie bonus du jour
+   * passe outre l'attente (une toutes les 24 h) ; la partie au style choisi est limitée à 1 par jour.
+   */
+  async function checkCanPlay(user: OnlineUser, opts: OnlineSearchOptions = {}): Promise<Player['perks']> {
     if (userRoom.has(user.userId)) throw new DomainError('ALREADY_PLAYING', 'Tu es déjà dans une partie en ligne.');
+    const perks = { dailyBonus: false, style: false };
+    const vip = (opts.dailyBonus || opts.style) && deps.isVip ? await deps.isVip(user.userId) : false;
+    if ((opts.dailyBonus || opts.style) && !vip) throw new DomainError('FORBIDDEN', 'Réservé aux VIP.');
     const next = await nextGameAt(user.userId);
-    if (next) throw new DomainError('ONLINE_COOLDOWN', 'Plus de partie en ligne disponible pour l’instant : reviens un peu plus tard.');
+    if (next) {
+      if (!opts.dailyBonus) throw new DomainError('ONLINE_COOLDOWN', 'Plus de partie en ligne disponible pour l’instant : reviens un peu plus tard.');
+      if (await deps.vipPerks?.dailyGameReadyAt(user.userId)) throw new DomainError('ONLINE_COOLDOWN', 'Partie bonus déjà utilisée : elle revient 24 h après la dernière.');
+      perks.dailyBonus = true;
+    }
+    if (opts.style) {
+      if (!MUSIC_STYLES.some((x) => x.key === opts.style)) throw new DomainError('VALIDATION', 'Style inconnu.');
+      if (!(await deps.vipPerks?.styleGameAvailable(user.userId))) throw new DomainError('FORBIDDEN', 'Partie au style choisi déjà jouée aujourd’hui.');
+      perks.style = true;
+    }
     if ((await deps.store.poolSize()) < minPool) {
       throw new DomainError('POOL_NOT_READY', 'Le catalogue en ligne se prépare. Réessaie dans quelques minutes.');
     }
     // Revérification après les attentes (deux recherches simultanées du même compte).
     if (userRoom.has(user.userId)) throw new DomainError('ALREADY_PLAYING', 'Tu es déjà dans une partie en ligne.');
+    return perks;
   }
 
-  function addPlayer(room: Room, user: OnlineUser): void {
+  function addPlayer(room: Room, user: OnlineUser, perks: Player['perks'] = { dailyBonus: false, style: false }): void {
     room.players.set(user.userId, {
       ...user,
+      perks,
       connected: true,
       left: false,
       correct: 0,
@@ -279,12 +311,15 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
   }
 
   /** Recherche de partie : place le joueur dans une salle d'attente (ou en crée une). */
-  async function search(user: OnlineUser): Promise<void> {
-    await checkCanPlay(user);
+  async function search(user: OnlineUser, opts: OnlineSearchOptions = {}): Promise<void> {
+    const perks = await checkCanPlay(user, opts);
+    const style = perks.style ? (opts.style ?? null) : null;
     const t = now().getTime();
     let room = [...rooms.values()].find(
       (r) =>
         r.phase === 'lobby' &&
+        // Une partie au style choisi ne réunit que ceux qui ont choisi ce style (ou les amis invités).
+        r.style === style &&
         !r.busy &&
         active(r).length < ONLINE_RULES.maxPlayers &&
         !!r.phaseEndsAt &&
@@ -301,6 +336,7 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
         round: 0,
         tracks: [],
         mainRounds: ONLINE_RULES.rounds,
+        style,
         bonusSponsors: [],
         ranked: false,
         players: new Map(),
@@ -311,7 +347,7 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
       };
       rooms.set(room.id, room);
     }
-    addPlayer(room, user);
+    addPlayer(room, user, perks);
   }
 
   /**
@@ -354,17 +390,17 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
   }
 
   /** Rejoindre la salle d'un ami qui m'a invité (même limite d'une partie par heure). */
-  async function join(user: OnlineUser, inviteId: string): Promise<void> {
+  async function join(user: OnlineUser, inviteId: string, opts: OnlineSearchOptions = {}): Promise<void> {
     const inv = invites.get(inviteId);
     if (!inv || inv.toUserId !== user.userId) throw new DomainError('NOT_FOUND', 'Invitation expirée.');
-    await checkCanPlay(user);
+    const perks = await checkCanPlay(user, opts);
     const r = rooms.get(inv.roomId);
     if (!r || r.phase !== 'lobby' || r.busy) {
       invites.delete(inviteId);
       throw new DomainError('INVALID_STATE', 'La partie a déjà commencé.');
     }
     if (active(r).length >= ONLINE_RULES.maxPlayers) throw new DomainError('ROOM_FULL', 'La partie est complète.');
-    addPlayer(r, user);
+    addPlayer(r, user, { dailyBonus: perks.dailyBonus, style: false });
   }
 
   function dismissInvitation(userId: string, inviteId: string): void {
@@ -433,13 +469,13 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
     // Bonus de série : moyenne des bonus des joueurs présents (PROPOSITION).
     const streaks = await Promise.all(players.map((p) => deps.store.streak(p.userId)));
     const bonusPct = Math.round(streaks.reduce((s, x) => s + x.bonusPct, 0) / players.length);
-    const main = await deps.store.drawTracks(ONLINE_RULES.rounds, bonusPct);
+    const main = await deps.store.drawTracks(ONLINE_RULES.rounds, bonusPct, { style: r.style ?? undefined });
     // Manches bonus VIP (demande de Tim, 02/12/2026) : une par VIP présent, au plus 2, pour toute
     // la salle, avec des chances de haute rareté doublées sur ces manches seulement.
     const vipFlags = main.length > 0 ? await Promise.all(players.map((p) => (deps.isVip ? deps.isVip(p.userId).catch(() => false) : false))) : [];
     const vips = players.filter((_, i) => vipFlags[i]);
     const bonusCount = bonusRoundsFor(vips.length);
-    const bonus = bonusCount > 0 ? await deps.store.drawTracks(bonusCount, bonusPct, { exclude: new Set(main.map((t) => t.id)), highBoost: VIP_RULES.bonusHighRarityBoost, guarantees: false }) : [];
+    const bonus = bonusCount > 0 ? await deps.store.drawTracks(bonusCount, bonusPct, { exclude: new Set(main.map((t) => t.id)), highBoost: VIP_RULES.bonusHighRarityBoost, guarantees: false, style: r.style ?? undefined }) : [];
     const tracks = [...main, ...bonus];
     if (main.length === 0) {
       for (const p of players) userRoom.delete(p.userId);
@@ -464,6 +500,11 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
       players.map((p) => p.userId),
       now(),
     );
+    // Avantages VIP consommés au départ seulement (quitter l'attente ne les use pas).
+    for (const p of players) {
+      if (p.perks.dailyBonus) await deps.vipPerks?.use(p.userId, 'daily_game', r.id).catch(() => false);
+      if (p.perks.style) await deps.vipPerks?.use(p.userId, 'style_game', r.id).catch(() => false);
+    }
     r.phase = 'intro';
     r.round = 0;
     r.phaseEndsAt = new Date(now().getTime() + ONLINE_RULES.introMs);

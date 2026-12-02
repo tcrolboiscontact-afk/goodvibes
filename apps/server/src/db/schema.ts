@@ -314,6 +314,26 @@ export const adminActions = pgTable(
   (t) => [index('admin_actions_target_idx').on(t.targetUserId)],
 );
 
+/**
+ * Avantages VIP utilisés (demande de Tim, 02/12/2026) : partie bonus du jour (toutes les 24 h),
+ * partie au style choisi (1 par jour, heure de Paris), carte offerte (1 par mois). `period` rend
+ * l'usage unique par jour ou par mois ; vide pour la partie bonus (délai glissant de 24 h).
+ */
+export const vipPerkUses = pgTable(
+  'vip_perk_uses',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    perk: varchar('perk', { length: 20 }).$type<'daily_game' | 'style_game' | 'monthly_card'>().notNull(),
+    period: varchar('period', { length: 20 }),
+    ref: varchar('ref', { length: 140 }),
+    usedAt: timestamp('used_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('vip_perk_uses_period_uq').on(t.userId, t.perk, t.period), index('vip_perk_uses_user_idx').on(t.userId, t.perk, t.usedAt)],
+);
+
 /** Sessions de compte (cookie httpOnly). Seul le hash du jeton est stocké. */
 export const userSessions = pgTable(
   'user_sessions',
@@ -642,6 +662,7 @@ export const schema = {
   onlinePoolBuilds,
   pushSubscriptions,
   adminActions,
+  vipPerkUses,
 };
 export type UserRow = typeof users.$inferSelect;
 export type FriendshipRow = typeof friendships.$inferSelect;

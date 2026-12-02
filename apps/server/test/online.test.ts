@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAccountService } from '../src/accounts/accountService.js';
 import { readWallet } from '../src/accounts/wallet.js';
 import { buildApp, type BuiltApp } from '../src/app.js';
-import { adminActions, friendships, onlineParticipations, onlineTracks, userProfiles, pushSubscriptions, userAchievements, userCards, users, walletTransactions } from '../src/db/schema.js';
+import { adminActions, vipPerkUses, friendships, onlineParticipations, onlineTracks, userProfiles, pushSubscriptions, userAchievements, userCards, users, walletTransactions } from '../src/db/schema.js';
 import type { Db } from '../src/db/types.js';
 import type { OnlineUser } from '../src/online/onlineEngine.js';
 import { parseRange } from '../src/online/onlineRoutes.js';
@@ -403,7 +403,7 @@ describe('mode en ligne : routes', () => {
     await built.online.engine.search(a);
     await built.online.engine.search(b);
     await tick(30_000);
-    expect(spy).toHaveBeenCalledWith(8, 5);
+    expect(spy).toHaveBeenCalledWith(8, 5, { style: undefined });
     spy.mockRestore();
     const after = await app.inject({ method: 'GET', url: '/api/online/status', cookies: { mc_session: a.session } });
     expect(after.json().streak).toEqual({ days: 3, playedToday: true, bonusPct: 10 });
@@ -820,6 +820,81 @@ describe('statut VIP (demande de Tim, 02/12/2026)', () => {
     await built.online.engine.search(b);
     await tick(30_000);
     expect(stateOf(a.userId)!.state).toMatchObject({ totalRounds: 8, mainRounds: 8, bonusSponsors: [] });
+  });
+
+  it('partie bonus du jour : passe outre les 3 parties de l’heure, une fois toutes les 24 h', async () => {
+    await seed();
+    const v = await makeVip(1);
+    const at = (min: number) => new Date(clock.getTime() - min * 60_000);
+    await db.insert(onlineParticipations).values([10, 20, 30].map((m) => ({ userId: v.userId, gameId: crypto.randomUUID(), startedAt: at(m) })));
+    await expect(built.online.engine.search(v)).rejects.toMatchObject({ code: 'ONLINE_COOLDOWN' });
+    await built.online.engine.search(v, { dailyBonus: true });
+    // Pas encore utilisée tant que la partie n'a pas commencé.
+    expect(await db.select().from(vipPerkUses)).toHaveLength(0);
+    await tick(30_000);
+    expect((await db.select().from(vipPerkUses)).map((p) => p.perk)).toEqual(['daily_game']);
+    await built.online.engine.leave(v.userId);
+    await expect(built.online.engine.search(v, { dailyBonus: true })).rejects.toMatchObject({ code: 'ONLINE_COOLDOWN' });
+    const status = await app.inject({ method: 'GET', url: '/api/online/status', cookies: { mc_session: v.session } });
+    expect(status.json().vipPerks.dailyGameReadyAt).toBe(new Date(clock.getTime() + 86_400_000).toISOString());
+    // Pas VIP : refusé.
+    const n = await makeUser(2);
+    await expect(built.online.engine.search(n, { dailyBonus: true })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
+  it('partie au style choisi : salle à part, une par jour', async () => {
+    await seed();
+    const [v, n] = await Promise.all([makeVip(1), makeUser(2)]);
+    await built.online.engine.search(v, { style: 'pop' });
+    await built.online.engine.search(n);
+    expect(stateOf(v.userId)!.state.roomId).not.toBe(stateOf(n.userId)!.state.roomId);
+    expect(stateOf(v.userId)!.state.style).toBe('pop');
+    await tick(30_000);
+    // Catalogue de test sans ce style : la partie se remplit quand même.
+    expect(stateOf(v.userId)!.state.mainRounds).toBe(8);
+    expect((await db.select().from(vipPerkUses)).map((p) => p.perk)).toEqual(['style_game']);
+    await built.online.engine.leave(v.userId);
+    await built.online.engine.leave(n.userId);
+    await expect(built.online.engine.search(v, { style: 'rock' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(built.online.engine.search(n, { style: 'rock' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
+  it('carte offerte du mois : VIP, collection à 80 %, une par mois ; indices sur les silhouettes', async () => {
+    await seed();
+    // Collection d'artiste de 6 cartes (5 possédées = 83 %).
+    await db.insert(onlineTracks).values([12, 13].map((i) => ({ ...TRACKS[0]!, id: `t${i}`, title: `Bonus ${i}`, albumId: `al${i}` })));
+    built.online.store.invalidate();
+    const v = await makeVip(1);
+    const csrf = await csrfOf(v.session);
+    const overview = await built.online.store.overview(v.userId);
+    const big = [...overview.collections].sort((a, b) => b.total - a.total)[0]!;
+    const keyUrl = `/api/collection/${encodeURIComponent(big.key)}`;
+    const get = async () => (await app.inject({ method: 'GET', url: keyUrl, cookies: { mc_session: v.session } })).json();
+    const first = await get();
+    expect(first.vipGift).toEqual({ available: true, eligible: false, minOwnedPct: 80 });
+    expect(first.cards[0].card).toHaveProperty('style');
+    const gift = (slot: number) => app.inject({ method: 'POST', url: `${keyUrl}/gift`, payload: { slot }, cookies: { mc_session: v.session }, headers: { 'x-csrf-token': csrf } });
+    expect((await gift(0)).statusCode).toBe(403);
+    // Posséder 80 % de la collection (toutes les cartes sauf une si elle en a 5 ou plus).
+    const p = await built.online.store.pool();
+    const coll = p.byKey.get(big.key)!;
+    const keep = Math.ceil(coll.trackIds.length * 0.8);
+    expect(keep).toBeLessThan(coll.trackIds.length);
+    {
+      for (const id of coll.trackIds.slice(0, keep)) await built.online.store.grantCard(v.userId, p.byId.get(id)!, `x:${id}`);
+      expect((await get()).vipGift.eligible).toBe(true);
+      expect((await gift(0)).statusCode).toBe(404);
+      const res = await gift(coll.trackIds.length - 1);
+      expect(res.statusCode).toBe(200);
+      expect((await db.select().from(userCards).where(eq(userCards.userId, v.userId))).map((c) => c.trackId)).toContain(coll.trackIds.at(-1));
+      expect((await get()).vipGift.available).toBe(false);
+      expect((await gift(coll.trackIds.length - 1)).statusCode).toBe(404);
+    }
+    // Pas VIP : ni indices ni carte offerte.
+    const n = await makeUser(2);
+    const plain = (await app.inject({ method: 'GET', url: keyUrl, cookies: { mc_session: n.session } })).json();
+    expect(plain.vipGift).toBeNull();
+    expect(plain.cards[0].card).not.toHaveProperty('style');
   });
 
   it('ajouter en ami un joueur croisé en ligne, pas un inconnu', async () => {

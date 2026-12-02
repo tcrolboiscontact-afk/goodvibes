@@ -1,4 +1,5 @@
 import type {
+  CardView,
   CollectionDetail,
   CollectionOverview,
   GuessResult,
@@ -7,6 +8,7 @@ import type {
   OnlineRoomState,
   OnlineServerToClient,
   OnlineStatus,
+  OnlineSearchOptions,
 } from '@musicover/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
@@ -24,6 +26,9 @@ export const onlineApi = {
     call<CollectionDetail>('GET', `/api/friends/${encodeURIComponent(userId)}/cards/collections/${encodeURIComponent(key)}`),
   /** Demande d'ami à un joueur croisé dans une partie en ligne (vérifié par le serveur). */
   addPlayerFriend: (userId: string) => call<{ status: 'PENDING' | 'ACCEPTED' }>('POST', `/api/online/players/${encodeURIComponent(userId)}/friend`),
+  /** Carte offerte du mois (VIP) : une silhouette d'une collection presque complète. */
+  giftCard: (key: string, slot: number) =>
+    call<{ card: CardView; completed: string[] }>('POST', `/api/collection/${encodeURIComponent(key)}/gift`, JSON.stringify({ slot }), 'application/json'),
   dismissInvitation: (id: string) => call<{ ok: true }>('POST', `/api/online/invitations/${id}/dismiss`),
 };
 
@@ -71,7 +76,7 @@ export function useOnlineGame() {
   }, []);
 
   /** Recherche de partie, ou entrée dans la salle d'un ami qui m'a invité. */
-  const start = useCallback((inviteId?: string) => {
+  const start = useCallback((inviteId?: string, opts: OnlineSearchOptions = {}) => {
     if (socketRef.current) return;
     setError(null);
     setState(null);
@@ -89,7 +94,7 @@ export function useOnlineGame() {
         }
       };
       if (inviteId) socket.emit('online.join', { inviteId }, done);
-      else socket.emit('online.search', done);
+      else socket.emit('online.search', opts, done);
     });
     socket.on('connect_error', (err) => {
       setError(ERRORS[err.message] ?? 'Connexion au serveur impossible. Vérifie ton réseau.');
@@ -176,7 +181,7 @@ export function useOnlineGame() {
     [],
   );
 
-  const search = useCallback(() => start(), [start]);
+  const search = useCallback((opts: OnlineSearchOptions = {}) => start(undefined, opts), [start]);
   const join = useCallback((inviteId: string) => start(inviteId), [start]);
   return { state, me, connection, error, clockOffset, socket, search, join, invite, leave, guess };
 }

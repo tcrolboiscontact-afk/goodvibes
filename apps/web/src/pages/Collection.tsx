@@ -15,6 +15,7 @@ import {
 import { createContext, useContext, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { SiteHeader } from '../components/SiteHeader.js';
+import { VipBadge } from '../components/PlayerName.js';
 import { CurrencyIcon } from '../components/cosmetics/Currency.js';
 import { SilhouetteCard, TrackCard } from '../components/online/TrackCard.js';
 import { Card, Notice, Screen, Tabs } from '../components/ui.js';
@@ -516,12 +517,26 @@ export function CollectionDetailPage() {
   const [data, setData] = useState<CollectionDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<OwnedCard | null>(null);
+  const [giftMsg, setGiftMsg] = useState<{ tone: 'info' | 'error'; text: string } | null>(null);
+  const [reload, setReload] = useState(0);
   useEffect(() => {
     if (!account) return;
     (friendId ? onlineApi.friendCollectionDetail(friendId, key) : onlineApi.collectionDetail(key))
       .then(setData)
       .catch((err: unknown) => setError(errorMessage(err)));
-  }, [account, key, friendId]);
+  }, [account, key, friendId, reload]);
+  // Carte offerte du mois (VIP) : la silhouette choisie devient une carte possédée.
+  const gift = !friendId && data?.vipGift?.available && data.vipGift.eligible ? data.vipGift : null;
+  async function claim(slot: number, label: string) {
+    if (!window.confirm(`Prendre cette carte ${label} comme carte offerte du mois ?`)) return;
+    try {
+      const res = await onlineApi.giftCard(key, slot);
+      setGiftMsg({ tone: 'info', text: `Carte offerte : ${res.card.title} (${res.card.artist}).` });
+      setReload((n) => n + 1);
+    } catch (err) {
+      setGiftMsg({ tone: 'error', text: errorMessage(err) });
+    }
+  }
   // Collection d'un ami : lecture seule (pas de musique de victoire), écoute via ses cartes.
   const friend = useMemo(() => (friendId ? { id: friendId, nickname: '' } : null), [friendId]);
   return (
@@ -572,11 +587,26 @@ export function CollectionDetailPage() {
               </p>
             </div>
           </header>
+          {giftMsg && <Notice tone={giftMsg.tone}>{giftMsg.text}</Notice>}
+          {data.vipGift && !friendId && (
+            <p className="flex items-center gap-1.5 text-sm text-muted">
+              <VipBadge />
+              {gift
+                ? 'Carte offerte du mois : touche une silhouette pour la prendre.'
+                : !data.vipGift.available
+                  ? 'Carte offerte du mois déjà utilisée. La prochaine arrive le mois prochain.'
+                  : `Carte offerte du mois : possible dès ${data.vipGift.minOwnedPct} % de la collection.`}
+            </p>
+          )}
           <div className="gv-grid">
             {data.cards.map((c) =>
               c.owned ? (
                 <button key={c.card.trackId} type="button" onClick={() => setOpen(c.card)} className="text-left">
                   <TrackCard card={c.card} count={c.card.count} size="sm" />
+                </button>
+              ) : gift ? (
+                <button key={`s-${c.card.slot}`} type="button" onClick={() => void claim(c.card.slot, CARD_RARITY_DEFS[c.card.rarity].label)} className="text-left">
+                  <SilhouetteCard card={c.card} />
                 </button>
               ) : (
                 <SilhouetteCard key={`s-${c.card.slot}`} card={c.card} />

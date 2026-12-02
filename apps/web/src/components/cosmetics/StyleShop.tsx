@@ -262,6 +262,11 @@ interface Props {
   onEquipped?: () => void;
   /** Profil d'un ami : sa collection, sans achat ni équipement. */
   friend?: FriendCollection;
+  /**
+   * shop : seulement ce qui n'est pas encore à toi ; wardrobe : seulement ce qui est à toi, pour
+   * l'équiper (demande de Tim, 02/12/2026). Sans mode : tout (profil d'un ami).
+   */
+  mode?: 'shop' | 'wardrobe';
 }
 
 const selectClass = 'min-h-10 rounded-full border border-line bg-bg px-3 text-sm';
@@ -271,7 +276,7 @@ const selectClass = 'min-h-10 rounded-full border border-line bg-bg px-3 text-sm
  * qu'on n'a pas, avec un aperçu sur son propre profil. Un badge distingue ce qui est à toi (coche),
  * ce qui s'achète (prix) et ce qui se gagne par un succès (cadenas). Le serveur fixe prix et soldes.
  */
-export default function StyleShop({ me, onEquipped, friend }: Props) {
+export default function StyleShop({ me, onEquipped, friend, mode }: Props) {
   const shop = useShop(!friend);
   const [achievements, setAchievements] = useState<AccountAchievements | null>(friend?.achievements ?? null);
   const [kind, setKind] = useState<KindFilter>('all');
@@ -352,7 +357,13 @@ export default function StyleShop({ me, onEquipped, friend }: Props) {
   }
 
   // Filtres : catégorie, rareté, possession ; tri par rareté (les plus rares d'abord par défaut).
-  const pool = kind === 'all' ? COSMETIC_KINDS.flatMap((k) => visibleCosmetics(k, owned)) : visibleCosmetics(kind, owned);
+  const all = kind === 'all' ? COSMETIC_KINDS.flatMap((k) => visibleCosmetics(k, owned)) : visibleCosmetics(kind, owned);
+  const pool =
+    mode === 'shop'
+      ? all.filter((c) => !owned.has(cosmeticId(c.kind, c.key)))
+      : mode === 'wardrobe'
+        ? all.filter((c) => owned.has(cosmeticId(c.kind, c.key)))
+        : all;
   const items = pool
     .filter((c) => rarity === 'all' || c.rarity === rarity)
     .filter((c) => {
@@ -363,7 +374,7 @@ export default function StyleShop({ me, onEquipped, friend }: Props) {
     .map((c, i) => ({ c, i }))
     .sort((a, b) => (rarestFirst ? -1 : 1) * (rarityRank(a.c.rarity) - rarityRank(b.c.rarity)) || a.i - b.i)
     .map((x) => x.c);
-  const ownedCount = pool.filter((c) => owned.has(cosmeticId(c.kind, c.key))).length;
+  const ownedCount = all.filter((c) => owned.has(cosmeticId(c.kind, c.key))).length;
   const status = open ? statusOf(open) : null;
   const missing =
     status?.kind === 'forSale' ? Math.max(0, status.price.amount - wallet[status.price.currency]) : 0;
@@ -372,21 +383,23 @@ export default function StyleShop({ me, onEquipped, friend }: Props) {
     <Card className="flex min-w-0 flex-col gap-4 lg:col-span-2">
       <div id="garde-robe" className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <h2 className="text-sm font-medium">{friend ? 'Collection' : 'Style et boutique'}</h2>
+          <h2 className="text-sm font-medium">{friend ? 'Collection' : mode === 'wardrobe' ? 'Ma garde-robe' : 'Boutique'}</h2>
           <p className="text-xs text-muted">
             {friend
               ? `${ownedCount} cosmétiques débloqués. Touche-en un pour le voir en grand.`
-              : 'Ton style en partie, visible par tous les joueurs. Touche un cosmétique pour l’essayer.'}
+              : mode === 'wardrobe'
+                ? 'Ce qui est à toi. Touche un cosmétique pour l’équiper : il se voit en partie par tous les joueurs.'
+                : 'Ce que tu n’as pas encore. Touche un cosmétique pour l’essayer sur ton profil.'}
           </p>
         </div>
-        {!friend && (
+        {!friend && mode !== 'wardrobe' && (
           <div className="flex items-center gap-3 rounded-xl bg-bg px-3 py-2 text-base font-semibold" aria-label="Mes Disques">
             <Amount price={{ currency: 'gold', amount: wallet.gold }} size={20} />
             <Amount price={{ currency: 'diamond', amount: wallet.diamond }} size={20} />
           </div>
         )}
       </div>
-      {!friend && (
+      {!friend && mode !== 'wardrobe' && (
         <p className="-mt-2 text-xs text-muted">
           Gagnés en partie aujourd’hui : {formatAmount(state.daily.earned.gold)} / {formatAmount(state.daily.cap.gold)}{' '}
           <CurrencyIcon currency="gold" size={12} /> · {state.daily.earned.diamond} / {state.daily.cap.diamond}{' '}
@@ -431,23 +444,33 @@ export default function StyleShop({ me, onEquipped, friend }: Props) {
             </option>
           ))}
         </select>
-        <select className={selectClass} value={own} onChange={(e) => setOwn(e.target.value as OwnFilter)} aria-label="Possession">
-          <option value="all">{friend ? 'Tout le catalogue' : 'Tout'}</option>
-          <option value="mine">{friend ? 'Débloqués' : 'À moi'}</option>
-          {!friend && <option value="forSale">À acheter</option>}
-          {!friend && <option value="locked">Succès à débloquer</option>}
-        </select>
+        {mode !== 'wardrobe' && (
+          <select className={selectClass} value={own} onChange={(e) => setOwn(e.target.value as OwnFilter)} aria-label="Possession">
+            <option value="all">{friend ? 'Tout le catalogue' : 'Tout'}</option>
+            {mode !== 'shop' && <option value="mine">{friend ? 'Débloqués' : 'À moi'}</option>}
+            {!friend && <option value="forSale">À acheter</option>}
+            {!friend && <option value="locked">Succès à débloquer</option>}
+          </select>
+        )}
         <button type="button" className={`${selectClass} font-medium`} onClick={() => setRarestFirst((v) => !v)} aria-pressed={rarestFirst}>
           {rarestFirst ? 'Plus rares d’abord' : 'Plus communs d’abord'}
         </button>
       </div>
       <p className="text-xs text-muted">
-        {items.length} affichés · {ownedCount} / {pool.length} {friend ? 'débloqués' : 'à toi'}
+        {items.length} affichés · {ownedCount} / {all.length} {friend ? 'débloqués' : 'à toi'}
         {!friend && kind === 'emote' ? ' · tes emotes s’ajoutent au bouton Réagir en partie' : ''}
         {kind === 'podium' ? ' · jouée quand on est champion' : ''}
       </p>
 
-      {items.length === 0 && <p className="py-6 text-center text-sm text-muted">Rien avec ces filtres.</p>}
+      {items.length === 0 && (
+        <p className="py-6 text-center text-sm text-muted">
+          {mode === 'wardrobe' && pool.length === 0
+            ? 'Rien ici pour l’instant : achète en boutique ou débloque des succès.'
+            : mode === 'shop' && pool.length === 0
+              ? 'Tu as déjà tout ! Bravo.'
+              : 'Rien avec ces filtres.'}
+        </p>
+      )}
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
         {items.map((c) => (
           <ItemCard

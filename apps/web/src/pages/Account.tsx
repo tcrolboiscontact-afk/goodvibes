@@ -17,8 +17,9 @@ import { Wardrobe } from '../components/Wardrobe.js';
 
 // Boutique chargée à la demande (aperçus animés) : la page du compte reste légère.
 import { safeLazy } from '../lib/safeLazy.js';
+import { ReloadNotice } from '../components/ReloadNotice.js';
 
-const StyleShop = safeLazy(() => import('../components/cosmetics/StyleShop.js'));
+const StyleShop = safeLazy(() => import('../components/cosmetics/StyleShop.js'), ReloadNotice);
 import { accountApi, useAccount } from '../lib/account.js';
 import { errorMessage } from '../lib/api.js';
 
@@ -33,6 +34,7 @@ const ERRORS: Record<string, string> = {
 const TABS = [
   { id: 'stats', label: 'Stats' },
   { id: 'succes', label: 'Succès' },
+  { id: 'garde-robe', label: 'Garde-robe' },
   { id: 'style', label: 'Boutique' },
   { id: 'profil', label: 'Profil' },
   { id: 'compte', label: 'Compte' },
@@ -164,10 +166,12 @@ export function AccountPage() {
         </div>
       )}
 
-      {tab === 'style' && (
-        <div role="tabpanel" id="panel-style" aria-labelledby="tab-style" className="grid items-start gap-6 lg:grid-cols-2">
+      {(tab === 'style' || tab === 'garde-robe') && (
+        <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="grid items-start gap-6 lg:grid-cols-2">
           <Suspense fallback={<Notice>Chargement de la boutique…</Notice>}>
             <StyleShop
+              key={tab}
+              mode={tab === 'style' ? 'shop' : 'wardrobe'}
               me={{ nickname: account.nickname, photoUrl: account.photoUrl, composition: account.composition }}
               onEquipped={() => void refresh()}
             />

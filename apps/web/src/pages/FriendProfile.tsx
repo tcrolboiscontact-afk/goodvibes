@@ -13,8 +13,9 @@ import { friendsApi, useFriends } from '../lib/friends.js';
 import { FriendCollection } from './Collection.js';
 
 import { safeLazy } from '../lib/safeLazy.js';
+import { ReloadNotice } from '../components/ReloadNotice.js';
 
-const StyleShop = safeLazy(() => import('../components/cosmetics/StyleShop.js'));
+const StyleShop = safeLazy(() => import('../components/cosmetics/StyleShop.js'), ReloadNotice);
 
 const TABS = [
   { id: 'stats', label: 'Stats' },

@@ -46,6 +46,7 @@ import { createPoolBuilder, poolNeedsBuild, recomputeRaritiesIn, seedDemoPool } 
 import { isOnlineTester, onlineCooldownOverride } from './accounts/creators.js';
 import { createVipService, isVip } from './accounts/vip.js';
 import { registerAdminRoutes } from './accounts/adminRoutes.js';
+import { createVipPerks } from './accounts/vipPerks.js';
 import { ownedEmoteKeys } from './realtime/emotes.js';
 import { createPushService, type PushSender } from './push/pushService.js';
 import { registerPushRoutes } from './push/pushRoutes.js';
@@ -271,6 +272,7 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
     state: () => undefined,
     me: () => undefined,
   };
+  const vipPerks = createVipPerks(db, overrides.now);
   const onlineEngine = createOnlineEngine({
     store: onlineStore,
     now: overrides.now,
@@ -280,6 +282,7 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
     isTester: (userId) => isOnlineTester(db, userId),
     cooldownOverride: (userId) => onlineCooldownOverride(db, userId),
     isVip: (userId) => isVip(db, userId, overrides.now?.() ?? new Date()),
+    vipPerks,
     syncAchievements: (userId, gameId) => history.syncAchievements(db, userId, gameId),
     onInvite: ({ toUserId, fromNickname }) =>
       void push
@@ -303,7 +306,7 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
   });
   emit.state = onlineIo.emitState;
   emit.me = onlineIo.emitMe;
-  await registerOnlineRoutes(app, { db, accounts, engine: onlineEngine, store: onlineStore, fetchAudio: overrides.onlineFetchAudio, now: overrides.now, requireFriend: (a, b) => friends.requireFriend(a, b), addFriend: (a, b) => friends.addById(a, b) });
+  await registerOnlineRoutes(app, { db, accounts, engine: onlineEngine, store: onlineStore, fetchAudio: overrides.onlineFetchAudio, now: overrides.now, requireFriend: (a, b) => friends.requireFriend(a, b), addFriend: (a, b) => friends.addById(a, b), isVip: (userId) => isVip(db, userId, overrides.now?.() ?? new Date()), vipPerks });
   const onlineTimers: NodeJS.Timeout[] = [];
   let building = false;
   let raritiesChecked = false;

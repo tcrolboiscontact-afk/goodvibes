@@ -162,6 +162,13 @@ export function SilhouetteCard({ card, size = 'sm' }: { card: HiddenCard; size?:
         </div>
         <div className="gv-card-body">
           <p className="gv-title">???</p>
+          {/* Indices VIP (choix de Tim, 02/12/2026) : style et année, jamais le titre ni l'artiste. */}
+          {card.style && (
+            <p className="gv-artist">
+              {musicStyleLabel(card.style)}
+              {card.releaseYear ? ` · ${card.releaseYear}` : ''}
+            </p>
+          )}
         </div>
       </div>
     </article>

@@ -7,6 +7,8 @@ import {
   onlineGuessSchema,
   onlineInviteSchema,
   onlineJoinSchema,
+  onlineSearchSchema,
+  type MusicStyleKey,
   takeToken,
   type EmoteAck,
   type TokenBucket,
@@ -185,10 +187,14 @@ export function attachOnlineSocket(
         });
     });
 
-    socket.on('online.search', (ack) => {
+    socket.on('online.search', (payload, maybeAck) => {
+      // Ancienne page (avant les options VIP) : l'accusé de réception vient en premier.
+      const ack = typeof payload === 'function' ? (payload as typeof maybeAck) : maybeAck;
       if (typeof ack !== 'function') return;
+      const parsed = onlineSearchSchema.safeParse(typeof payload === 'function' || payload == null ? {} : payload);
+      if (!parsed.success) return ack({ ok: false, error: 'VALIDATION', message: 'Recherche invalide.' });
       deps.engine
-        .search(user)
+        .search(user, { dailyBonus: parsed.data.dailyBonus, style: (parsed.data.style ?? null) as MusicStyleKey | null })
         .then(() => ack({ ok: true }))
         .catch((err: unknown) => {
           if (!(err instanceof DomainError)) deps.log.error({ err }, 'online search failed');

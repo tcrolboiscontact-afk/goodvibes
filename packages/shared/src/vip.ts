@@ -20,7 +20,31 @@ export const VIP_RULES = {
   bonusHighRarityBoost: 2,
   /** Animation « offert par les VIP » avant la première manche bonus. */
   bonusIntroMs: 6_000,
+  /** Partie bonus : une toutes les 24 h, même quand les 3 parties de l'heure sont jouées. */
+  dailyBonusGameMs: 86_400_000,
+  /** Carte offerte du mois : collection possédée à ce pourcentage au moins (PROPOSITION). */
+  giftMinOwnedPct: 80,
 } as const;
+
+/** Avantages à usage limité : partie bonus (24 h), partie au style choisi (1/jour), carte offerte (1/mois). */
+export type VipPerkKey = 'daily_game' | 'style_game' | 'monthly_card';
+
+/** Avantages VIP du jour, pour l'écran du mode en ligne. */
+export interface VipPerksStatus {
+  /** Partie bonus : null si disponible, sinon date où elle le redevient. */
+  dailyGameReadyAt: string | null;
+  /** Partie au style choisi encore possible aujourd'hui. */
+  styleGameAvailable: boolean;
+}
+
+/** Carte offerte du mois, sur la page d'une collection (VIP seulement). */
+export interface VipGiftStatus {
+  /** Pas encore utilisée ce mois-ci. */
+  available: boolean;
+  /** Collection assez complète (et pas terminée) pour en profiter. */
+  eligible: boolean;
+  minOwnedPct: number;
+}
 
 /** Source du statut : donné par un administrateur, ou abonnement payé (Stripe, plus tard). */
 export const VIP_SOURCES = ['admin', 'stripe'] as const;

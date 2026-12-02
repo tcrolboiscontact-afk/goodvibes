@@ -5,6 +5,7 @@ import type { CompositionItem } from '../cosmetics.js';
 import type { EmoteConfig, EmoteSend, EmoteShown } from '../emotes.js';
 import type { EmoteAck } from '../events.js';
 import type { Amounts } from '../shop/economy.js';
+import type { VipGiftStatus, VipPerksStatus } from '../vip.js';
 import type { CardRarity } from './rarity.js';
 import { ONLINE_RULES } from './rules.js';
 
@@ -40,6 +41,9 @@ export interface HiddenCard {
   /** Position dans la collection (pas l'identifiant du morceau). */
   slot: number;
   rarity: CardRarity;
+  /** Indices réservés aux VIP (choix de Tim, 02/12/2026) : style musical et année de sortie. */
+  style?: MusicStyleKey;
+  releaseYear?: number | null;
 }
 
 export type CollectionKind = 'artist' | 'album' | 'theme' | 'genre';
@@ -66,6 +70,8 @@ export interface CollectionSummary {
 
 export interface CollectionDetail extends CollectionSummary {
   cards: Array<{ owned: true; card: OwnedCard } | { owned: false; card: HiddenCard }>;
+  /** Carte offerte du mois (VIP), null pour les autres. */
+  vipGift?: VipGiftStatus | null;
 }
 
 export interface CollectionOverview {
@@ -96,6 +102,16 @@ export interface OnlineStatus {
   gamesPerHour: number;
   /** Parties encore possibles dans l'heure (VIP). */
   gamesLeft: number;
+  /** Avantages VIP du jour (null : pas VIP). */
+  vipPerks: VipPerksStatus | null;
+}
+
+/** Recherche de partie : options réservées aux VIP (vérifiées par le serveur). */
+export interface OnlineSearchOptions {
+  /** Utiliser la partie bonus du jour (quand les parties de l'heure sont jouées). */
+  dailyBonus?: boolean;
+  /** Partie 100 % dans ce style musical (1 par jour). */
+  style?: MusicStyleKey | null;
 }
 
 /** Invitation d'un ami dans une partie en ligne (valable pendant la salle d'attente). */
@@ -154,6 +170,8 @@ export interface OnlineRoomState {
   /** VIP qui offrent les manches bonus (vide : pas de manche bonus). */
   bonusSponsors: OnlineBonusSponsor[];
   ranked: boolean;
+  /** Partie au style choisi par un VIP (null : tous les styles). */
+  style: MusicStyleKey | null;
   players: OnlinePlayerView[];
   /** Son du morceau en cours, puis du suivant pendant la révélation (préchargement). */
   audioUrl: string | null;
@@ -212,6 +230,12 @@ export type GuessResult =
   | { ok: false; error: string; message: string };
 
 export const onlineJoinSchema = z.object({ inviteId: z.string().uuid() }).strict();
+export const onlineSearchSchema = z
+  .object({
+    dailyBonus: z.boolean().optional(),
+    style: z.string().max(20).nullable().optional(),
+  })
+  .strict();
 export const onlineInviteSchema = z.object({ userId: z.string().uuid() }).strict();
 export const onlineGuessSchema = z.object({ text: z.string().min(1).max(ONLINE_RULES.guessMaxLength) }).strict();
 
@@ -228,7 +252,7 @@ export interface OnlineServerToClient {
 }
 
 export interface OnlineClientToServer {
-  'online.search': (ack: (res: OnlineAck) => void) => void;
+  'online.search': (payload: OnlineSearchOptions, ack: (res: OnlineAck) => void) => void;
   /** Rejoindre la salle d'attente d'un ami qui m'a invité. */
   'online.join': (payload: { inviteId: string }, ack: (res: OnlineAck) => void) => void;
   /** Inviter un ami dans ma salle d'attente. */

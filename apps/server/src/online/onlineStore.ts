@@ -8,6 +8,8 @@ import {
   GUARANTEED_MID,
   collectionReward,
   isCardRarity,
+  musicStyleOf,
+  type MusicStyleKey,
   type Amounts,
   type CardRarity,
   type CollectionDetail,
@@ -131,20 +133,44 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
    * - `bonusPct` : bonus de série (Tube, Classique, Légende plus probables).
    * Pas deux fois le même artiste dans une partie tant que c'est possible ; ordre mélangé.
    */
+  /** Style musical de chaque morceau (calculé une fois). */
+  const styleCache = new Map<string, MusicStyleKey>();
+  function styleOfTrack(t: OnlineTrackRow): MusicStyleKey {
+    let st = styleCache.get(t.id);
+    if (!st) styleCache.set(t.id, (st = musicStyleOf(t.genre, t.themes)));
+    return st;
+  }
+
   async function drawTracks(
     count: number,
     bonusPct = 0,
-    opts2: { exclude?: ReadonlySet<string>; highBoost?: number; guarantees?: boolean } = {},
+    opts2: { exclude?: ReadonlySet<string>; highBoost?: number; guarantees?: boolean; style?: MusicStyleKey } = {},
   ): Promise<OnlineTrackRow[]> {
     const p = await pool();
+    // Partie au style choisi (VIP) : seulement ce style, puis n'importe quel style s'il en manque.
+    const wanted = opts2.style;
     const picked: OnlineTrackRow[] = [];
     const usedIds = new Set<string>(opts2.exclude ?? []);
     const usedArtists = new Set<string>();
-    const available = (r: CardRarity, strictArtist: boolean) =>
-      (p.byRarity.get(r) ?? []).filter((t) => !usedIds.has(t.id) && (!strictArtist || !usedArtists.has(t.artist)));
+    const available = (r: CardRarity, strictArtist: boolean, inStyle: boolean) =>
+      (p.byRarity.get(r) ?? []).filter(
+        (t) => !usedIds.has(t.id) && (!strictArtist || !usedArtists.has(t.artist)) && (!inStyle || styleOfTrack(t) === wanted),
+      );
+    // Essais successifs : artiste différent, puis même artiste ; dans le style choisi, puis tous styles.
+    const passes: Array<[boolean, boolean]> = wanted
+      ? [
+          [true, true],
+          [false, true],
+          [true, false],
+          [false, false],
+        ]
+      : [
+          [true, false],
+          [false, false],
+        ];
     const pickAmong = (weights: Partial<Record<CardRarity, number>>): boolean => {
-      for (const strict of [true, false]) {
-        const candidates = CARD_RARITIES.filter((r) => (weights[r] ?? 0) > 0 && available(r, strict).length > 0);
+      for (const [strict, inStyle] of passes) {
+        const candidates = CARD_RARITIES.filter((r) => (weights[r] ?? 0) > 0 && available(r, strict, inStyle).length > 0);
         if (candidates.length === 0) continue;
         const total = candidates.reduce((s, r) => s + (weights[r] ?? 0), 0);
         let roll = opts.randomInt(total);
@@ -156,7 +182,7 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
             break;
           }
         }
-        const list = available(rarity, strict);
+        const list = available(rarity, strict, inStyle);
         const track = list[opts.randomInt(list.length)];
         if (!track) continue;
         picked.push(track);
@@ -194,6 +220,21 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
       .orderBy(desc(onlineParticipations.startedAt))
       .limit(1);
     return row?.at ?? null;
+  }
+
+  /**
+   * Morceau manquant à la place `slot` d'une collection (carte offerte VIP), avec la part déjà
+   * possédée. null : collection ou place inconnue, ou carte déjà possédée.
+   */
+  async function missingAt(userId: string, key: string, slot: number): Promise<{ track: OnlineTrackRow; ownedPct: number } | null> {
+    const p = await pool();
+    const c = p.byKey.get(key);
+    const id = c?.trackIds[slot];
+    const track = id ? p.byId.get(id) : undefined;
+    if (!c || !track) return null;
+    const owned = new Set((await ownedCards(userId)).map((r) => r.track.id));
+    if (owned.has(track.id)) return null;
+    return { track, ownedPct: (c.trackIds.filter((t) => owned.has(t)).length / c.trackIds.length) * 100 };
   }
 
   /** Débuts des `n` dernières parties en ligne du compte, du plus récent au plus ancien. */
@@ -392,7 +433,8 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
     };
   }
 
-  async function detail(userId: string, key: string): Promise<CollectionDetail | null> {
+  /** `hints` : indices VIP (style et année) sur les silhouettes (choix de Tim, 02/12/2026). */
+  async function detail(userId: string, key: string, hints = false): Promise<CollectionDetail | null> {
     const p = await pool();
     const c = p.byKey.get(key);
     if (!c) return null;
@@ -408,12 +450,14 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
         // Silhouette : seulement la rareté, aucun indice utile au blindtest.
         const t = tracks.get(id);
         // L'identifiant du morceau n'est pas envoyé (il permettrait de le retrouver).
-        return { owned: false as const, card: { slot, rarity: isCardRarity(t?.rarity) ? t.rarity : 'faceb' } };
+        const rarity: CardRarity = isCardRarity(t?.rarity) ? t.rarity : 'faceb';
+        if (hints && t) return { owned: false as const, card: { slot, rarity, style: styleOfTrack(t), releaseYear: t.releaseYear ?? null } };
+        return { owned: false as const, card: { slot, rarity } };
       }),
     };
   }
 
-  return { pool, invalidate, poolSize, drawTracks, lastStart, recentStarts, playedTogether, streak, recordStart, recordFinish, grantCard, creditArtist, creditPodium, ownedPreview, victoryTrack, setVictoryTrack, overview, detail, toCardView };
+  return { pool, invalidate, poolSize, drawTracks, lastStart, recentStarts, playedTogether, missingAt, streak, recordStart, recordFinish, grantCard, creditArtist, creditPodium, ownedPreview, victoryTrack, setVictoryTrack, overview, detail, toCardView };
 }
 
 export type OnlineStore = ReturnType<typeof createOnlineStore>;

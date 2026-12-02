@@ -1,4 +1,4 @@
-import { ONLINE_RULES, type OnlineStatus } from '@musicover/shared';
+import { ONLINE_RULES, VIP_RULES, type OnlineStatus, type VipGiftStatus } from '@musicover/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -8,6 +8,7 @@ import { userProfiles } from '../db/schema.js';
 import type { Db } from '../db/types.js';
 import { DomainError } from '../errors.js';
 import type { OnlineEngine } from './onlineEngine.js';
+import type { VipPerks } from '../accounts/vipPerks.js';
 import type { OnlineStore } from './onlineStore.js';
 
 export interface OnlineRoutesDeps {
@@ -20,6 +21,9 @@ export interface OnlineRoutesDeps {
   now?: () => Date;
   /** Refuse (403) si les deux comptes ne sont pas amis. */
   requireFriend?: (userId: string, friendId: string) => Promise<void>;
+  /** Statut VIP et avantages à usage limité (partie bonus, style, carte offerte). */
+  isVip?: (userId: string) => Promise<boolean>;
+  vipPerks?: VipPerks;
   /** Demande d'ami vers un compte (joueur croisé en ligne). */
   addFriend?: (userId: string, targetId: string) => Promise<{ status: 'PENDING' | 'ACCEPTED' }>;
 }
@@ -109,6 +113,13 @@ export async function registerOnlineRoutes(app: FastifyInstance, deps: OnlineRou
       deps.store.streak(row.user.id),
       deps.engine.allowance(row.user.id),
     ]);
+    const perks = allowance.vip && deps.vipPerks ? deps.vipPerks : null;
+    const vipPerks = perks
+      ? {
+          dailyGameReadyAt: (await perks.dailyGameReadyAt(row.user.id))?.toISOString() ?? null,
+          styleGameAvailable: await perks.styleGameAvailable(row.user.id),
+        }
+      : null;
     return {
       nextGameAt: next?.toISOString() ?? null,
       poolSize: size,
@@ -118,6 +129,7 @@ export async function registerOnlineRoutes(app: FastifyInstance, deps: OnlineRou
       invitations: deps.engine.invitationsFor(row.user.id),
       streak,
       ...allowance,
+      vipPerks,
     };
   });
 
@@ -235,8 +247,43 @@ export async function registerOnlineRoutes(app: FastifyInstance, deps: OnlineRou
   app.get('/api/collection/:key', async (req) => {
     const row = await requireUser(req);
     const { key } = z.object({ key: z.string().min(3).max(140) }).parse(req.params);
-    const detail = await deps.store.detail(row.user.id, key);
+    const vip = !!(await deps.isVip?.(row.user.id));
+    const detail = await deps.store.detail(row.user.id, key, vip);
     if (!detail) throw new DomainError('NOT_FOUND', 'Collection introuvable.');
-    return detail;
+    return { ...detail, vipGift: vip ? await giftStatus(row.user.id, detail) : null };
+  });
+
+  async function giftStatus(userId: string, d: { owned: number; total: number; completed: boolean }): Promise<VipGiftStatus> {
+    return {
+      available: !!(await deps.vipPerks?.monthlyCardAvailable(userId)),
+      eligible: !d.completed && d.owned < d.total && (d.owned / d.total) * 100 >= VIP_RULES.giftMinOwnedPct,
+      minOwnedPct: VIP_RULES.giftMinOwnedPct,
+    };
+  }
+
+  /**
+   * Carte offerte du mois (VIP, demande de Tim du 02/12/2026) : une carte manquante, au choix, d'une
+   * collection possédée à 80 % au moins. Une par mois (heure de Paris), vérifiée par le serveur.
+   */
+  app.post('/api/collection/:key/gift', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
+    const row = await requireUser(req);
+    if (req.headers['x-csrf-token'] !== row.session.csrfToken) throw new DomainError('FORBIDDEN', 'Requête refusée (protection CSRF).');
+    const { key } = z.object({ key: z.string().min(3).max(140) }).parse(req.params);
+    const { slot } = z.object({ slot: z.number().int().min(0).max(10_000) }).strict().parse(req.body);
+    if (!deps.vipPerks || !(await deps.isVip?.(row.user.id))) throw new DomainError('FORBIDDEN', 'Réservé aux VIP.');
+    const missing = await deps.store.missingAt(row.user.id, key, slot);
+    if (!missing) throw new DomainError('NOT_FOUND', 'Carte introuvable ou déjà à toi.');
+    if (missing.ownedPct < VIP_RULES.giftMinOwnedPct) {
+      throw new DomainError('FORBIDDEN', `Possède au moins ${VIP_RULES.giftMinOwnedPct} % de la collection pour choisir ta carte offerte.`);
+    }
+    const ref = `${key}#${slot}`;
+    if (!(await deps.vipPerks.use(row.user.id, 'monthly_card', ref))) throw new DomainError('CONFLICT', 'Carte offerte déjà utilisée ce mois-ci.');
+    try {
+      const granted = await deps.store.grantCard(row.user.id, missing.track, `gift:${ref}`.slice(0, 120));
+      return { card: deps.store.toCardView(missing.track), completed: granted.completed.map((c) => c.name) };
+    } catch (err) {
+      await deps.vipPerks.cancel(row.user.id, 'monthly_card', ref);
+      throw err;
+    }
   });
 }

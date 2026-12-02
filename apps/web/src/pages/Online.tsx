@@ -9,6 +9,9 @@ import {
   type OnlinePlayerView,
   type OnlineRoomState,
   type OnlineStatus,
+  type OnlineSearchOptions,
+  type MusicStyleKey,
+  MUSIC_STYLES,
   type OnlineStreak,
   type VictoryMusic,
   STREAK_RULES,
@@ -101,9 +104,9 @@ export function OnlinePage() {
           error={game.error ?? statusError}
           left={game.connection === 'left'}
           connecting={game.connection === 'connecting' || game.connection === 'searching'}
-          onSearch={() => {
+          onSearch={(opts) => {
             audio.unlock();
-            game.search();
+            game.search(opts);
           }}
           onJoin={(id) => {
             audio.unlock();
@@ -146,13 +149,18 @@ function OnlineLobby({
   error: string | null;
   left: boolean;
   connecting: boolean;
-  onSearch: () => void;
+  onSearch: (opts?: OnlineSearchOptions) => void;
   onJoin: (inviteId: string) => void;
   onDismiss: (inviteId: string) => void;
 }) {
   const wait = useRemaining(status?.nextGameAt ?? null, status?.offset ?? 0, 500);
   const cooling = !!status?.nextGameAt && wait > 0;
   const hourly = (status?.cooldownMs ?? ONLINE_RULES.cooldownMs) >= ONLINE_RULES.cooldownMs;
+  const [style, setStyle] = useState<MusicStyleKey | ''>('');
+  const perks = status?.vipPerks ?? null;
+  const dailyWait = useRemaining(perks?.dailyGameReadyAt ?? null, status?.offset ?? 0, 1000);
+  const dailyReady = !!perks && (!perks.dailyGameReadyAt || dailyWait <= 0);
+  const vipOpts = (dailyBonus: boolean): OnlineSearchOptions => ({ dailyBonus, style: style && perks?.styleGameAvailable ? style : null });
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col items-center gap-6 py-6 text-center">
       <div className="flex flex-col gap-2">
@@ -166,16 +174,48 @@ function OnlineLobby({
         <InvitationCard key={inv.id} invitation={inv} offset={status.offset} disabled={cooling || connecting} onJoin={onJoin} onDismiss={onDismiss} />
       ))}
       {status?.streak && <StreakCard streak={status.streak} />}
+      {perks && (
+        <Card className="flex w-full flex-col gap-2 text-left">
+          <p className="flex items-center gap-1.5 font-semibold">
+            <VipBadge /> Partie au style de ton choix
+          </p>
+          {perks.styleGameAvailable ? (
+            <>
+              <select
+                value={style}
+                onChange={(e) => setStyle(e.target.value as MusicStyleKey | '')}
+                aria-label="Style de la partie"
+                className="min-h-11 rounded-xl border border-line bg-surface px-3 text-sm"
+              >
+                <option value="">Tous les styles (partie normale)</option>
+                {MUSIC_STYLES.map((m) => (
+                  <option key={m.key} value={m.key}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+              <p className="text-xs text-muted">Une par jour. Les autres joueurs de la salle auront choisi le même style, ou seront tes amis invités.</p>
+            </>
+          ) : (
+            <p className="text-sm text-muted">Déjà jouée aujourd’hui. Reviens demain !</p>
+          )}
+        </Card>
+      )}
       {status && !status.poolReady && <Notice>Le catalogue en ligne se prépare. Reviens dans quelques minutes.</Notice>}
       {cooling ? (
         <Card className="flex w-full flex-col items-center gap-1">
           <p className="text-sm text-muted">Prochaine partie dans</p>
           <p className="text-3xl font-black tabular-nums">{formatClock(wait)}</p>
+          {perks && (
+            <Button type="button" onClick={() => onSearch(vipOpts(true))} busy={connecting} disabled={!dailyReady || !status?.poolReady} className="mt-3 max-w-xs">
+              {dailyReady ? 'Jouer ma partie bonus du jour' : `Partie bonus dans ${formatClock(dailyWait)}`}
+            </Button>
+          )}
           <p className="text-sm text-muted">{hourly ? (status?.vip ? `VIP : ${status.gamesPerHour} parties en ligne par heure.` : 'Une partie en ligne par heure.') : `Compte de test : ${(status?.cooldownMs ?? 0) >= 60_000 ? `${Math.round((status?.cooldownMs ?? 0) / 60_000)} min` : `${Math.round((status?.cooldownMs ?? 0) / 1000)} s`} entre deux parties.`}</p>
         </Card>
       ) : (
         <div className="flex w-full flex-col items-center gap-2">
-          <Button type="button" onClick={onSearch} busy={connecting} disabled={!status?.poolReady} className="max-w-xs text-lg">
+          <Button type="button" onClick={() => onSearch(perks ? vipOpts(false) : {})} busy={connecting} disabled={!status?.poolReady} className="max-w-xs text-lg">
             Rechercher une partie
           </Button>
           {status?.vip && status.gamesPerHour > 1 && (
@@ -319,6 +359,7 @@ function GameScreen({
                   : state.roundNumber > 0
                     ? `Morceau ${state.roundNumber} / ${state.mainRounds}`
                     : 'C’est parti'}
+            {state.style && <span className="ml-2 font-normal text-muted">· {MUSIC_STYLES.find((m) => m.key === state.style)?.label}</span>}
           </span>
           <div className="flex items-center gap-2">
             <button
