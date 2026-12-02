@@ -7,6 +7,7 @@ import {
   KIND_LABEL,
   RARITY_LABEL,
   achievementFor,
+  chestOnly,
   cosmeticId,
   findPodium,
   formatAmount,
@@ -123,13 +124,13 @@ function StatusBadge({ status, friend }: { status: Status; friend?: boolean }) {
     );
   return (
     <span className={`${base} bg-black/75 text-white`}>
-      <PadlockIcon /> Succès
+      <PadlockIcon /> {status.kind === 'locked' && (status.achievement === 'VIP' || status.achievement === 'Coffres') ? status.achievement : 'Succès'}
     </span>
   );
 }
 
 /** Aperçu d'un cosmétique, appliqué au profil du joueur (même non débloqué : pour donner envie). */
-function Preview({ c, me, big = false }: { c: AnyCosmetic; me: Me; big?: boolean }) {
+export function Preview({ c, me, big = false }: { c: AnyCosmetic; me: Me; big?: boolean }) {
   switch (c.kind) {
     case 'title':
       return <TitleTag titleKey={c.key} size={big ? 'lg' : 'sm'} />;
@@ -331,6 +332,8 @@ export default function StyleShop({ me, onEquipped, friend, mode }: Props) {
     if (price) return { kind: 'forSale', price };
     // Exclusivité VIP (demande de Tim, 02/12/2026) : possédée tant que le statut est actif.
     if (c.vip) return { kind: 'locked', achievement: 'VIP', progress: null };
+    // Pièce de coffre (02/12/2026) : seulement en ouvrant des coffres.
+    if (chestOnly(c)) return { kind: 'locked', achievement: 'Coffres', progress: null };
     const a = achievementFor(c.kind, c.key);
     const p = a ? progress.get(a.key) : undefined;
     return { kind: 'locked', achievement: a ? `${a.name} : ${a.description}` : 'Exclusivité', progress: p && a && a.target > 1 ? `${p.current} / ${p.target}` : null };
@@ -585,7 +588,11 @@ export default function StyleShop({ me, onEquipped, friend, mode }: Props) {
               </span>
               <span className="flex flex-col gap-0.5">
                 <span>
-                  {open.vip ? 'Exclusivité VIP : réservée aux membres VIP, tant que l’abonnement est actif.' : `Exclusivité : se débloque avec le succès « ${status.achievement} ».`}
+                  {open.vip
+                    ? 'Exclusivité VIP : réservée aux membres VIP, tant que l’abonnement est actif.'
+                    : chestOnly(open)
+                      ? 'Seulement dans les coffres : gagne une partie en ligne pour en remporter un.'
+                      : `Exclusivité : se débloque avec le succès « ${status.achievement} ».`}
                 </span>
                 {status.progress && <span className="text-xs text-muted">Progression : {status.progress}</span>}
               </span>

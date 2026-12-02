@@ -41,6 +41,8 @@ export interface VisualBase {
   vip?: boolean;
   /** Offert à tous les comptes dès le départ (ex. le premier décor de Ma salle). */
   starter?: boolean;
+  /** Seulement dans les coffres (ni boutique ni succès ; demande de Tim du 02/12/2026). */
+  chest?: boolean;
   price?: Price;
 }
 

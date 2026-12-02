@@ -42,7 +42,8 @@ documents Markdown du dépôt sont la référence du produit.
     (demandes de Tim, 01/12/2026), cartes du mode en ligne et heure de
     la dernière partie en ligne (demande de Tim, 02/12/2026), salle
     (décor, cartes exposées, son d'ambiance, j'aime des amis) et avatar
-    (pièces choisies, photo ou avatar ; demandes de Tim, 02/12/2026).
+    (pièces choisies, photo ou avatar ; demandes de Tim, 02/12/2026),
+    coffres gagnés et leur contenu (02/12/2026).
     Les invités n'ont rien de persistant.
 -   Respecter la politique de purge des données temporaires.
 

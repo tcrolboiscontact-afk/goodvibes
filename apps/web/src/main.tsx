@@ -29,6 +29,7 @@ const AdminPage = safeLazy<object>(() => import('./pages/Admin.js').then((m) => 
 // Ma salle : code et dessin CSS chargés seulement à l'ouverture (budget de poids, docs/MA_SALLE.md).
 const MyLoungePage = safeLazy<object>(() => import('./pages/Lounge.js').then((m) => ({ default: m.MyLoungePage })));
 const AvatarEditorPage = safeLazy<object>(() => import('./pages/AvatarEditor.js').then((m) => ({ default: m.AvatarEditorPage })));
+const ChestsPage = safeLazy<object>(() => import('./pages/Chests.js').then((m) => ({ default: m.ChestsPage })));
 const FriendLoungePage = safeLazy<object>(() => import('./pages/Lounge.js').then((m) => ({ default: m.FriendLoungePage })));
 
 setupInstallApp();
@@ -65,6 +66,14 @@ createRoot(root).render(
             element={
               <Suspense fallback={null}>
                 <AvatarEditorPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/coffres"
+            element={
+              <Suspense fallback={null}>
+                <ChestsPage />
               </Suspense>
             }
           />

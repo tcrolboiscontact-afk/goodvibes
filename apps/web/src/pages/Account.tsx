@@ -22,6 +22,7 @@ import { ReloadNotice } from '../components/ReloadNotice.js';
 const StyleShop = safeLazy(() => import('../components/cosmetics/StyleShop.js'), ReloadNotice);
 import { accountApi, useAccount } from '../lib/account.js';
 import { errorMessage } from '../lib/api.js';
+import { chestsApi } from '../lib/chests.js';
 
 /** Retours de Google (?erreur=…). */
 const ERRORS: Record<string, string> = {
@@ -62,6 +63,14 @@ export function AccountPage() {
   useEffect(() => {
     if (account) setNickname(account.nickname);
   }, [account]);
+
+  // Coffres à ouvrir (pastille sur « Mes coffres »).
+  const [chests, setChests] = useState(0);
+  const accountId = account?.friendCode;
+  useEffect(() => {
+    if (!accountId) return;
+    chestsApi.list().then((s) => setChests(s.chests.length), () => setChests(0));
+  }, [accountId]);
 
   async function run(action: () => Promise<unknown>) {
     setError(null);
@@ -148,6 +157,14 @@ export function AccountPage() {
             </Link>
             <Link to="/avatar" className="rounded-full border border-line px-4 py-1.5 text-sm font-semibold hover:bg-surface">
               Mon avatar
+            </Link>
+            <Link to="/coffres" className="relative rounded-full border border-line px-4 py-1.5 text-sm font-semibold hover:bg-surface">
+              Mes coffres
+              {chests > 0 && (
+                <span className="absolute -right-1.5 -top-1.5 grid min-w-5 place-items-center rounded-full bg-amber-400 px-1 text-xs font-bold text-black" aria-label={`${chests} à ouvrir`}>
+                  {chests}
+                </span>
+              )}
             </Link>
           </span>
           <Link to="/amis" className="text-sm text-muted">

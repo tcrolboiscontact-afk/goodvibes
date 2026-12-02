@@ -21,3 +21,4 @@ export * from './online/index.js';
 export * from './vip.js';
 export * from './lounge/index.js';
 export * from './avatar/index.js';
+export * from './chests/index.js';

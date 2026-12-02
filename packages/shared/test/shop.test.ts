@@ -59,8 +59,8 @@ describe('catalogue de la boutique', () => {
 
   it('tout cosmétique s’obtient : en boutique, ou par un succès (jamais les deux)', () => {
     for (const c of allCosmetics()) {
-      if (c.hidden || c.vip || ('starter' in c && c.starter)) {
-        // Cachés (créateurs), exclusivités VIP et cadeaux de départ : ni en vente, ni récompense de succès.
+      if (c.hidden || c.vip || ('starter' in c && c.starter) || ('chest' in c && c.chest)) {
+        // Cachés (créateurs), exclusivités VIP, cadeaux de départ et pièces de coffre : ni en vente, ni récompense de succès.
         expect(priceOf(c), c.key).toBeNull();
         expect(achievementFor(c.kind, c.key), c.key).toBeNull();
         continue;

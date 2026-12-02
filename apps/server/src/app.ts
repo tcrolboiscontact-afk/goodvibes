@@ -50,6 +50,8 @@ import { createVipPerks } from './accounts/vipPerks.js';
 import { createLoungeService } from './lounge/loungeService.js';
 import { registerLoungeRoutes } from './lounge/loungeRoutes.js';
 import { registerAvatarRoutes } from './accounts/avatar.js';
+import { createChestService, type ChestService } from './chests/chestService.js';
+import { registerChestRoutes } from './chests/chestRoutes.js';
 import { ownedEmoteKeys } from './realtime/emotes.js';
 import { createPushService, type PushSender } from './push/pushService.js';
 import { registerPushRoutes } from './push/pushRoutes.js';
@@ -92,6 +94,7 @@ export interface BuiltApp {
   retention: RetentionService;
   online: { engine: OnlineEngine; store: OnlineStore };
   push: ReturnType<typeof createPushService>;
+  chests: ChestService;
 }
 
 export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverrides = {}): Promise<BuiltApp> {
@@ -279,6 +282,17 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
       return baseSize();
     };
   }
+  const chests = createChestService(db, {
+    ownedCosmetics: (userId) => achievements.ownedIds(userId),
+    cards: {
+      draw: async () => (await onlineStore.drawTracks(1, 0, { guarantees: false }))[0] ?? null,
+      grant: (userId, track, ref) => onlineStore.grantCard(userId, track, ref),
+    },
+    randomInt: overrides.randomInt ?? ((n) => randomInt(n)),
+    log: app.log,
+    now: overrides.now,
+  });
+  await registerChestRoutes(app, { accounts, chests });
   const emit: { state: Parameters<typeof createOnlineEngine>[0]['emitState']; me: Parameters<typeof createOnlineEngine>[0]['emitMe'] } = {
     state: () => undefined,
     me: () => undefined,
@@ -295,6 +309,8 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
     isVip: (userId) => isVip(db, userId, overrides.now?.() ?? new Date()),
     vipPerks,
     syncAchievements: (userId, gameId) => history.syncAchievements(db, userId, gameId),
+    grantChest: (userId, source, gameId) => chests.grant(userId, source, gameId),
+    randomInt: overrides.randomInt,
     onInvite: ({ toUserId, fromNickname }) =>
       void push
         .notify(toUserId, 'friendInvites', {
@@ -410,5 +426,5 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
     }
   }
 
-  return { app, io: sockets.io, rooms, game, scheduler, retention, online: { engine: onlineEngine, store: onlineStore }, push };
+  return { app, io: sockets.io, rooms, game, scheduler, retention, online: { engine: onlineEngine, store: onlineStore }, push, chests };
 }

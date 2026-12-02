@@ -222,6 +222,8 @@ export interface OnlineResult {
   totalMs: number;
   left: boolean;
   reward: Amounts | null;
+  /** Coffre gagné (victoire à plusieurs, ou petite chance en solo ; 02/12/2026). */
+  chest: boolean;
 }
 
 export type GuessResult =

@@ -1,4 +1,5 @@
 import {
+  CHEST_RULES,
   ONLINE_RULES,
   artistBonusGold,
   matchArtist,
@@ -14,6 +15,8 @@ import {
   type OnlineSearchOptions,
   type OnlineBonusSponsor,
   type CardView,
+  type ChestSource,
+  type RandomInt,
   type CompositionItem,
   type GuessResult,
   type OnlineMyState,
@@ -23,7 +26,7 @@ import {
   type OnlineRoomState,
 } from '@musicover/shared';
 import { workNamesOf } from './works.js';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomInt as cryptoRandomInt, randomUUID } from 'node:crypto';
 import type { OnlineTrackRow } from '../db/schema.js';
 import { DomainError } from '../errors.js';
 import { toCardView } from './collections.js';
@@ -132,6 +135,10 @@ export interface OnlineEngineDeps {
   minPool?: number;
   /** Partie terminée : débloque les succès du compte (calculés après coup, sans retarder les autres parties). */
   syncAchievements?: (userId: string, gameId: string) => Promise<unknown>;
+  /** Coffre gagné (une fois par compte et par partie). Renvoie true s'il a été donné. */
+  grantChest?: (userId: string, source: ChestSource, gameId: string) => Promise<boolean>;
+  /** Aléa du coffre en solo (entier dans [0, n)). */
+  randomInt?: RandomInt;
 }
 
 /**
@@ -146,6 +153,7 @@ export const audioPath = (token: string) => `/api/online/audio/${token}`;
 
 export function createOnlineEngine(deps: OnlineEngineDeps) {
   const now = deps.now ?? (() => new Date());
+  const randomInt: RandomInt = deps.randomInt ?? ((n) => cryptoRandomInt(n));
   const rooms = new Map<string, Room>();
   const userRoom = new Map<string, string>();
   const audio = new Map<string, AudioGrant>();
@@ -531,6 +539,23 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
     if (r.round < r.tracks.length) issueAudio(r, r.round + 1);
   }
 
+  /**
+   * Coffre (demande de Tim, 02/12/2026) : le gagnant d'une partie à plusieurs ; seul, une toute
+   * petite chance. Il faut au moins une bonne réponse.
+   */
+  async function maybeChest(r: Room, userId: string, rank: number, correct: number): Promise<boolean> {
+    if (!deps.grantChest || rank !== 1 || correct < CHEST_RULES.minCorrect) return false;
+    let source: ChestSource = 'online_win';
+    if (!r.ranked) {
+      if (randomInt(1000) >= CHEST_RULES.soloChancePerMille) return false;
+      source = 'online_solo';
+    }
+    return deps.grantChest(userId, source, r.id).catch((err: unknown) => {
+      deps.log?.error({ err }, 'online chest grant failed');
+      return false;
+    });
+  }
+
   async function finish(r: Room): Promise<void> {
     r.phase = 'finished';
     r.phaseEndsAt = null;
@@ -548,7 +573,8 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
           deps.log?.error({ err }, 'online podium credit failed');
         }
       }
-      results.push({ userId: p.userId, nickname: p.nickname, rank: rank ?? 0, correct: p.correct, totalMs: p.totalMs, left: p.left, reward });
+      const chest = rank ? await maybeChest(r, p.userId, rank, p.correct) : false;
+      results.push({ userId: p.userId, nickname: p.nickname, rank: rank ?? 0, correct: p.correct, totalMs: p.totalMs, left: p.left, reward, chest });
     }
     results.sort((a, b) => (a.left ? 1 : 0) - (b.left ? 1 : 0) || a.rank - b.rank);
     r.results = results;

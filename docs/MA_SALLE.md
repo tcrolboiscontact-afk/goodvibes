@@ -5,8 +5,8 @@ musical, où il expose ses cartes du mode en ligne. Ses amis la visitent depuis 
 peuvent laisser un « j'aime ». Ordre de réalisation : 1) Ma salle, 2) avatar, 3) coffres,
 4) meubles et contenu VIP.
 
-Sommaire : 1. Choix techniques · 2. Ma salle · 3. Avatar · 4. Ajouter un habit · 5. Ajouter un
-décor · 6. Valeurs par défaut.
+Sommaire : 1. Choix techniques · 2. Ma salle · 3. Avatar · 4. Coffres · 5. Ajouter un habit ·
+6. Ajouter un décor · 7. Valeurs par défaut.
 
 ## 1. Choix techniques et budget de fluidité
 
@@ -86,7 +86,41 @@ Données (migration 0016) : `user_lounges` (décor, cartes posées en JSON, son 
 Données (migration 0017) : `user_profiles.avatar` (pièces choisies), `user_profiles.picture`
 (`photo` ou `avatar`), `players.avatar_code` (avatar du compte copié à l'entrée dans une ROOM).
 
-## 4. Ajouter un habit (ou toute pièce d'avatar)
+## 4. Coffres (étape 3, 02/12/2026)
+
+- **Gagner un coffre** : remporter une partie en ligne à plusieurs (1er du classement). Seul dans
+  une partie en ligne : **2 % de chances**. Dans les deux cas, il faut au moins une bonne
+  réponse. Un seul coffre par partie et par joueur (vérifié en base).
+- **Jamais vendus** : ni en Disques, ni en argent réel (public 15 ans et plus).
+- **Ouvrir** : page `/coffres` (bouton « Mes coffres » dans Mon compte, avec le nombre en
+  attente ; encart « Coffre gagné ! » sur l'écran de fin de partie). On touche le coffre : il
+  tremble pendant que le serveur tire le contenu, le couvercle s'ouvre, la lumière et les
+  étincelles jaillissent, puis le butin arrive un par un.
+- **Contenu** (tiré par le serveur à l'ouverture, jamais par le téléphone) :
+  - toujours **60 à 150 Disques dorés** ;
+  - **70 %** : un cosmétique que le joueur n'a pas encore (décor, pièce d'avatar, titre, effet,
+    bannière, contour, podium, emote), Commun 45 %, Rare 32 %, Épique 16 %, Légendaire 6 %,
+    Mythique 1 % ; jamais une exclusivité VIP, un cadeau de départ, un cosmétique caché ou une
+    récompense de succès. Tout possédé : 300 Disques dorés à la place. Sinon (**30 %**) : **3 à 8
+    Disques de diamant** ;
+  - **25 %** : une carte du mode en ligne en plus (mêmes chances qu'en partie ; doublon = Disques
+    dorés comme d'habitude).
+  - Un VIP reçoit x2 en or et x1,5 en diamant, comme pour tous ses gains.
+- **Pièces « coffre seulement »** (`chest: true`) : Club coucher de soleil (décor), Sweat néon,
+  Perfecto doré, Casque en or. Dans la boutique, elles affichent « Coffres ».
+- **Sûreté** : l'ouverture réserve la ligne d'un seul coup (toucher deux fois n'ouvre qu'une
+  fois), le contenu est gardé pour l'historique (10 derniers coffres affichés).
+- **Légèreté** : coffre en SVG (2 Ko), animation CSS (transform et opacity seulement, 13
+  éléments animés, rien quand l'onglet est caché, coupée avec « réduire les animations »),
+  page chargée à la demande (4 Ko compressés + la boutique déjà en cache). Mesure sur Pixel 5
+  ralenti 6 fois pendant toute l'ouverture : 56 images/s en moyenne, 2 images au-dessus de
+  50 ms (au moment où le butin s'affiche).
+
+Valeurs dans `packages/shared/src/chests/index.ts` (`CHEST_RULES`), une ligne par réglage.
+Données (migration 0018) : `user_chests` (source, partie, date, ouverture, contenu). Routes :
+`GET /api/account/chests`, `POST /api/account/chests/:id/open`.
+
+## 5. Ajouter un habit (ou toute pièce d'avatar)
 
 ### Même dessin, autres couleurs (une ligne, aucun code)
 
@@ -101,7 +135,7 @@ item('outfit', { key: 'hoodie_pink', label: 'Sweat rose', rarity: 'rare', preset
   `tee`, `hoodie`, `band_tee`, `jacket`, `tracksuit`, `dress`, `suit`, `sequin`.
 - `colors` : tenues = haut, bas, détail ; lunettes et casques = couleur principale, accent ;
   bijoux = métal (+ disque pour le médaillon) ; peau = teinte.
-- `starter: true` : offert à tous ; `vip: true` : exclusivité VIP ; `forSale: false` : seulement
+- `starter: true` : offert à tous ; `vip: true` : exclusivité VIP ; `chest: true` : seulement
   dans les coffres.
 - **Ne jamais changer une clé une fois en ligne.**
 
@@ -116,7 +150,7 @@ aussi légère.
 Les tests vérifient chaque pièce : clé unique, dessin connu, couleurs valides, SVG sans script ni
 lien, moins de 6 Ko.
 
-## 5. Ajouter un décor
+## 6. Ajouter un décor
 
 ### Même dessin, autres couleurs (une ligne, aucun code)
 
@@ -131,8 +165,8 @@ decor({ key: 'club_rouge', label: 'Club rouge', rarity: 'epic', preset: 'club', 
 - `preset` : le dessin (`club` ou `vinyl_shop`).
 - `colors` : 4 couleurs dans l'ordre **mur, accent 1, accent 2, sol**.
 - `rarity` fixe le prix par défaut (comme les autres cosmétiques) ; `price` pour un prix
-  particulier ; `vip: true` pour une exclusivité VIP ; `forSale: false` pour un décor à
-  trouver seulement dans les coffres (étape 3).
+  particulier ; `vip: true` pour une exclusivité VIP ; `chest: true` pour un décor à
+  trouver seulement dans les coffres.
 
 ### Nouveau dessin (studio, loft, salle de concert, karaoké…)
 
@@ -151,7 +185,7 @@ cadres. Le sol commence à 74 % de la hauteur. Dépose-la dans
 Les tests (`pnpm test`) vérifient chaque décor : 4 couleurs, emplacements dans le mur, mêmes
 identifiants partout, emplacements VIP g et h.
 
-## 6. Valeurs par défaut (PROPOSITION, à valider par Tim)
+## 7. Valeurs par défaut (PROPOSITION, à valider par Tim)
 
 - Disquaire : rareté Rare, **400 Disques dorés** (barème habituel).
 - 6 emplacements de cartes pour tous, **+2 pour les VIP**.
@@ -159,3 +193,4 @@ identifiants partout, emplacements VIP g et h.
 - Seuls les amis visitent une salle (pas de visite publique).
 - Avatar : 6 teintes, 3 visages, 4 coiffures, 2 tenues offerts ; le reste au barème habituel
   (question 42).
+- Coffres : gagnant d'une partie à plusieurs, 2 % en solo, contenu ci-dessus (question 43).

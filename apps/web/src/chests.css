@@ -1,0 +1,188 @@
+/*
+ * Ouverture de coffre (demande de Tim, 02/12/2026). Légère : seulement transform et opacity,
+ * 12 éléments animés au plus, rien qui tourne quand la page est cachée, rien du tout avec
+ * « réduire les animations ».
+ */
+.ch-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 260px;
+  overflow: hidden;
+  border-radius: 1.5rem;
+  background: radial-gradient(circle at 50% 62%, #3b1d5e 0%, #160b26 60%, #0b0614 100%);
+  isolation: isolate;
+}
+.ch-chest {
+  position: relative;
+  z-index: 2;
+  width: 180px;
+  height: auto;
+  overflow: visible;
+}
+.ch-lid {
+  transform-box: fill-box;
+  transform-origin: 0% 100%;
+  transition: transform 0.55s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.ch-burst,
+.ch-rays {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+}
+.ch-burst {
+  width: 260px;
+  height: 260px;
+  margin: -130px 0 0 -130px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 236 170 / 0.95) 0%, rgb(251 191 36 / 0.5) 30%, transparent 68%);
+  transform: scale(0.2);
+}
+.ch-rays {
+  width: 420px;
+  height: 420px;
+  margin: -210px 0 0 -210px;
+  background: repeating-conic-gradient(from 0deg, rgb(253 230 138 / 0.22) 0deg 8deg, transparent 8deg 24deg);
+  mask-image: radial-gradient(circle, #000 15%, transparent 65%);
+  -webkit-mask-image: radial-gradient(circle, #000 15%, transparent 65%);
+}
+.ch-spark {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  z-index: 3;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 2px;
+  background: #fde68a;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Au repos : le coffre respire doucement (1 animation). */
+.ch-stage[data-phase='idle'] .ch-chest {
+  animation: ch-bob 2.4s ease-in-out infinite;
+}
+/* On touche : il tremble pendant que le serveur tire le contenu. */
+.ch-stage[data-phase='shake'] .ch-chest {
+  animation: ch-shake 0.32s ease-in-out infinite;
+}
+.ch-stage[data-phase='shake'] .ch-lid {
+  transform: translateY(-3px);
+}
+/* Ouverture : le couvercle bascule, la lumière jaillit, les étincelles partent. */
+.ch-stage[data-phase='open'] .ch-lid,
+.ch-stage[data-phase='reveal'] .ch-lid {
+  transform: translate(-14%, -38%) rotate(-24deg);
+}
+.ch-stage[data-phase='open'] .ch-burst,
+.ch-stage[data-phase='reveal'] .ch-burst {
+  animation: ch-burst 0.9s ease-out forwards;
+}
+.ch-stage[data-phase='reveal'] .ch-rays {
+  opacity: 1;
+  transition: opacity 0.6s;
+  animation: ch-spin 14s linear infinite;
+}
+.ch-stage[data-phase='open'] .ch-spark {
+  animation: ch-spark 0.9s cubic-bezier(0.1, 0.7, 0.3, 1) forwards;
+  animation-delay: var(--d, 0s);
+}
+.ch-stage[data-phase='reveal'] .ch-chest {
+  transform: translateY(18px) scale(0.86);
+  transition: transform 0.5s ease-out;
+}
+.ch-stage[data-paused] *,
+.ch-stage[data-paused] {
+  animation-play-state: paused !important;
+}
+
+@keyframes ch-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+@keyframes ch-shake {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  25% {
+    transform: rotate(-4deg) translateX(-3px);
+  }
+  75% {
+    transform: rotate(4deg) translateX(3px);
+  }
+}
+@keyframes ch-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.55;
+    transform: scale(1.25);
+  }
+}
+@keyframes ch-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes ch-spark {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--x), var(--y)) rotate(200deg) scale(0.4);
+  }
+}
+
+/* Le butin arrive un par un. */
+.ch-loot {
+  animation: ch-pop 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+  animation-delay: calc(var(--i, 0) * 140ms);
+}
+@keyframes ch-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.6);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Petit coffre (liste, compte) : figé. */
+.ch-mini .ch-lid {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ch-stage *,
+  .ch-stage,
+  .ch-loot {
+    animation: none !important;
+    transition: none !important;
+  }
+  .ch-stage[data-phase='open'] .ch-burst,
+  .ch-stage[data-phase='reveal'] .ch-burst {
+    opacity: 0.55;
+    transform: scale(1.25);
+  }
+}

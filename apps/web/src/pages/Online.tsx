@@ -32,6 +32,7 @@ import { BannerBackdrop } from '../components/cosmetics/Banner.js';
 import { OnlineNewAchievements, OnlineWinnerEffect } from '../components/online/OnlineCosmetics.js';
 import { CheckIcon, EyeIcon, EyeOffIcon, SpeakerIcon, SpeakerOffIcon, TrophyIcon } from '../components/game/icons.js';
 import { TrackCard } from '../components/online/TrackCard.js';
+import { ChestArt } from '../components/chests/ChestArt.js';
 import { Button, Card, Notice, Screen } from '../components/ui.js';
 import { useAccount } from '../lib/account.js';
 import { errorMessage } from '../lib/api.js';
@@ -753,6 +754,18 @@ function Results({ state, me, myId, onAgain }: { state: OnlineRoomState; me: Onl
         </p>
       </header>
       {state.victoryMusic && <VictoryMusicPlayer music={state.victoryMusic} />}
+      {mine?.chest && (
+        <Link
+          to="/coffres"
+          className="flex items-center gap-3 rounded-2xl border-2 border-amber-400/70 bg-amber-400/10 p-3 font-semibold hover:bg-amber-400/20"
+        >
+          <ChestArt className="ch-mini w-14 shrink-0" />
+          <span className="flex flex-col">
+            <span>{state.ranked ? 'Coffre gagné !' : 'Coup de chance : un coffre !'}</span>
+            <span className="text-sm font-normal text-muted">Touche pour l’ouvrir</span>
+          </span>
+        </Link>
+      )}
       {state.ranked && (
         <Card className="flex flex-col gap-2">
           <h2 className="font-bold">Classement</h2>

@@ -88,7 +88,7 @@ export function findShopEmote(key: string | null | undefined) {
  */
 export function priceOf(c: AnyCosmetic): Price | null {
   if (c.hidden || c.vip || ('starter' in c && c.starter) || achievementFor(c.kind, c.key)) return null;
-  if (c.forSale === false) return null;
+  if (c.forSale === false || ('chest' in c && c.chest)) return null;
   if ('price' in c && c.price) return c.price;
   return RARITY_PRICE[c.rarity];
 }

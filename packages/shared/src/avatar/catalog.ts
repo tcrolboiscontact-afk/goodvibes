@@ -80,6 +80,9 @@ export const AVATAR_ITEMS: readonly AvatarCosmetic[] = [
   item('outfit', { key: 'jacket', label: 'Perfecto', rarity: 'epic', preset: 'jacket', colors: ['#18181b', '#27272a', '#f4f4f5'], description: 'Blouson en cuir sur t-shirt blanc' }),
   item('outfit', { key: 'dress', label: 'Robe de soirée', rarity: 'epic', preset: 'dress', colors: ['#be185d', '#be185d', '#fbcfe8'], description: 'Pour briller sur la piste' }),
   item('outfit', { key: 'suit', label: 'Costume de scène', rarity: 'legendary', preset: 'suit', colors: ['#1e1b4b', '#1e1b4b', '#fbbf24'], description: 'Costume, nœud papillon doré' }),
+  // Seulement dans les coffres (étape 3, 02/12/2026).
+  item('outfit', { key: 'hoodie_neon', label: 'Sweat néon', rarity: 'rare', preset: 'hoodie', colors: ['#22d3ee', '#0f172a', '#f0abfc'], description: 'Sweat fluo trouvé dans un coffre', chest: true }),
+  item('outfit', { key: 'jacket_gold', label: 'Perfecto doré', rarity: 'legendary', preset: 'jacket', colors: ['#b45309', '#1c1917', '#fde68a'], description: 'Cuir doré des grands soirs, trouvé dans un coffre', chest: true }),
   item('outfit', { key: 'sequin', label: 'Combinaison disco', rarity: 'mythic', preset: 'sequin', colors: ['#fbbf24', '#f59e0b', '#fff7d6'], description: 'Paillettes dorées des pieds à la tête' }),
   // Bijoux.
   item('jewelry', { key: 'hoops', label: 'Créoles', rarity: 'common', preset: 'hoops', colors: ['#fbbf24'], description: 'Boucles d’oreilles dorées' }),
@@ -96,6 +99,7 @@ export const AVATAR_ITEMS: readonly AvatarCosmetic[] = [
   item('headwear', { key: 'cap', label: 'Casquette', rarity: 'common', preset: 'cap', colors: ['#2563eb', '#1e3a8a'], description: 'Casquette visière devant' }),
   item('headwear', { key: 'beanie', label: 'Bonnet', rarity: 'rare', preset: 'beanie', colors: ['#f97316', '#fed7aa'], description: 'Bonnet à revers' }),
   item('headwear', { key: 'cat_headphones', label: 'Casque oreilles de chat', rarity: 'epic', preset: 'cat_headphones', colors: ['#f9a8d4', '#ffffff'], description: 'Casque rose à oreilles' }),
+  item('headwear', { key: 'headphones_gold', label: 'Casque en or', rarity: 'epic', preset: 'headphones', colors: ['#fbbf24', '#fff7d6'], description: 'Casque doré trouvé dans un coffre', chest: true }),
   item('headwear', { key: 'crown', label: 'Couronne', rarity: 'legendary', preset: 'crown', colors: ['#fbbf24', '#ef4444'], description: 'Roi ou reine du blindtest' }),
 ];
 

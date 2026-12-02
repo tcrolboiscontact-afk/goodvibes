@@ -676,6 +676,29 @@ export const loungeLikes = pgTable(
   (t) => [primaryKey({ columns: [t.ownerId, t.likerId] }), index('lounge_likes_liker_idx').on(t.likerId)],
 );
 
+/**
+ * Coffres (demande de Tim, 02/12/2026) : un par partie gagnée (unique par compte et partie).
+ * Le contenu est tiré à l'ouverture, côté serveur, puis gardé pour l'historique.
+ */
+export const userChests = pgTable(
+  'user_chests',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** 'online_win' | 'online_solo' */
+    source: varchar('source', { length: 20 }).notNull(),
+    /** Partie qui l'a donné. */
+    ref: varchar('ref', { length: 120 }).notNull(),
+    earnedAt: timestamp('earned_at', { withTimezone: true }).notNull().defaultNow(),
+    openedAt: timestamp('opened_at', { withTimezone: true }),
+    /** Contenu révélé (ChestLoot). */
+    loot: jsonb('loot'),
+  },
+  (t) => [uniqueIndex('user_chests_user_ref_idx').on(t.userId, t.ref), index('user_chests_user_opened_idx').on(t.userId, t.openedAt)],
+);
+
 export const schema = {
   rooms,
   players,
@@ -706,6 +729,7 @@ export const schema = {
   vipPerkUses,
   userLounges,
   loungeLikes,
+  userChests,
 };
 export type UserRow = typeof users.$inferSelect;
 export type FriendshipRow = typeof friendships.$inferSelect;

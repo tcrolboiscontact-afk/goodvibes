@@ -22,7 +22,7 @@ import { isVip } from './vip.js';
  */
 
 /** online : podium en ligne ; card : doublon de carte ; collection : collection complétée. */
-export type WalletReason = 'game' | 'achievement' | 'purchase' | 'online' | 'card' | 'collection' | 'artist' | 'refund';
+export type WalletReason = 'game' | 'achievement' | 'purchase' | 'online' | 'card' | 'collection' | 'artist' | 'refund' | 'chest';
 
 const DAY_MS = 24 * 3600_000;
 
