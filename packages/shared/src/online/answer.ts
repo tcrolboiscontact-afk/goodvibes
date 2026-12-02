@@ -105,3 +105,48 @@ export function matchGuess(guess: string, track: { title: string; artist: string
   for (const a of artistVariants(track.artist)) if (close(g, a)) return 'artist';
   return null;
 }
+
+/**
+ * Musiques de jeux vidéo, films, séries et animés (demande de Tim, 02/12/2026) : le nom de
+ * l'œuvre débloque aussi la carte (le titre d'une piste de bande originale est souvent introuvable).
+ * Noms tirés de l'album, sans « Original Soundtrack », « Music from… », volume ni parenthèses.
+ */
+const SOUNDTRACK_WORDS =
+  /\b(original\s+)?((motion\s+picture|video\s+game|game|television|tv|series|anime)\s+)?(soundtrack|score|ost|music)\b|\bmusic\s+from(\s+the)?(\s+(original\s+)?(motion\s+picture|series|video\s+game|film|game))?\b|\bbande\s+originale(\s+(du\s+film|de\s+la\s+serie|du\s+jeu))?\b|\bvol(ume)?\.?\s*\d+\b|\b(deluxe|complete|expanded)(\s+edition)?\b|\bthe\s+album\b|\b(season|saison|episode|chapter|chapitre|part|partie|act|acte)\s*\d+\b/gi;
+
+const WORK_STOP = new Set(['the', 'of', 'and', 'a', 'an', 'le', 'la', 'les', 'de', 'des', 'du', 'et', 'theme', 'main', 'music', 'song', 'songs', 'suite', 'part']);
+
+export function workNames(album: string | null | undefined, extra: readonly string[] = []): string[] {
+  const out = new Set<string>();
+  const add = (s: string) => {
+    const n = normalizeText(s);
+    if (n.length < 4 || n.split(' ').every((w) => WORK_STOP.has(w))) return;
+    out.add(n);
+    if (n.startsWith('the ') && n.length > 8) out.add(n.slice(4));
+  };
+  if (album) {
+    const cleaned = album.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(SOUNDTRACK_WORDS, ' ');
+    add(cleaned);
+    for (const part of cleaned.split(/\s*[:–—]\s*|\s+-\s+/)) add(part);
+  }
+  for (const e of extra) add(e.replace(/\([^)]*\)/g, ' '));
+  return [...out];
+}
+
+/**
+ * Le nom d'une œuvre : exact (fautes légères tolérées), ou une suite de mots entiers du nom
+ * (« Harry Potter » pour « Harry Potter and the Chamber of Secrets ») d'au moins 2 vrais mots ou
+ * d'un tiers du nom.
+ */
+export function matchWork(guess: string, names: readonly string[]): boolean {
+  const g = normalizeText(guess);
+  if (g.length < 4) return false;
+  const words = g.split(' ');
+  const real = words.filter((w) => !WORK_STOP.has(w));
+  if (real.length === 0) return false;
+  for (const n of names) {
+    if (close(g, n)) return true;
+    if (g.length >= 5 && ` ${n} `.includes(` ${g} `) && (real.length >= 2 || g.length / n.length >= 0.34)) return true;
+  }
+  return false;
+}

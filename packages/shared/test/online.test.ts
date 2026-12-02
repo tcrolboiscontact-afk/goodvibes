@@ -10,6 +10,8 @@ import {
   matchTitle,
   simplifyTitle,
   computeStreak,
+  workNames,
+  matchWork,
   streakBonusPct,
   boostedWeights,
 } from '../src/index.js';
@@ -158,5 +160,31 @@ describe('série de jours en ligne', () => {
   });
   it('le bonus ne touche que Tube, Classique et Légende', () => {
     expect(boostedWeights({ faceb: 10, tube: 10, legende: 1 }, 30)).toEqual({ faceb: 1000, tube: 1300, legende: 130 });
+  });
+});
+
+describe('nom de l’œuvre (jeux vidéo, films, séries)', () => {
+  const zelda = workNames('The Legend of Zelda: Breath of the Wild (Original Soundtrack)', ['Zelda']);
+  const potter = workNames('Harry Potter and the Chamber of Secrets (Original Motion Picture Soundtrack)');
+  const got = workNames('Game of Thrones: Season 8 (Music from the HBO Series)');
+  it('nettoie les mentions de bande originale', () => {
+    expect(zelda).toEqual(expect.arrayContaining(['the legend of zelda breath of the wild', 'breath of the wild', 'zelda']));
+    expect(potter).toContain('harry potter and the chamber of secrets');
+    expect(workNames('Original Soundtrack')).toEqual([]);
+  });
+  it('accepte le nom exact, une partie significative ou une petite faute', () => {
+    expect(matchWork('Zelda', zelda)).toBe(true);
+    expect(matchWork('breath of the wild', zelda)).toBe(true);
+    expect(matchWork('legend of zelda', zelda)).toBe(true);
+    expect(matchWork('Harry Poter', ['harry potter'])).toBe(true);
+    expect(matchWork('harry potter', potter)).toBe(true);
+    expect(matchWork('game of thrones', got)).toBe(true);
+  });
+  it('refuse les mots vides ou trop courts', () => {
+    expect(matchWork('the', zelda)).toBe(false);
+    expect(matchWork('of the', zelda)).toBe(false);
+    expect(matchWork('wild', zelda)).toBe(false);
+    expect(matchWork('chamber', potter)).toBe(false);
+    expect(matchWork('season', got)).toBe(false);
   });
 });

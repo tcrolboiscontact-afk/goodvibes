@@ -156,7 +156,7 @@ function OnlineLobby({
       <div className="flex flex-col gap-2">
         <h1 className="mc-gradient-text text-4xl font-black tracking-tight md:text-5xl">En ligne</h1>
         <p className="text-lg font-semibold">8 extraits. Trouve le titre.</p>
-        <p className="text-muted">Chaque titre trouvé devient une carte de ta collection. L’artiste rapporte des Disques d’or en bonus.</p>
+        <p className="text-muted">Chaque titre trouvé devient une carte de ta collection. L’artiste rapporte des Disques d’or en bonus. Musique de jeu vidéo, de film ou de série : le nom du jeu ou du film suffit.</p>
       </div>
       {left && <Notice>Tu as quitté la partie. Tes cartes gagnées sont gardées.</Notice>}
       {error && <Notice tone="error">{error}</Notice>}

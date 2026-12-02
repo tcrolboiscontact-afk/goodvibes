@@ -3,6 +3,7 @@ import {
   artistBonusGold,
   matchArtist,
   matchTitle,
+  matchWork,
   type EquippedCosmetics,
   type OnlineInvitation,
   podiumReward,
@@ -16,6 +17,7 @@ import {
   type VictoryMusic,
   type OnlineRoomState,
 } from '@musicover/shared';
+import { workNamesOf } from './works.js';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { OnlineTrackRow } from '../db/schema.js';
 import { DomainError } from '../errors.js';
@@ -569,7 +571,8 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
     const guessesLeft = ONLINE_RULES.maxGuessesPerRound - used;
     if (!track) return { ok: true, correct: false, artist: null, guessesLeft };
 
-    if (!p.found.has(round) && matchTitle(text, track.title)) {
+    // Bande originale : le nom du jeu, du film ou de la série débloque aussi la carte.
+    if (!p.found.has(round) && (matchTitle(text, track.title) || matchWork(text, workNamesOf(track)))) {
       const ms = Math.max(0, Math.min(ONLINE_RULES.snippetMs, now().getTime() - r.playingStartedAt.getTime()));
       // Marqué avant toute attente : deux réponses simultanées ne comptent qu'une fois.
       p.found.set(round, { ms });
