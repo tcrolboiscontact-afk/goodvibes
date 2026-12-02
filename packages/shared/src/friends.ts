@@ -82,4 +82,6 @@ export interface FriendProfile {
   achievements: AccountAchievements;
   /** Collection de l'ami : cosmétiques possédés (« kind:key ») et équipés. */
   cosmetics: { owned: string[]; equipped: EquippedCosmetics };
+  /** Code ami de l'ami (demande de Tim, 02/12/2026) : visible par ses amis seulement. */
+  friendCode: string;
 }

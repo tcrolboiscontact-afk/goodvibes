@@ -195,7 +195,8 @@ export function createFriendService(
     ]);
     // Après overview (rattrapage des succès) : la collection est à jour.
     const cosmetics = await deps.achievements.collection(friendId);
-    return { friend, stats, achievements, cosmetics };
+    const [u] = await db.select({ code: users.friendCode }).from(users).where(eq(users.id, friendId)).limit(1);
+    return { friend, stats, achievements, cosmetics, friendCode: u?.code ?? '' };
   }
 
   async function photo(userId: string, friendId: string) {

@@ -69,6 +69,7 @@ export function FriendProfilePage() {
               </h1>
               <TitleTag titleKey={profile.friend.equipped.title} size="sm" />
               <p className="text-sm text-muted">{presenceLabel(profile.friend)}</p>
+              {profile.friendCode && <FriendCodeLine code={profile.friendCode} />}
             </div>
           </div>
           {profile.friend.room?.joinable && (
@@ -112,5 +113,32 @@ export function FriendProfilePage() {
         </>
       )}
     </Screen>
+  );
+}
+
+/** Code ami de l'ami, à partager ou recopier (demande de Tim, 02/12/2026). */
+function FriendCodeLine({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false);
+  const formatted = `${code.slice(0, 4)}-${code.slice(4)}`;
+  return (
+    <p className="flex items-center gap-2 text-sm">
+      <span className="text-muted">Code ami</span>
+      <span className="font-mono font-semibold tracking-wider">{formatted}</span>
+      <button
+        type="button"
+        className="rounded-full border border-line px-2.5 py-0.5 text-xs hover:bg-surface"
+        onClick={() => {
+          void navigator.clipboard
+            ?.writeText(formatted)
+            .then(() => {
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            })
+            .catch(() => undefined);
+        }}
+      >
+        {copied ? 'Copié' : 'Copier'}
+      </button>
+    </p>
   );
 }

@@ -139,6 +139,7 @@ describe('amis (demande de Tim, 01/12/2026)', () => {
     expect(profile.friend.nickname).toBe('Riann');
     expect(profile.stats.gamesPlayed).toBe(0);
     expect(profile.achievements.achievements.length).toBeGreaterThan(0);
+    expect(profile.friendCode).toBe(riann.code);
     expect((await call(other, 'GET', `/api/friends/${riann.id}`)).statusCode).toBe(403);
     expect((await call(other, 'GET', `/api/friends/${riann.id}/photo`)).statusCode).toBe(403);
     expect((await call(tim, 'GET', '/api/friends/pas-un-uuid')).statusCode).toBe(400);
