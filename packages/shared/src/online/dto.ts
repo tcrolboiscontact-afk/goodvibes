@@ -90,6 +90,12 @@ export interface OnlineStatus {
   invitations: OnlineInvitation[];
   /** Série de jours d'affilée et bonus de rareté de la prochaine partie. */
   streak: OnlineStreak;
+  /** Statut VIP actif du compte. */
+  vip: boolean;
+  /** Parties possibles par heure glissante (1, ou 3 pour un VIP). */
+  gamesPerHour: number;
+  /** Parties encore possibles dans l'heure (VIP). */
+  gamesLeft: number;
 }
 
 /** Invitation d'un ami dans une partie en ligne (valable pendant la salle d'attente). */
@@ -115,9 +121,22 @@ export interface OnlinePlayerView {
   banner: string | null;
   frame: string | null;
   podium: string | null;
+  /** Statut VIP (logo diamant). */
+  vip: boolean;
 }
 
-export type OnlinePhase = 'lobby' | 'intro' | 'playing' | 'reveal' | 'finished';
+/** VIP qui offre les manches bonus (animation avant la première manche bonus). */
+export interface OnlineBonusSponsor {
+  userId: string;
+  nickname: string;
+  photoUrl: string | null;
+  title: string | null;
+  nameEffect: string | null;
+  frame: string | null;
+}
+
+/** bonus : animation « manches bonus offertes par les VIP » avant la première manche bonus. */
+export type OnlinePhase = 'lobby' | 'intro' | 'playing' | 'reveal' | 'bonus' | 'finished';
 
 /** État public d'une partie en ligne : jamais le titre ni l'artiste avant la révélation. */
 export interface OnlineRoomState {
@@ -130,6 +149,10 @@ export interface OnlineRoomState {
   playingStartedAt: string | null;
   roundNumber: number;
   totalRounds: number;
+  /** Manches normales (8) ; les suivantes sont des manches bonus VIP, hors classement. */
+  mainRounds: number;
+  /** VIP qui offrent les manches bonus (vide : pas de manche bonus). */
+  bonusSponsors: OnlineBonusSponsor[];
   ranked: boolean;
   players: OnlinePlayerView[];
   /** Son du morceau en cours, puis du suivant pendant la révélation (préchargement). */

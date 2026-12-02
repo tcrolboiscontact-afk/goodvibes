@@ -44,6 +44,8 @@ import { registerOnlineRoutes } from './online/onlineRoutes.js';
 import { createOnlineStore, type OnlineStore } from './online/onlineStore.js';
 import { createPoolBuilder, poolNeedsBuild, recomputeRaritiesIn, seedDemoPool } from './online/poolBuilder.js';
 import { isOnlineTester, onlineCooldownOverride } from './accounts/creators.js';
+import { createVipService, isVip } from './accounts/vip.js';
+import { registerAdminRoutes } from './accounts/adminRoutes.js';
 import { ownedEmoteKeys } from './realtime/emotes.js';
 import { createPushService, type PushSender } from './push/pushService.js';
 import { registerPushRoutes } from './push/pushRoutes.js';
@@ -228,6 +230,7 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
   // Notifications sur téléphone (02/12/2026).
   const push = createPushService(db, { vapid: config.vapid ?? null, send: overrides.pushSender, now: overrides.now, log: app.log });
   await registerPushRoutes(app, { accounts, push });
+  await registerAdminRoutes(app, { db, accounts, vip: createVipService(db, overrides.now) });
   /** Branché plus bas, une fois le moteur en ligne créé. */
   const late: { onlineInvitations: (userId: string) => OnlineInvitation[] } = { onlineInvitations: () => [] };
   await registerAccountRoutes(app, {
@@ -276,6 +279,7 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
     log: app.log,
     isTester: (userId) => isOnlineTester(db, userId),
     cooldownOverride: (userId) => onlineCooldownOverride(db, userId),
+    isVip: (userId) => isVip(db, userId, overrides.now?.() ?? new Date()),
     syncAchievements: (userId, gameId) => history.syncAchievements(db, userId, gameId),
     onInvite: ({ toUserId, fromNickname }) =>
       void push
@@ -299,7 +303,7 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
   });
   emit.state = onlineIo.emitState;
   emit.me = onlineIo.emitMe;
-  await registerOnlineRoutes(app, { db, accounts, engine: onlineEngine, store: onlineStore, fetchAudio: overrides.onlineFetchAudio, now: overrides.now, requireFriend: (a, b) => friends.requireFriend(a, b) });
+  await registerOnlineRoutes(app, { db, accounts, engine: onlineEngine, store: onlineStore, fetchAudio: overrides.onlineFetchAudio, now: overrides.now, requireFriend: (a, b) => friends.requireFriend(a, b), addFriend: (a, b) => friends.addById(a, b) });
   const onlineTimers: NodeJS.Timeout[] = [];
   let building = false;
   let raritiesChecked = false;

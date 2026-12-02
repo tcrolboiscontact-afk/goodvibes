@@ -57,6 +57,7 @@ export function toPublicPlayer(
     banner: findBanner(cosmetics?.banner)?.key ?? null,
     frame: findFrame(cosmetics?.frame)?.key ?? null,
     podium: findPodium(cosmetics?.podium)?.key ?? null,
+    vip: !!cosmetics?.vip,
   };
 }
 

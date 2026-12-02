@@ -4,6 +4,8 @@ import {
   findAchievement,
   gameReward,
   rewardOf,
+  vipAmounts,
+  VIP_RULES,
   type Amounts,
   type Wallet,
 } from '@musicover/shared';
@@ -11,6 +13,7 @@ import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import { userAchievements, userWallets, walletTransactions } from '../db/schema.js';
 import type { Db } from '../db/types.js';
 import type { Tx } from './historyService.js';
+import { isVip } from './vip.js';
 
 /**
  * Porte-monnaie des comptes (demande de Tim, 01/12/2026). Toute écriture passe par ici :
@@ -29,7 +32,8 @@ export async function readWallet(db: Db | Tx, userId: string): Promise<Wallet> {
 }
 
 /**
- * Crédite (montants positifs) une seule fois par (motif, référence). Renvoie false si ce gain
+ * Crédite (montants positifs) une seule fois par (motif, référence). Un VIP reçoit x2 en or et
+ * x1,5 en diamant (demande de Tim, 02/12/2026). Renvoie les montants versés, ou false si ce gain
  * avait déjà été versé.
  */
 export async function credit(
@@ -39,16 +43,17 @@ export async function credit(
   ref: string,
   amounts: Amounts,
   at?: Date,
-): Promise<boolean> {
-  const gold = Math.max(0, Math.floor(amounts.gold));
-  const diamond = Math.max(0, Math.floor(amounts.diamond));
+): Promise<Amounts | false> {
+  const base = { gold: Math.max(0, Math.floor(amounts.gold)), diamond: Math.max(0, Math.floor(amounts.diamond)) };
+  const vip = (base.gold > 0 || base.diamond > 0) && (await isVip(db, userId, at ?? new Date()));
+  const { gold, diamond } = vip ? vipAmounts(base) : base;
   const inserted = await db
     .insert(walletTransactions)
     .values({ userId, reason, ref, gold, diamond, ...(at ? { createdAt: at } : {}) })
     .onConflictDoNothing()
     .returning({ id: walletTransactions.id });
   if (inserted.length === 0) return false;
-  if (gold === 0 && diamond === 0) return true;
+  if (gold === 0 && diamond === 0) return { gold, diamond };
   await db
     .insert(userWallets)
     .values({ userId, gold, diamond })
@@ -60,7 +65,7 @@ export async function credit(
         updatedAt: new Date(),
       },
     });
-  return true;
+  return { gold, diamond };
 }
 
 /** Gains de partie sur les 24 h qui précèdent `at`. */
@@ -90,7 +95,11 @@ export async function creditGame(
   finishedAt: Date,
   result: { rank: number; correctGuesses: number },
 ): Promise<void> {
-  const already = await gameEarningsBefore(tx, userId, finishedAt);
+  const earned = await gameEarningsBefore(tx, userId, finishedAt);
+  // Plafond compté avant le bonus VIP : un VIP touche bien le double du plafond.
+  const already = (await isVip(tx, userId, finishedAt))
+    ? { gold: earned.gold / VIP_RULES.goldMultiplier, diamond: earned.diamond / VIP_RULES.diamondMultiplier }
+    : earned;
   await credit(tx, userId, 'game', gameRef, capGameReward(gameReward(result), already), finishedAt);
 }
 

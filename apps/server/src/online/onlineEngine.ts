@@ -8,6 +8,8 @@ import {
   type OnlineInvitation,
   podiumReward,
   rankOnline,
+  VIP_RULES,
+  type OnlineBonusSponsor,
   type CardView,
   type CompositionItem,
   type GuessResult,
@@ -43,6 +45,9 @@ export interface OnlineUser extends EquippedCosmetics {
   tester: boolean;
 }
 
+/** Manches bonus offertes par les VIP présents au départ (une par VIP, au plus 2). */
+export const bonusRoundsFor = (vipCount: number) => Math.min(VIP_RULES.maxBonusRounds, Math.max(0, vipCount));
+
 interface Invite {
   id: string;
   roomId: string;
@@ -75,6 +80,9 @@ interface Room {
   playingStartedAt: Date | null;
   round: number;
   tracks: OnlineTrackRow[];
+  /** Manches normales ; les suivantes sont des manches bonus VIP (hors classement). */
+  mainRounds: number;
+  bonusSponsors: OnlineBonusSponsor[];
   ranked: boolean;
   players: Map<string, Player>;
   /** Jeton audio par manche (1..N). */
@@ -102,6 +110,8 @@ export interface OnlineEngineDeps {
   isTester?: (userId: string) => Promise<boolean>;
   /** Délai propre à certains comptes de test (null : délai normal). */
   cooldownOverride?: (userId: string) => Promise<number | null>;
+  /** Statut VIP actif (3 parties par heure, manches bonus). Revérifié en base. */
+  isVip?: (userId: string) => Promise<boolean>;
   /** Invitation envoyée : notification (push) du destinataire. */
   onInvite?: (invite: { toUserId: string; fromNickname: string }) => void;
   log?: { error: (obj: unknown, msg?: string) => void };
@@ -135,7 +145,7 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
   function publicState(r: Room): OnlineRoomState {
     const current = r.tracks[r.round - 1];
     const revealed = r.phase === 'reveal' || r.phase === 'finished';
-    const nextRound = r.phase === 'intro' ? 1 : r.phase === 'reveal' ? r.round + 1 : null;
+    const nextRound = r.phase === 'intro' ? 1 : r.phase === 'reveal' || r.phase === 'bonus' ? r.round + 1 : null;
     const nextToken = nextRound ? r.audioTokens.get(nextRound) : undefined;
     const curToken = r.phase === 'playing' ? r.audioTokens.get(r.round) : undefined;
     return {
@@ -146,6 +156,8 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
       playingStartedAt: r.phase === 'playing' ? iso(r.playingStartedAt) : null,
       roundNumber: r.round,
       totalRounds: r.tracks.length || ONLINE_RULES.rounds,
+      mainRounds: r.mainRounds || ONLINE_RULES.rounds,
+      bonusSponsors: r.bonusSponsors,
       ranked: r.ranked,
       players: [...r.players.values()]
         .filter((p) => !(r.phase === 'lobby' && p.left))
@@ -159,6 +171,7 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
           banner: p.banner,
           frame: p.frame,
           podium: p.podium,
+          vip: !!p.vip,
           connected: p.connected && !p.left,
           correct: p.correct,
           foundCurrent: r.round > 0 && p.found.has(r.round),
@@ -205,17 +218,40 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
     return (await deps.isTester?.(userId)) ? ONLINE_RULES.testerCooldownMs : ONLINE_RULES.cooldownMs;
   }
 
+  /**
+   * Prochaine partie possible. VIP (demande de Tim, 02/12/2026) : 3 parties par heure glissante.
+   * Les délais courts des comptes de test restent prioritaires (admin VIP compris).
+   */
   async function nextGameAt(userId: string): Promise<Date | null> {
+    const override = await deps.cooldownOverride?.(userId);
+    if (!override && !(await deps.isTester?.(userId)) && (await deps.isVip?.(userId))) {
+      const starts = await deps.store.recentStarts(userId, VIP_RULES.onlineGamesPerHour);
+      const oldest = starts[VIP_RULES.onlineGamesPerHour - 1];
+      if (!oldest) return null;
+      const next = new Date(oldest.getTime() + ONLINE_RULES.cooldownMs);
+      return next.getTime() > now().getTime() ? next : null;
+    }
     const last = await deps.store.lastStart(userId);
     if (!last) return null;
-    const next = new Date(last.getTime() + (await cooldownFor(userId)));
+    const next = new Date(last.getTime() + (override || (await cooldownFor(userId))));
     return next.getTime() > now().getTime() ? next : null;
+  }
+
+  /** Parties possibles par heure et encore disponibles (affichage). */
+  async function allowance(userId: string): Promise<{ vip: boolean; gamesPerHour: number; gamesLeft: number }> {
+    const vip = !!(await deps.isVip?.(userId));
+    const special = !!(await deps.cooldownOverride?.(userId)) || !!(await deps.isTester?.(userId));
+    if (!vip || special) return { vip, gamesPerHour: 1, gamesLeft: (await nextGameAt(userId)) ? 0 : 1 };
+    const starts = await deps.store.recentStarts(userId, VIP_RULES.onlineGamesPerHour);
+    const t = now().getTime() - ONLINE_RULES.cooldownMs;
+    const used = starts.filter((d) => d.getTime() > t).length;
+    return { vip, gamesPerHour: VIP_RULES.onlineGamesPerHour, gamesLeft: Math.max(0, VIP_RULES.onlineGamesPerHour - used) };
   }
 
   async function checkCanPlay(user: OnlineUser): Promise<void> {
     if (userRoom.has(user.userId)) throw new DomainError('ALREADY_PLAYING', 'Tu es déjà dans une partie en ligne.');
     const next = await nextGameAt(user.userId);
-    if (next) throw new DomainError('ONLINE_COOLDOWN', 'Une partie en ligne par heure : reviens un peu plus tard.');
+    if (next) throw new DomainError('ONLINE_COOLDOWN', 'Plus de partie en ligne disponible pour l’instant : reviens un peu plus tard.');
     if ((await deps.store.poolSize()) < minPool) {
       throw new DomainError('POOL_NOT_READY', 'Le catalogue en ligne se prépare. Réessaie dans quelques minutes.');
     }
@@ -264,6 +300,8 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
         playingStartedAt: null,
         round: 0,
         tracks: [],
+        mainRounds: ONLINE_RULES.rounds,
+        bonusSponsors: [],
         ranked: false,
         players: new Map(),
         audioTokens: new Map(),
@@ -395,8 +433,15 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
     // Bonus de série : moyenne des bonus des joueurs présents (PROPOSITION).
     const streaks = await Promise.all(players.map((p) => deps.store.streak(p.userId)));
     const bonusPct = Math.round(streaks.reduce((s, x) => s + x.bonusPct, 0) / players.length);
-    const tracks = await deps.store.drawTracks(ONLINE_RULES.rounds, bonusPct);
-    if (tracks.length === 0) {
+    const main = await deps.store.drawTracks(ONLINE_RULES.rounds, bonusPct);
+    // Manches bonus VIP (demande de Tim, 02/12/2026) : une par VIP présent, au plus 2, pour toute
+    // la salle, avec des chances de haute rareté doublées sur ces manches seulement.
+    const vipFlags = main.length > 0 ? await Promise.all(players.map((p) => (deps.isVip ? deps.isVip(p.userId).catch(() => false) : false))) : [];
+    const vips = players.filter((_, i) => vipFlags[i]);
+    const bonusCount = bonusRoundsFor(vips.length);
+    const bonus = bonusCount > 0 ? await deps.store.drawTracks(bonusCount, bonusPct, { exclude: new Set(main.map((t) => t.id)), highBoost: VIP_RULES.bonusHighRarityBoost, guarantees: false }) : [];
+    const tracks = [...main, ...bonus];
+    if (main.length === 0) {
       for (const p of players) userRoom.delete(p.userId);
       rooms.delete(r.id);
       deps.emitState(
@@ -407,6 +452,11 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
     }
     for (const [id, i] of invites) if (i.roomId === r.id) invites.delete(id);
     r.tracks = tracks;
+    r.mainRounds = main.length;
+    r.bonusSponsors =
+      bonus.length > 0
+        ? vips.map((p) => ({ userId: p.userId, nickname: p.nickname, photoUrl: p.photoUrl, title: p.title, nameEffect: p.nameEffect, frame: p.frame }))
+        : [];
     r.ranked = players.length >= 2;
     // La limite d'une heure part du début de la partie (VALIDÉ).
     await deps.store.recordStart(
@@ -448,10 +498,11 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
     const results: OnlineResult[] = [];
     for (const p of r.players.values()) {
       const rank = p.left ? null : (rankOf.get(p.userId) ?? null);
-      const reward = rank ? podiumReward(rank, p.correct, r.ranked) : null;
+      let reward = rank ? podiumReward(rank, p.correct, r.ranked) : null;
       if (reward) {
         try {
-          await deps.store.creditPodium(p.userId, r.id, reward);
+          // Montant réellement versé (x2 or, x1,5 diamant pour un VIP).
+          reward = (await deps.store.creditPodium(p.userId, r.id, reward)) ?? reward;
         } catch (err) {
           deps.log?.error({ err }, 'online podium credit failed');
         }
@@ -512,8 +563,15 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
         revealRound(r);
         break;
       case 'reveal':
-        if (r.round < r.tracks.length) startRound(r, r.round + 1);
+        if (r.round === r.mainRounds && r.tracks.length > r.mainRounds) {
+          // Animation « offert par les VIP » avant la première manche bonus.
+          r.phase = 'bonus';
+          r.phaseEndsAt = new Date(now().getTime() + VIP_RULES.bonusIntroMs);
+        } else if (r.round < r.tracks.length) startRound(r, r.round + 1);
         else await finish(r);
+        break;
+      case 'bonus':
+        startRound(r, r.round + 1);
         break;
       default:
         return;
@@ -576,8 +634,11 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
       const ms = Math.max(0, Math.min(ONLINE_RULES.snippetMs, now().getTime() - r.playingStartedAt.getTime()));
       // Marqué avant toute attente : deux réponses simultanées ne comptent qu'une fois.
       p.found.set(round, { ms });
-      p.correct += 1;
-      p.totalMs += ms;
+      // Manche bonus VIP : la carte est gagnée, mais le classement ne compte que les 8 manches.
+      if (round <= r.mainRounds) {
+        p.correct += 1;
+        p.totalMs += ms;
+      }
       const card: CardView = toCardView(track);
       let count = 1;
       let duplicateGold = 0;
@@ -595,14 +656,18 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
     }
 
     if (!p.artistFound.has(round) && matchArtist(text, track.artist)) {
-      const gold = artistBonusGold(track.artistFans !== null && track.artistFans >= 0 ? track.artistFans : null);
-      p.artistFound.set(round, { gold });
-      p.artistGold += gold;
+      let gold = artistBonusGold(track.artistFans !== null && track.artistFans >= 0 ? track.artistFans : null);
+      const found = { gold };
+      // Marqué avant toute attente : deux réponses simultanées ne comptent qu'une fois.
+      p.artistFound.set(round, found);
       try {
-        await deps.store.creditArtist(userId, `${r.id}:${round}`, gold);
+        // Montant réellement versé (x2 pour un VIP).
+        gold = (await deps.store.creditArtist(userId, `${r.id}:${round}`, gold)) || gold;
+        found.gold = gold;
       } catch (err) {
         deps.log?.error({ err }, 'online artist bonus failed');
       }
+      p.artistGold += gold;
       maybeEndRoundEarly(r);
       broadcast(r);
       return { ok: true, correct: false, artist: { gold }, guessesLeft };
@@ -638,6 +703,7 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
     invitationsFor,
     dismissInvitation,
     cooldownFor,
+    allowance,
     /** Joueurs actifs de la partie du compte (emotes). */
     roomMates: (userId: string): string[] => {
       const r = rooms.get(userRoom.get(userId) ?? '');

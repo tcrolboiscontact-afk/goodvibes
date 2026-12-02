@@ -190,7 +190,7 @@ export function MainScreen({ room }: { room: RoomContext }) {
                   <span className="min-w-0">
                     <span className="flex items-center gap-2">
                       <span className="truncate text-lg">
-                        <StyledName nickname={p.nickname} effect={p.nameEffect} />
+                        <StyledName nickname={p.nickname} effect={p.nameEffect} vip={p.vip} />
                       </span>
                       <TitleTag titleKey={p.title} size="sm" />
                     </span>

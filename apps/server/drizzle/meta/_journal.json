@@ -99,6 +99,13 @@
       "when": 1796214170723,
       "tag": "0013_victory_music",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796217272569,
+      "tag": "0014_vip_status",
+      "breakpoints": true
     }
   ]
 }

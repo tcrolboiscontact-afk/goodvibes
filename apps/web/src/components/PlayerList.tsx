@@ -23,7 +23,7 @@ export function PlayerList({ players, meId, showSelection }: Props) {
           <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
             <span className="flex w-full min-w-0 items-center gap-2">
               <span className="truncate">
-                <StyledName nickname={p.nickname} effect={p.nameEffect} />
+                <StyledName nickname={p.nickname} effect={p.nameEffect} vip={p.vip} />
               </span>
               {p.id === meId && <span className="shrink-0 text-xs text-muted">(toi)</span>}
               {p.isHost && (

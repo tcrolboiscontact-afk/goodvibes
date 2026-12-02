@@ -27,6 +27,8 @@ export interface TitleCosmetic {
   forSale?: boolean;
   /** Caché : n'apparaît qu'à ceux qui le possèdent (cosmétiques des créateurs). */
   hidden?: boolean;
+  /** Réservé aux VIP (possédé tant que le statut est actif). */
+  vip?: boolean;
 }
 
 /** Effet appliqué au pseudo (couleur, dégradé, animation). Rendu par une classe CSS côté client. */
@@ -38,6 +40,7 @@ export interface NameEffectCosmetic {
   description: string;
   forSale?: boolean;
   hidden?: boolean;
+  vip?: boolean;
 }
 
 export type NameCosmetic = TitleCosmetic | NameEffectCosmetic;
@@ -82,6 +85,8 @@ export const TITLES: readonly TitleCosmetic[] = [
   title('perfect_pitch', 'Oreille parfaite', 'legendary'),
   // Réservé aux comptes créateurs (demande de Tim, 01/12/2026), invisible pour les autres.
   { kind: 'title', key: 'creator', label: 'Créateur', rarity: 'mythic', hidden: true },
+  // Exclusivité VIP (demande de Tim, 02/12/2026).
+  { kind: 'title', key: 'vip_diamond', label: 'VIP Diamant', rarity: 'mythic', forSale: false, vip: true },
 ];
 
 export const NAME_EFFECTS: readonly NameEffectCosmetic[] = [
@@ -111,6 +116,8 @@ export const NAME_EFFECTS: readonly NameEffectCosmetic[] = [
   effect('scramble', 'Décodage', 'legendary', 'Les lettres se brouillent puis se remettent en place une à une'),
   effect('notes', 'Partition', 'legendary', 'Les lettres dansent et des notes de musique s’envolent du pseudo'),
   { kind: 'nameEffect', key: 'creator', label: 'Créateur', rarity: 'mythic', description: 'Lave rouge en fusion, réservée aux créateurs du jeu', hidden: true },
+  // Exclusivité VIP (demande de Tim, 02/12/2026).
+  { kind: 'nameEffect', key: 'diamond', label: 'Diamant', rarity: 'mythic', description: 'Pseudo taillé dans le diamant : éclats bleutés et reflets qui scintillent', forSale: false, vip: true },
 ];
 
 export const TITLE_KEYS = TITLES.map((t) => t.key);
@@ -423,6 +430,8 @@ export interface EquippedCosmetics {
   banner: string | null;
   frame: string | null;
   podium: string | null;
+  /** Statut VIP actif (logo diamant à côté du pseudo). Calculé par le serveur, jamais équipable. */
+  vip?: boolean;
 }
 
 export const NO_COSMETICS: EquippedCosmetics = { title: null, nameEffect: null, banner: null, frame: null, podium: null };

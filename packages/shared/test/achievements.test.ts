@@ -53,8 +53,8 @@ describe('catalogue des succès et cosmétiques', () => {
     const rewarded = new Set(ACHIEVEMENTS.map((a) => `${a.reward.kind}:${a.reward.key}`));
     expect(rewarded.size).toBe(ACHIEVEMENTS.length); // un cosmétique = un succès
     // Chaque titre et effet vient d'un succès, ou s'achète en boutique.
-    for (const t of TITLES) expect(rewarded.has(`title:${t.key}`) || priceOf(t) !== null || !!t.hidden, t.key).toBe(true);
-    for (const e of NAME_EFFECTS) expect(rewarded.has(`nameEffect:${e.key}`) || priceOf(e) !== null || !!e.hidden, e.key).toBe(true);
+    for (const t of TITLES) expect(rewarded.has(`title:${t.key}`) || priceOf(t) !== null || !!t.hidden || !!t.vip, t.key).toBe(true);
+    for (const e of NAME_EFFECTS) expect(rewarded.has(`nameEffect:${e.key}`) || priceOf(e) !== null || !!e.hidden || !!e.vip, e.key).toBe(true);
     // Clés stockées en varchar(40).
     for (const k of [...keys, ...TITLES.map((t) => t.key), ...NAME_EFFECTS.map((e) => e.key)]) expect(k.length).toBeLessThanOrEqual(40);
   });

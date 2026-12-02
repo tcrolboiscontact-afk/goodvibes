@@ -311,6 +311,8 @@ export default function StyleShop({ me, onEquipped, friend }: Props) {
     }
     const price = priceOf(c);
     if (price) return { kind: 'forSale', price };
+    // Exclusivité VIP (demande de Tim, 02/12/2026) : possédée tant que le statut est actif.
+    if (c.vip) return { kind: 'locked', achievement: 'VIP', progress: null };
     const a = achievementFor(c.kind, c.key);
     const p = a ? progress.get(a.key) : undefined;
     return { kind: 'locked', achievement: a ? `${a.name} : ${a.description}` : 'Exclusivité', progress: p && a && a.target > 1 ? `${p.current} / ${p.target}` : null };
@@ -397,7 +399,7 @@ export default function StyleShop({ me, onEquipped, friend }: Props) {
         <Avatar nickname={me.nickname} photoUrl={me.photoUrl} composition={me.composition} size={52} frame={equipped.frame} />
         <span className="flex min-w-0 flex-col items-start gap-1">
           <span className="max-w-full truncate text-xl">
-            <StyledName nickname={me.nickname} effect={equipped.nameEffect} />
+            <StyledName nickname={me.nickname} effect={equipped.nameEffect} vip={equipped.vip} />
           </span>
           <TitleTag titleKey={equipped.title} size="sm" />
         </span>
@@ -475,7 +477,7 @@ export default function StyleShop({ me, onEquipped, friend }: Props) {
                 <span className="relative flex flex-col items-center gap-2 text-white">
                   <Avatar nickname={me.nickname} photoUrl={me.photoUrl} composition={me.composition} size={72} frame={equipped.frame} />
                   <span className="font-semibold">
-                    <StyledName nickname={me.nickname} effect={equipped.nameEffect} />
+                    <StyledName nickname={me.nickname} effect={equipped.nameEffect} vip={equipped.vip} />
                   </span>
                   <span className="h-8 w-28 rounded-t-lg bg-amber-400 text-center font-bold leading-8 text-black">1er</span>
                 </span>
@@ -538,7 +540,9 @@ export default function StyleShop({ me, onEquipped, friend }: Props) {
                 <PadlockIcon size={16} />
               </span>
               <span className="flex flex-col gap-0.5">
-                <span>Exclusivité : se débloque avec le succès « {status.achievement} ».</span>
+                <span>
+                  {open.vip ? 'Exclusivité VIP : réservée aux membres VIP, tant que l’abonnement est actif.' : `Exclusivité : se débloque avec le succès « ${status.achievement} ».`}
+                </span>
                 {status.progress && <span className="text-xs text-muted">Progression : {status.progress}</span>}
               </span>
             </div>

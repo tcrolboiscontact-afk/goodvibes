@@ -53,6 +53,7 @@ describe('API ROOM', () => {
         banner: null,
         frame: null,
         podium: null,
+        vip: false,
       },
     ]);
     expect(s.room.settings).toEqual({

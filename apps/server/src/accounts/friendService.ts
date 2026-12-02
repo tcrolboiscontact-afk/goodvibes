@@ -133,6 +133,13 @@ export function createFriendService(
     const [target] = await db.select({ id: users.id }).from(users).where(eq(users.friendCode, code)).limit(1);
     if (!target) throw new DomainError('NOT_FOUND', 'Aucun joueur avec ce code.');
     if (target.id === userId) throw new DomainError('VALIDATION', 'C’est ton propre code.');
+    return addById(userId, target.id);
+  }
+
+  /** Demande d'ami vers un compte connu (code ami, ou joueur croisé en ligne : vérifié par l'appelant). */
+  async function addById(userId: string, targetId: string): Promise<{ status: 'PENDING' | 'ACCEPTED' }> {
+    if (targetId === userId) throw new DomainError('VALIDATION', 'C’est ton propre compte.');
+    const target = { id: targetId };
     const existing = await relationBetween(userId, target.id);
     if (existing?.status === 'ACCEPTED') throw new DomainError('CONFLICT', 'Vous êtes déjà amis.');
     if (existing && existing.requesterId === userId) return { status: 'PENDING' };
@@ -245,6 +252,7 @@ export function createFriendService(
     touch,
     overview,
     addByCode,
+    addById,
     accept,
     dropRequest,
     remove,

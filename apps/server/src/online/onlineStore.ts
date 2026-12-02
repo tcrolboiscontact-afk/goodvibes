@@ -15,7 +15,7 @@ import {
   type CollectionSummary,
   type RandomInt,
 } from '@musicover/shared';
-import { and, desc, eq, getTableColumns, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, gt, inArray, isNotNull, sql } from 'drizzle-orm';
 import { credit } from '../accounts/wallet.js';
 import { onlineParticipations, onlineTracks, userCards, userProfiles, walletTransactions, type OnlineTrackRow } from '../db/schema.js';
 import { DomainError } from '../errors.js';
@@ -131,10 +131,14 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
    * - `bonusPct` : bonus de série (Tube, Classique, Légende plus probables).
    * Pas deux fois le même artiste dans une partie tant que c'est possible ; ordre mélangé.
    */
-  async function drawTracks(count: number, bonusPct = 0): Promise<OnlineTrackRow[]> {
+  async function drawTracks(
+    count: number,
+    bonusPct = 0,
+    opts2: { exclude?: ReadonlySet<string>; highBoost?: number; guarantees?: boolean } = {},
+  ): Promise<OnlineTrackRow[]> {
     const p = await pool();
     const picked: OnlineTrackRow[] = [];
-    const usedIds = new Set<string>();
+    const usedIds = new Set<string>(opts2.exclude ?? []);
     const usedArtists = new Set<string>();
     const available = (r: CardRarity, strictArtist: boolean) =>
       (p.byRarity.get(r) ?? []).filter((t) => !usedIds.has(t.id) && (!strictArtist || !usedArtists.has(t.artist)));
@@ -163,10 +167,15 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
       return false;
     };
     // Bonus de série : multiplie les chances de Tube, Classique et Légende (pas la carte Single/Hit).
-    const baseWeights = boostedWeights(Object.fromEntries(CARD_RARITIES.map((r) => [r, CARD_RARITY_DEFS[r].drawWeight])), bonusPct);
+    // Manches bonus VIP : Tube, Classique et Légende `highBoost` fois plus probables, sans garantie.
+    const boost = opts2.highBoost ?? 1;
+    const weightOf = (r: CardRarity) => CARD_RARITY_DEFS[r].drawWeight * (boost > 1 && (r === 'tube' || r === 'classique' || r === 'legende') ? boost : 1);
+    const baseWeights = boostedWeights(Object.fromEntries(CARD_RARITIES.map((r) => [r, weightOf(r)])), bonusPct);
     const midWeights = Object.fromEntries(GUARANTEED_MID.rarities.map((r) => [r, CARD_RARITY_DEFS[r].drawWeight]));
-    if (count > 0) pickAmong(boostedWeights(GUARANTEED_HIGH_WEIGHTS, bonusPct));
-    for (let i = 0; i < GUARANTEED_MID.count && picked.length < count; i++) pickAmong(midWeights);
+    if (opts2.guarantees !== false) {
+      if (count > 0) pickAmong(boostedWeights(GUARANTEED_HIGH_WEIGHTS, bonusPct));
+      for (let i = 0; i < GUARANTEED_MID.count && picked.length < count; i++) pickAmong(midWeights);
+    }
     while (picked.length < count) if (!pickAmong(baseWeights)) break;
     // Mélange (Fisher-Yates) : la carte garantie n'arrive pas toujours en premier.
     for (let i = picked.length - 1; i > 0; i--) {
@@ -185,6 +194,31 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
       .orderBy(desc(onlineParticipations.startedAt))
       .limit(1);
     return row?.at ?? null;
+  }
+
+  /** Débuts des `n` dernières parties en ligne du compte, du plus récent au plus ancien. */
+  async function recentStarts(userId: string, n: number): Promise<Date[]> {
+    const rows = await db
+      .select({ at: onlineParticipations.startedAt })
+      .from(onlineParticipations)
+      .where(eq(onlineParticipations.userId, userId))
+      .orderBy(desc(onlineParticipations.startedAt))
+      .limit(n);
+    return rows.map((r) => r.at);
+  }
+
+  /** Les deux comptes ont-ils joué une même partie en ligne depuis `since` ? */
+  async function playedTogether(a: string, b: string, since: Date): Promise<boolean> {
+    const mine = db
+      .select({ gameId: onlineParticipations.gameId })
+      .from(onlineParticipations)
+      .where(and(eq(onlineParticipations.userId, a), gt(onlineParticipations.startedAt, since)));
+    const [row] = await db
+      .select({ id: onlineParticipations.id })
+      .from(onlineParticipations)
+      .where(and(eq(onlineParticipations.userId, b), inArray(onlineParticipations.gameId, mine)))
+      .limit(1);
+    return !!row;
   }
 
   /** Série de jours d'affilée en ligne (heure de Paris), à partir des 60 derniers débuts de partie. */
@@ -235,7 +269,9 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
       if (count > 1) {
         const rarity = isCardRarity(track.rarity) ? track.rarity : 'faceb';
         duplicateGold = CARD_RARITY_DEFS[rarity].duplicateGold;
-        await credit(tx, userId, 'card', ref, { gold: duplicateGold, diamond: 0 }, at);
+        // Montant réellement versé (x2 pour un VIP).
+        const paid = await credit(tx, userId, 'card', ref, { gold: duplicateGold, diamond: 0 }, at);
+        if (paid) duplicateGold = paid.gold;
       }
       return { count, duplicateGold };
     });
@@ -256,12 +292,15 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
   }
 
   /** Bonus artiste reconnu (idempotent par partie et manche). */
-  async function creditArtist(userId: string, ref: string, gold: number): Promise<void> {
-    await credit(db, userId, 'artist', ref, { gold, diamond: 0 }, now());
+  /** Renvoie l'or réellement versé (x2 pour un VIP), 0 si déjà versé. */
+  async function creditArtist(userId: string, ref: string, gold: number): Promise<number> {
+    const paid = await credit(db, userId, 'artist', ref, { gold, diamond: 0 }, now());
+    return paid ? paid.gold : 0;
   }
 
-  async function creditPodium(userId: string, gameId: string, amounts: Amounts): Promise<void> {
-    await credit(db, userId, 'online', gameId, amounts, now());
+  /** Renvoie les montants réellement versés (bonus VIP compris), null si déjà versés. */
+  async function creditPodium(userId: string, gameId: string, amounts: Amounts): Promise<Amounts | null> {
+    return (await credit(db, userId, 'online', gameId, amounts, now())) || null;
   }
 
   async function ownedCards(userId: string) {
@@ -374,7 +413,7 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
     };
   }
 
-  return { pool, invalidate, poolSize, drawTracks, lastStart, streak, recordStart, recordFinish, grantCard, creditArtist, creditPodium, ownedPreview, victoryTrack, setVictoryTrack, overview, detail, toCardView };
+  return { pool, invalidate, poolSize, drawTracks, lastStart, recentStarts, playedTogether, streak, recordStart, recordFinish, grantCard, creditArtist, creditPodium, ownedPreview, victoryTrack, setVictoryTrack, overview, detail, toCardView };
 }
 
 export type OnlineStore = ReturnType<typeof createOnlineStore>;

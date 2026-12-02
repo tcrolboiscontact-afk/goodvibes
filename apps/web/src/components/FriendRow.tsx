@@ -35,7 +35,7 @@ export function FriendRow({ friend, to, children }: { friend: FriendSummary; to?
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate font-medium">
-            <StyledName nickname={friend.nickname} effect={friend.equipped.nameEffect} />
+            <StyledName nickname={friend.nickname} effect={friend.equipped.nameEffect} vip={friend.equipped.vip} />
           </span>
           <TitleTag titleKey={friend.equipped.title} />
         </span>

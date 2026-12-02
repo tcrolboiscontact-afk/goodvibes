@@ -44,6 +44,11 @@ export function visibleCosmetics(kind: CosmeticKind, owned: ReadonlySet<string>)
   return cosmeticsOf(kind).filter((c) => !c.hidden || owned.has(`${c.kind}:${c.key}`));
 }
 
+/** Cosmétiques réservés aux VIP (« kind:key »). */
+export function vipCosmeticIds(): string[] {
+  return COSMETIC_KINDS.flatMap((k) => cosmeticsOf(k).filter((c) => c.vip).map((c) => `${c.kind}:${c.key}`));
+}
+
 export function allCosmetics(): AnyCosmetic[] {
   return COSMETIC_KINDS.flatMap((k) => cosmeticsOf(k));
 }
@@ -71,7 +76,7 @@ export function findShopEmote(key: string | null | undefined) {
  * `forSale: false` (exclusivité).
  */
 export function priceOf(c: AnyCosmetic): Price | null {
-  if (c.hidden || achievementFor(c.kind, c.key)) return null;
+  if (c.hidden || c.vip || achievementFor(c.kind, c.key)) return null;
   if (c.forSale === false) return null;
   if ('price' in c && c.price) return c.price;
   return RARITY_PRICE[c.rarity];

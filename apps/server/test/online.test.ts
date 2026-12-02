@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAccountService } from '../src/accounts/accountService.js';
 import { readWallet } from '../src/accounts/wallet.js';
 import { buildApp, type BuiltApp } from '../src/app.js';
-import { friendships, onlineParticipations, onlineTracks, pushSubscriptions, userAchievements, userCards, users, walletTransactions } from '../src/db/schema.js';
+import { adminActions, friendships, onlineParticipations, onlineTracks, userProfiles, pushSubscriptions, userAchievements, userCards, users, walletTransactions } from '../src/db/schema.js';
 import type { Db } from '../src/db/types.js';
 import type { OnlineUser } from '../src/online/onlineEngine.js';
 import { parseRange } from '../src/online/onlineRoutes.js';
@@ -711,6 +711,129 @@ describe('notifications et écoute de la collection', () => {
     const alpha = overview.collections.find((c) => c.key === 'artist:artiste-alpha')!;
     expect(alpha.coverUrls).toEqual([]);
     expect(alpha.rarityCounts).toEqual({ single: 4 });
+  });
+});
+
+describe('statut VIP (demande de Tim, 02/12/2026)', () => {
+  async function makeVip(n: number) {
+    const u = await makeUser(n);
+    await db.update(userProfiles).set({ vipSince: new Date(clock.getTime() - 1000), vipSource: 'admin' }).where(eq(userProfiles.userId, u.userId));
+    return u;
+  }
+  const csrfOf = async (session: string) =>
+    (await app.inject({ method: 'GET', url: '/api/account', cookies: { mc_session: session } })).json<{ csrfToken: string }>().csrfToken;
+
+  it('interface admin : invisible (404) pour les autres, VIP donné, listé, journalisé puis retiré', async () => {
+    const [admin, other, target] = await Promise.all([makeUser(1), makeUser(2), makeUser(3)]);
+    await db.update(users).set({ friendCode: '7E095153' }).where(eq(users.id, admin.userId));
+    const [t] = await db.select({ code: users.friendCode }).from(users).where(eq(users.id, target.userId));
+    const call = async (who: { session: string }, method: 'GET' | 'POST' | 'DELETE', url: string, payload?: object, csrf = true) =>
+      app.inject({ method, url, payload, cookies: { mc_session: who.session }, headers: csrf ? { 'x-csrf-token': await csrfOf(who.session) } : {} });
+    expect((await call(other, 'GET', '/api/admin/vip')).statusCode).toBe(404);
+    expect((await call(other, 'POST', '/api/admin/vip', { code: t!.code, days: null })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'GET', url: '/api/admin/me' })).statusCode).toBe(404);
+    expect((await call(admin, 'GET', '/api/admin/me')).json()).toEqual({ admin: true });
+    // CSRF exigé pour donner le statut.
+    expect((await call(admin, 'POST', '/api/admin/vip', { code: t!.code, days: 30 }, false)).statusCode).toBe(403);
+    const granted = await call(admin, 'POST', '/api/admin/vip', { code: `${t!.code.slice(0, 4)}-${t!.code.slice(4)}`, days: 30 });
+    expect(granted.statusCode).toBe(200);
+    expect(granted.json().vip).toMatchObject({ source: 'admin', until: new Date(clock.getTime() + 30 * 86_400_000).toISOString() });
+    const list = (await call(admin, 'GET', '/api/admin/vip')).json<{ vips: Array<{ userId: string }> }>().vips;
+    expect(list.map((v) => v.userId)).toEqual([target.userId]);
+    // Logo diamant visible sur son compte et chez ses amis ; exclusivités possédées.
+    const account = await app.inject({ method: 'GET', url: '/api/account', cookies: { mc_session: target.session } });
+    expect(account.json().account.equipped.vip).toBe(true);
+    const shop = await app.inject({ method: 'GET', url: '/api/account/shop', cookies: { mc_session: target.session } });
+    expect(shop.json().owned).toEqual(expect.arrayContaining(['banner:vip_diamond', 'title:vip_diamond', 'nameEffect:diamond']));
+    expect((await call(admin, 'DELETE', `/api/admin/vip/${target.userId}`)).statusCode).toBe(200);
+    expect((await call(admin, 'GET', '/api/admin/vip')).json().vips).toEqual([]);
+    const shopAfter = await app.inject({ method: 'GET', url: '/api/account/shop', cookies: { mc_session: target.session } });
+    expect(shopAfter.json().owned).not.toContain('banner:vip_diamond');
+    expect((await db.select().from(adminActions)).map((a) => a.action)).toEqual(['vip_grant', 'vip_revoke']);
+  });
+
+  it('VIP expiré : plus de statut', async () => {
+    const u = await makeUser(1);
+    await db.update(userProfiles).set({ vipSince: new Date('2026-01-01'), vipUntil: new Date(clock.getTime() - 1) }).where(eq(userProfiles.userId, u.userId));
+    const status = await app.inject({ method: 'GET', url: '/api/online/status', cookies: { mc_session: u.session } });
+    expect(status.json()).toMatchObject({ vip: false, gamesPerHour: 1 });
+  });
+
+  it('3 parties par heure glissante', async () => {
+    await seed();
+    const v = await makeVip(1);
+    const at = (min: number) => new Date(clock.getTime() - min * 60_000);
+    await db.insert(onlineParticipations).values([
+      { userId: v.userId, gameId: crypto.randomUUID(), startedAt: at(50) },
+      { userId: v.userId, gameId: crypto.randomUUID(), startedAt: at(10) },
+    ]);
+    const status = await app.inject({ method: 'GET', url: '/api/online/status', cookies: { mc_session: v.session } });
+    expect(status.json()).toMatchObject({ vip: true, gamesPerHour: 3, gamesLeft: 1, nextGameAt: null });
+    await db.insert(onlineParticipations).values({ userId: v.userId, gameId: crypto.randomUUID(), startedAt: at(5) });
+    await expect(built.online.engine.search(v)).rejects.toMatchObject({ code: 'ONLINE_COOLDOWN' });
+    // La plus ancienne des 3 sort de l'heure : de nouveau possible.
+    expect((await built.online.engine.nextGameAt(v.userId))?.toISOString()).toBe(new Date(at(50).getTime() + 3_600_000).toISOString());
+  });
+
+  it('gains x2 en or et x1,5 en diamant', async () => {
+    const v = await makeVip(1);
+    const { credit } = await import('../src/accounts/wallet.js');
+    expect(await credit(db, v.userId, 'online', 'g1', { gold: 40, diamond: 1 })).toEqual({ gold: 80, diamond: 2 });
+    expect(await credit(db, v.userId, 'collection', 'c1', { gold: 50, diamond: 2 })).toEqual({ gold: 100, diamond: 3 });
+    expect(await readWallet(db, v.userId)).toEqual({ gold: 180, diamond: 5 });
+  });
+
+  it('manches bonus : une par VIP (2 au plus), animation des VIP, carte gagnée hors classement', async () => {
+    await seed();
+    const [v, w, x] = await Promise.all([makeVip(1), makeVip(2), makeVip(3)]);
+    for (const u of [v, w, x]) await built.online.engine.search(u);
+    await tick(30_000);
+    expect(stateOf(v.userId)!.state).toMatchObject({ totalRounds: 10, mainRounds: 8 });
+    expect(stateOf(v.userId)!.state.bonusSponsors.map((s) => s.userId).sort()).toEqual([v.userId, w.userId, x.userId].sort());
+    expect(stateOf(v.userId)!.state.players.every((p) => p.vip === false || p.vip === true)).toBe(true);
+    await tick(5_000);
+    for (let round = 1; round <= 8; round++) {
+      await tick(30_000);
+      await tick(8_000);
+    }
+    expect(stateOf(v.userId)!.state.phase).toBe('bonus');
+    expect(stateOf(v.userId)!.state.nextAudioUrl).not.toBeNull();
+    await tick(6_000);
+    expect(stateOf(v.userId)!.state).toMatchObject({ phase: 'playing', roundNumber: 9 });
+    const found = await findCurrent(v.userId);
+    expect(found).toBeTruthy();
+    expect((await db.select().from(userCards).where(eq(userCards.userId, v.userId))).map((c) => c.trackId)).toContain(found);
+    await tick(30_000);
+    await tick(8_000);
+    expect(stateOf(v.userId)!.state.roundNumber).toBe(10);
+    await tick(30_000);
+    await tick(8_000);
+    const parts = await db.select().from(onlineParticipations).where(eq(onlineParticipations.userId, v.userId));
+    // Bonne réponse en manche bonus : pas comptée au classement.
+    expect(parts[0]).toMatchObject({ correct: 0 });
+  });
+
+  it('sans VIP : pas de manche bonus', async () => {
+    await seed();
+    const [a, b] = await Promise.all([makeUser(1), makeUser(2)]);
+    await built.online.engine.search(a);
+    await built.online.engine.search(b);
+    await tick(30_000);
+    expect(stateOf(a.userId)!.state).toMatchObject({ totalRounds: 8, mainRounds: 8, bonusSponsors: [] });
+  });
+
+  it('ajouter en ami un joueur croisé en ligne, pas un inconnu', async () => {
+    const [a, b, c] = await Promise.all([makeUser(1), makeUser(2), makeUser(3)]);
+    const gameId = crypto.randomUUID();
+    await db.insert(onlineParticipations).values([
+      { userId: a.userId, gameId, startedAt: clock },
+      { userId: b.userId, gameId, startedAt: clock },
+    ]);
+    const add = async (from: { session: string }, to: string) =>
+      app.inject({ method: 'POST', url: `/api/online/players/${to}/friend`, cookies: { mc_session: from.session }, headers: { 'x-csrf-token': await csrfOf(from.session) } });
+    expect((await add(a, b.userId)).json()).toEqual({ status: 'PENDING' });
+    expect((await add(b, a.userId)).json()).toEqual({ status: 'ACCEPTED' });
+    expect((await add(a, c.userId)).statusCode).toBe(404);
   });
 });
 

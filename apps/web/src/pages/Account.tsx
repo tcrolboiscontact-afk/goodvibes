@@ -136,7 +136,7 @@ export function AccountPage() {
           <Title subtitle={account.email ?? undefined}>Mon compte</Title>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xl">
-              <StyledName nickname={account.nickname} effect={account.equipped.nameEffect} />
+              <StyledName nickname={account.nickname} effect={account.equipped.nameEffect} vip={account.equipped.vip} />
             </span>
             <TitleTag titleKey={account.equipped.title} size="sm" />
           </div>

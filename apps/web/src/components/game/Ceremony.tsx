@@ -114,7 +114,7 @@ export function Ceremony({ game, players, meId, variant, playSound = false, sess
                           />
                         </span>
                         <span className={`max-w-32 truncate font-semibold ${main ? 'text-xl' : 'text-sm'}`}>
-                          <StyledName nickname={p.nickname} effect={p.nameEffect} />
+                          <StyledName nickname={p.nickname} effect={p.nameEffect} vip={p.vip} />
                         </span>
                         <TitleTag titleKey={p.title} size={main ? 'sm' : 'xs'} />
                         <span className={`text-muted tabular-nums ${main ? 'text-lg' : 'text-xs'}`}>{e.score} pts</span>

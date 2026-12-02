@@ -46,6 +46,8 @@ export interface PublicPlayer {
   banner: string | null;
   frame: string | null;
   podium: string | null;
+  /** Statut VIP (logo diamant à côté du pseudo). */
+  vip?: boolean;
 }
 
 export interface PublicRoomState {

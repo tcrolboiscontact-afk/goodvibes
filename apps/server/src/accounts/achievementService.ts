@@ -15,6 +15,8 @@ import {
   type PurchaseBody,
   type PurchaseResult,
   type ShopState,
+  isVipActive,
+  vipCosmeticIds,
 } from '@musicover/shared';
 import { and, eq, gte, ne, sql } from 'drizzle-orm';
 import { players, rooms, userAchievements, userCosmetics, userProfiles, userWallets, walletTransactions, type UserProfileRow } from '../db/schema.js';
@@ -24,6 +26,7 @@ import type { HistoryService } from './historyService.js';
 import { gameEarningsBefore, readWallet } from './wallet.js';
 import { everyCosmeticId, grantCreatorPerks, isCreator } from './creators.js';
 import { loadOnlineStats } from './onlineStats.js';
+import { isVip } from './vip.js';
 
 /** Colonnes de user_profiles par catégorie équipable. */
 const COLUMN = {
@@ -35,16 +38,20 @@ const COLUMN = {
 } as const satisfies Record<EquippableKind, keyof UserProfileRow>;
 
 /** Cosmétiques équipés lus dans le profil, clés revalidées contre le catalogue. */
-export function equippedFromProfile(p: Pick<UserProfileRow, (typeof COLUMN)[EquippableKind]> | null | undefined): EquippedCosmetics {
+export function equippedFromProfile(
+  p: (Pick<UserProfileRow, (typeof COLUMN)[EquippableKind]> & Partial<Pick<UserProfileRow, 'vipSince' | 'vipUntil'>>) | null | undefined,
+): EquippedCosmetics {
   if (!p) return { ...NO_COSMETICS };
-  const out = { ...NO_COSMETICS };
+  const out: EquippedCosmetics = { ...NO_COSMETICS };
   for (const kind of EQUIPPABLE_KINDS) out[kind] = findCosmetic(kind, p[COLUMN[kind]])?.key ?? null;
+  // Statut VIP (logo diamant) : calculé ici, jamais choisi par le client.
+  if (isVipActive({ vipSince: p.vipSince ?? null, vipUntil: p.vipUntil ?? null })) out.vip = true;
   return out;
 }
 
 /** Ne garde équipé que ce qui est possédé (catalogue ou succès modifiés depuis, etc.). */
 function onlyOwned(e: EquippedCosmetics, owned: ReadonlySet<string>): EquippedCosmetics {
-  const out = { ...NO_COSMETICS };
+  const out: EquippedCosmetics = { ...NO_COSMETICS, ...(e.vip ? { vip: true } : {}) };
   for (const kind of EQUIPPABLE_KINDS) {
     const key = e[kind];
     out[kind] = key && owned.has(cosmeticId(kind, key)) ? key : null;
@@ -66,11 +73,17 @@ export function createAchievementService(db: Db, history: HistoryService, now: (
   async function ownedIds(userId: string, unlocked?: Map<string, Date>): Promise<Set<string>> {
     // Créateurs : tout, cachés compris (décidé côté serveur, voir creators.ts).
     if (await isCreator(db, userId)) return new Set(everyCosmeticId());
-    const [keys, bought] = await Promise.all([
+    const [keys, bought, vip] = await Promise.all([
       unlocked ? Promise.resolve(unlocked) : unlockedKeys(userId),
       db.select({ kind: userCosmetics.kind, key: userCosmetics.key }).from(userCosmetics).where(eq(userCosmetics.userId, userId)),
+      isVip(db, userId, now()),
     ]);
-    return new Set([...rewardIds([...keys.keys()]), ...bought.map((b) => cosmeticId(b.kind as EquippableKind, b.key))]);
+    return new Set([
+      ...rewardIds([...keys.keys()]),
+      ...bought.map((b) => cosmeticId(b.kind as EquippableKind, b.key)),
+      // Exclusivités VIP : possédées tant que le statut est actif.
+      ...(vip ? vipCosmeticIds() : []),
+    ]);
   }
 
   async function profileOf(userId: string) {

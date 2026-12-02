@@ -20,6 +20,8 @@ export interface OnlineRoutesDeps {
   now?: () => Date;
   /** Refuse (403) si les deux comptes ne sont pas amis. */
   requireFriend?: (userId: string, friendId: string) => Promise<void>;
+  /** Demande d'ami vers un compte (joueur croisé en ligne). */
+  addFriend?: (userId: string, targetId: string) => Promise<{ status: 'PENDING' | 'ACCEPTED' }>;
 }
 
 /** Extraits Apple autorisés (pas de proxy ouvert vers n'importe quelle adresse). */
@@ -100,11 +102,12 @@ export async function registerOnlineRoutes(app: FastifyInstance, deps: OnlineRou
 
   app.get('/api/online/status', async (req): Promise<OnlineStatus> => {
     const row = await requireUser(req);
-    const [next, size, cooldownMs, streak] = await Promise.all([
+    const [next, size, cooldownMs, streak, allowance] = await Promise.all([
       deps.engine.nextGameAt(row.user.id),
       deps.store.poolSize(),
       deps.engine.cooldownFor(row.user.id),
       deps.store.streak(row.user.id),
+      deps.engine.allowance(row.user.id),
     ]);
     return {
       nextGameAt: next?.toISOString() ?? null,
@@ -114,6 +117,7 @@ export async function registerOnlineRoutes(app: FastifyInstance, deps: OnlineRou
       cooldownMs,
       invitations: deps.engine.invitationsFor(row.user.id),
       streak,
+      ...allowance,
     };
   });
 
@@ -143,6 +147,22 @@ export async function registerOnlineRoutes(app: FastifyInstance, deps: OnlineRou
     const previewUrl = await deps.store.ownedPreview(row.user.id, trackId);
     if (!previewUrl) throw new DomainError('NOT_FOUND', 'Extrait indisponible.');
     return sendAudio(req, reply, previewUrl);
+  });
+
+  /**
+   * Ajouter en ami un joueur croisé en ligne (demande de Tim, 02/12/2026), depuis l'écran de fin :
+   * seulement s'il était dans une de mes parties des dernières 24 h (vérifié en base), sans
+   * jamais exposer son code ami.
+   */
+  app.post('/api/online/players/:userId/friend', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req) => {
+    const row = await requireUser(req);
+    if (req.headers['x-csrf-token'] !== row.session.csrfToken) throw new DomainError('FORBIDDEN', 'Requête refusée (protection CSRF).');
+    const { userId } = z.object({ userId: z.string().uuid() }).parse(req.params);
+    if (!deps.addFriend) throw new DomainError('NOT_FOUND', 'Joueur introuvable.');
+    if (userId === row.user.id || !(await deps.store.playedTogether(row.user.id, userId, new Date(now().getTime() - 86_400_000)))) {
+      throw new DomainError('NOT_FOUND', 'Joueur introuvable.');
+    }
+    return deps.addFriend(row.user.id, userId);
   });
 
   /** Photo d'un adversaire : seulement entre joueurs de la même partie en ligne. */

@@ -65,7 +65,7 @@ export function FriendProfilePage() {
             <FriendAvatar friend={profile.friend} size={80} />
             <div className="flex min-w-0 flex-col gap-1">
               <h1 className="truncate text-2xl font-semibold tracking-tight">
-                <StyledName nickname={profile.friend.nickname} effect={profile.friend.equipped.nameEffect} />
+                <StyledName nickname={profile.friend.nickname} effect={profile.friend.equipped.nameEffect} vip={profile.friend.equipped.vip} />
               </h1>
               <TitleTag titleKey={profile.friend.equipped.title} size="sm" />
               <p className="text-sm text-muted">{presenceLabel(profile.friend)}</p>

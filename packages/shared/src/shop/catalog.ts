@@ -37,6 +37,8 @@ interface VisualBase {
   forSale?: boolean;
   /** Caché : n'apparaît qu'à ceux qui le possèdent. */
   hidden?: boolean;
+  /** Réservé aux VIP (possédé tant que le statut est actif, demande de Tim du 02/12/2026). */
+  vip?: boolean;
   price?: Price;
 }
 
@@ -86,6 +88,7 @@ export const BANNERS: readonly BannerCosmetic[] = [
   banner({ key: 'on_air', label: 'À l’antenne', rarity: 'rare', preset: 'broadcast', colors: ['#1f0a0a', '#ef4444', '#fca5a5'], description: 'Le voyant rouge des podiums en ligne', forSale: false }),
   banner({ key: 'airwaves', label: 'Ondes', rarity: 'epic', preset: 'broadcast', colors: ['#06141b', '#2dd4bf', '#a78bfa'], description: 'Émission continue, pour les fidèles du mode en ligne', forSale: false }),
   banner({ key: 'card_wall', label: 'Mur de cartes', rarity: 'legendary', preset: 'cards', colors: ['#0b0716', '#fbbf24', '#ff4d6d', '#a78bfa'], description: 'Une collection entière qui s’envole', forSale: false }),
+  banner({ key: 'vip_diamond', label: 'Club Diamant', rarity: 'mythic', preset: 'galaxy', colors: ['#020b1a', '#22d3ee', '#e0f2fe', '#818cf8'], description: 'Éclats de diamant dans la nuit, réservée aux VIP', forSale: false, vip: true }),
 ];
 
 /** Contours de photo : autour de ta photo partout dans le jeu. */
@@ -105,6 +108,7 @@ export const FRAMES: readonly FrameCosmetic[] = [
   frame({ key: 'royal_flush', label: 'Quinte royale', rarity: 'legendary', preset: 'cards', colors: ['#fde68a', '#f59e0b', '#ff4d6d', '#fde68a'], description: 'Cinq cartes en orbite autour de toi' }),
   frame({ key: 'signal', label: 'Signal', rarity: 'rare', preset: 'signal', colors: ['#f472b6', '#a855f7'], description: 'Le signal des gagnants en ligne', forSale: false }),
   frame({ key: 'card_orbit', label: 'Orbite de cartes', rarity: 'epic', preset: 'cards', colors: ['#fbbf24', '#a78bfa', '#22d3ee', '#fbbf24'], description: 'Des cartes Classique qui tournent autour de toi', forSale: false }),
+  frame({ key: 'vip_diamond', label: 'Diamant VIP', rarity: 'mythic', preset: 'diamond', colors: ['#e0f2fe', '#67e8f9', '#a5b4fc'], description: 'Un diamant taillé autour de ta photo, réservé aux VIP', forSale: false, vip: true }),
 ];
 
 /** Animations de podium : jouées en plein écran quand tu es champion. */
@@ -121,6 +125,7 @@ export const PODIUMS: readonly PodiumCosmetic[] = [
   podium({ key: 'card_shower', label: 'Averse de cartes', rarity: 'rare', preset: 'cards', colors: ['#22d3ee', '#a78bfa', '#f472b6'], description: 'Des cartes tombent en se retournant' }),
   podium({ key: 'card_rain', label: 'Pluie de cartes', rarity: 'epic', preset: 'cards', colors: ['#a3acb9', '#22d3ee', '#a78bfa', '#f472b6', '#fbbf24'], description: 'Toutes les raretés tombent du ciel', forSale: false }),
   podium({ key: 'card_storm', label: 'Tempête de cartes', rarity: 'legendary', preset: 'cards', colors: ['#fbbf24', '#ff4d6d', '#f472b6', '#a78bfa', '#22d3ee'], description: 'Explosion de cartes Légende, faisceaux et paillettes', forSale: false }),
+  podium({ key: 'vip_diamond', label: 'Pluie de diamants', rarity: 'mythic', preset: 'supernova', colors: ['#ffffff', '#67e8f9', '#a5b4fc', '#e0f2fe'], description: 'Explosion d’éclats de diamant, réservée aux VIP', forSale: false, vip: true }),
 ];
 
 /** Emotes : s'ajoutent au bouton « Réagir » pendant les parties. */
@@ -142,4 +147,5 @@ export const SHOP_EMOTES: readonly EmoteCosmetic[] = [
   emote({ key: 'hot', label: 'Brûlant', rarity: 'rare', preset: 'shake', glyph: [0x1f525], description: 'Une carte Tube, ça chauffe', forSale: false }),
   emote({ key: 'medal', label: 'Médaille', rarity: 'rare', preset: 'bounce', glyph: [0x1f3c5], description: 'Collection complète', forSale: false }),
   emote({ key: 'twins', label: 'Jumeaux', rarity: 'rare', preset: 'bounce', glyph: [0x1f46f], description: 'Encore un doublon', forSale: false }),
+  emote({ key: 'vip_diamond', label: 'Diamant', rarity: 'mythic', preset: 'burst', glyph: [0x1f48e], description: 'Un diamant qui éclate en paillettes, réservé aux VIP', forSale: false, vip: true }),
 ];

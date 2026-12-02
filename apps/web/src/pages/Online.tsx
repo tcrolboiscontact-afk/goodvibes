@@ -12,13 +12,15 @@ import {
   type OnlineStreak,
   type VictoryMusic,
   STREAK_RULES,
+  VIP_RULES,
+  type OnlineBonusSponsor,
   type PublicPlayer,
 } from '@musicover/shared';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Avatar } from '../components/Avatar.js';
 import { ErrorBoundary } from '../components/ErrorBoundary.js';
-import { StyledName, TitleTag } from '../components/PlayerName.js';
+import { StyledName, TitleTag, VipBadge } from '../components/PlayerName.js';
 import { EmoteLayer } from '../components/emotes/EmoteLayer.js';
 import { EmotePicker } from '../components/emotes/EmotePicker.js';
 import { SiteHeader } from '../components/SiteHeader.js';
@@ -169,12 +171,19 @@ function OnlineLobby({
         <Card className="flex w-full flex-col items-center gap-1">
           <p className="text-sm text-muted">Prochaine partie dans</p>
           <p className="text-3xl font-black tabular-nums">{formatClock(wait)}</p>
-          <p className="text-sm text-muted">{hourly ? 'Une partie en ligne par heure.' : `Compte de test : ${(status?.cooldownMs ?? 0) >= 60_000 ? `${Math.round((status?.cooldownMs ?? 0) / 60_000)} min` : `${Math.round((status?.cooldownMs ?? 0) / 1000)} s`} entre deux parties.`}</p>
+          <p className="text-sm text-muted">{hourly ? (status?.vip ? `VIP : ${status.gamesPerHour} parties en ligne par heure.` : 'Une partie en ligne par heure.') : `Compte de test : ${(status?.cooldownMs ?? 0) >= 60_000 ? `${Math.round((status?.cooldownMs ?? 0) / 60_000)} min` : `${Math.round((status?.cooldownMs ?? 0) / 1000)} s`} entre deux parties.`}</p>
         </Card>
       ) : (
-        <Button type="button" onClick={onSearch} busy={connecting} disabled={!status?.poolReady} className="max-w-xs text-lg">
-          Rechercher une partie
-        </Button>
+        <div className="flex w-full flex-col items-center gap-2">
+          <Button type="button" onClick={onSearch} busy={connecting} disabled={!status?.poolReady} className="max-w-xs text-lg">
+            Rechercher une partie
+          </Button>
+          {status?.vip && status.gamesPerHour > 1 && (
+            <p className="flex items-center gap-1.5 text-sm text-muted">
+              <VipBadge /> VIP : encore {status.gamesLeft} partie{status.gamesLeft > 1 ? 's' : ''} sur {status.gamesPerHour} cette heure, avec manche bonus.
+            </p>
+          )}
+        </div>
       )}
       <Link to="/collection" className="font-medium text-accent underline">
         Voir ma collection
@@ -301,7 +310,15 @@ function GameScreen({
       {state.phase !== 'finished' && (
         <div className="flex items-center justify-between gap-3 text-sm">
           <span className="font-semibold">
-            {state.phase === 'lobby' ? 'Salle d’attente' : state.roundNumber > 0 ? `Morceau ${state.roundNumber} / ${state.totalRounds}` : 'C’est parti'}
+            {state.phase === 'lobby'
+              ? 'Salle d’attente'
+              : state.phase === 'bonus'
+                ? 'Manches bonus'
+                : state.roundNumber > state.mainRounds
+                  ? `Manche bonus ${state.roundNumber - state.mainRounds} / ${state.totalRounds - state.mainRounds}`
+                  : state.roundNumber > 0
+                    ? `Morceau ${state.roundNumber} / ${state.mainRounds}`
+                    : 'C’est parti'}
           </span>
           <div className="flex items-center gap-2">
             <button
@@ -325,11 +342,17 @@ function GameScreen({
           <p className="text-sm text-muted">{state.ranked ? 'Partie classée' : 'Partie en solo'}</p>
           <p className="text-3xl font-black">Premier extrait dans {Math.ceil(remaining / 1000)} s</p>
           <p className="text-muted">Le titre gagne la carte. L’artiste rapporte des Disques d’or.</p>
+          {state.bonusSponsors.length > 0 && (
+            <p className="flex items-center gap-1.5 text-sm font-semibold text-cyan-500">
+              <VipBadge /> {state.totalRounds - state.mainRounds} manche{state.totalRounds - state.mainRounds > 1 ? 's' : ''} bonus offerte{state.totalRounds - state.mainRounds > 1 ? 's' : ''} par les VIP à la fin
+            </p>
+          )}
         </Card>
       )}
       {state.phase === 'playing' && (
         <Playing key={state.roundNumber} state={state} me={me} remaining={remaining} audio={audio} onGuess={onGuess} />
       )}
+      {state.phase === 'bonus' && <BonusIntro sponsors={state.bonusSponsors} rounds={state.totalRounds - state.mainRounds} />}
       {state.phase === 'reveal' && state.reveal && <Reveal key={state.roundNumber} card={state.reveal} me={me} remaining={remaining} />}
       {state.phase === 'finished' && <Results state={state} me={me} myId={myId} onAgain={onAgain} />}
     </div>
@@ -355,7 +378,7 @@ function Players({ state, myId }: { state: OnlineRoomState; myId: string | undef
             )}
           </span>
           <span className={`w-full truncate ${p.userId === myId ? 'font-bold' : ''}`}>
-            <StyledName nickname={p.nickname} effect={p.nameEffect} />
+            <StyledName nickname={p.nickname} effect={p.nameEffect} vip={p.vip} />
           </span>
           {p.title && <TitleTag titleKey={p.title} />}
           {state.phase !== 'lobby' && <span className={`font-semibold tabular-nums ${p.banner ? '' : 'text-muted'}`}>{p.correct}</span>}
@@ -410,7 +433,7 @@ function InviteFriends({ state, me, onInvite }: { state: OnlineRoomState; me: On
           <li key={f.userId} className="flex items-center gap-3">
             <Avatar nickname={f.nickname} photoUrl={f.photoUrl} size={36} frame={f.equipped.frame} liteFrame />
             <span className="min-w-0 flex-1 truncate">
-              <StyledName nickname={f.nickname} effect={f.equipped.nameEffect} />
+              <StyledName nickname={f.nickname} effect={f.equipped.nameEffect} vip={f.equipped.vip} />
               <span className="block text-xs text-muted">{f.presence === 'online' ? 'En ligne' : f.presence === 'in_game' ? 'En partie' : 'Hors ligne'}</span>
             </span>
             <button
@@ -684,6 +707,7 @@ function Results({ state, me, myId, onAgain }: { state: OnlineRoomState; me: Onl
         <h1 className="text-3xl font-black">{won ? 'Victoire !' : 'Partie terminée'}</h1>
         <p className="text-muted">
           {me ? `${me.cards.length} / ${state.totalRounds} morceaux trouvés` : ''}
+          {state.totalRounds > state.mainRounds ? ` (dont ${state.totalRounds - state.mainRounds} bonus VIP)` : ''}
           {state.ranked ? '' : ' · partie en solo'}
         </p>
       </header>
@@ -705,7 +729,7 @@ function Results({ state, me, myId, onAgain }: { state: OnlineRoomState; me: Onl
                   )}
                   <span className="flex min-w-0 flex-col">
                     <span className="truncate font-medium">
-                      <StyledName nickname={r.nickname} effect={byId.get(r.userId)?.nameEffect} />
+                      <StyledName nickname={r.nickname} effect={byId.get(r.userId)?.nameEffect} vip={byId.get(r.userId)?.vip} />
                     </span>
                     {byId.get(r.userId)?.title && <TitleTag titleKey={byId.get(r.userId)?.title} />}
                   </span>
@@ -723,6 +747,7 @@ function Results({ state, me, myId, onAgain }: { state: OnlineRoomState; me: Onl
         </Card>
       )}
       <OnlineNewAchievements />
+      <PlayedWith state={state} myId={myId} />
       {me && me.cards.length > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="font-bold">Cartes gagnées</h2>
@@ -759,5 +784,97 @@ function Results({ state, me, myId, onAgain }: { state: OnlineRoomState; me: Onl
         </Button>
       </div>
     </div>
+  );
+}
+
+/**
+ * Animation avant les manches bonus (demande de Tim, 02/12/2026) : on voit les VIP qui les offrent
+ * à toute la salle (photo, pseudo, titre), avec les chances de haute rareté doublées.
+ */
+function BonusIntro({ sponsors, rounds }: { sponsors: OnlineBonusSponsor[]; rounds: number }) {
+  return (
+    <Card className="mc-vip-intro relative isolate flex flex-col items-center gap-5 overflow-hidden py-10 text-center">
+      <span aria-hidden className="mc-vip-intro-rays" />
+      <VipBadge size="md" />
+      <div className="flex flex-col gap-1">
+        <p className="text-xs font-bold tracking-widest text-cyan-400 uppercase">Offert par {sponsors.length > 1 ? 'les VIP' : 'un VIP'}</p>
+        <p className="text-3xl font-black">
+          {rounds} manche{rounds > 1 ? 's' : ''} bonus !
+        </p>
+        <p className="text-sm text-muted">Pour toute la salle. Chances de Tube, Classique et Légende multipliées par {VIP_RULES.bonusHighRarityBoost}. Hors classement.</p>
+      </div>
+      <ul className="flex flex-wrap justify-center gap-4">
+        {sponsors.map((v, i) => (
+          <li key={v.userId} className="mc-vip-sponsor flex w-36 flex-col items-center gap-2" style={{ '--i': i } as CSSProperties}>
+            <Avatar nickname={v.nickname} photoUrl={v.photoUrl} composition={[]} size={72} frame={v.frame} />
+            <span className="max-w-full truncate font-bold">
+              <StyledName nickname={v.nickname} effect={v.nameEffect} vip />
+            </span>
+            {v.title && <TitleTag titleKey={v.title} />}
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+/**
+ * Joueurs croisés dans la partie, avec « Ajouter en ami » (demande de Tim, 02/12/2026). Le serveur
+ * vérifie que vous avez bien joué ensemble ; aucun code ami n'est affiché.
+ */
+function PlayedWith({ state, myId }: { state: OnlineRoomState; myId: string | undefined }) {
+  const { data, refresh } = useFriends();
+  const [sent, setSent] = useState<Record<string, 'PENDING' | 'ACCEPTED' | 'error'>>({});
+  const others = state.players.filter((p) => p.userId !== myId);
+  if (others.length === 0) return null;
+  const friendIds = new Set((data?.friends ?? []).map((f) => f.userId));
+  const pendingIds = new Set((data?.outgoing ?? []).map((r) => r.userId));
+  const incomingIds = new Set((data?.incoming ?? []).map((r) => r.userId));
+  async function add(userId: string) {
+    try {
+      const res = await onlineApi.addPlayerFriend(userId);
+      setSent((m) => ({ ...m, [userId]: res.status }));
+      void refresh();
+    } catch {
+      setSent((m) => ({ ...m, [userId]: 'error' }));
+    }
+  }
+  return (
+    <Card className="flex flex-col gap-2">
+      <h2 className="font-bold">Joueurs de la partie</h2>
+      <ul className="flex flex-col gap-2">
+        {others.map((p) => {
+          const state = friendIds.has(p.userId) || sent[p.userId] === 'ACCEPTED' ? 'friend' : pendingIds.has(p.userId) || sent[p.userId] === 'PENDING' ? 'pending' : 'none';
+          return (
+            <li key={p.userId} className="flex items-center justify-between gap-3">
+              <span className="flex min-w-0 items-center gap-3">
+                <Avatar nickname={p.nickname} photoUrl={p.photoUrl} composition={p.composition} size={36} frame={p.frame} liteFrame />
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate font-medium">
+                    <StyledName nickname={p.nickname} effect={p.nameEffect} vip={p.vip} />
+                  </span>
+                  {p.title && <TitleTag titleKey={p.title} />}
+                </span>
+              </span>
+              {state === 'friend' ? (
+                <span className="flex shrink-0 items-center gap-1 text-sm text-muted">
+                  <CheckIcon className="size-4" /> Ami
+                </span>
+              ) : state === 'pending' ? (
+                <span className="shrink-0 text-sm text-muted">Demande envoyée</span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void add(p.userId)}
+                  className="shrink-0 rounded-full border border-line px-3 py-1.5 text-sm font-medium hover:bg-surface"
+                >
+                  {incomingIds.has(p.userId) ? 'Accepter en ami' : sent[p.userId] === 'error' ? 'Réessayer' : 'Ajouter en ami'}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
   );
 }

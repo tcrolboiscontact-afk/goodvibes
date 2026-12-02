@@ -144,3 +144,18 @@ champion avec ton compte (à la place de la musique de fête, sur l'appareil qui
 diffuse le son). Le serveur revérifie que la carte est toujours à toi
 (`user_profiles.victory_track_id`, migration 0013).
 
+
+## 10. Exclusivités VIP (02/12/2026)
+
+Un cosmétique par catégorie, marqué `vip: true` (ni en vente, ni récompense de succès). Il est possédé tant que le statut VIP est actif (voir docs/VIP.md).
+
+| Catégorie | Clé | Nom |
+|---|---|---|
+| Bannière | `vip_diamond` | Club Diamant (rendu galaxie, tons diamant) |
+| Contour | `vip_diamond` | Diamant VIP (rendu diamant) |
+| Podium | `vip_diamond` | Pluie de diamants (rendu supernova) |
+| Emote | `vip_diamond` | Diamant 💎 (rendu éclat) |
+| Titre | `vip_diamond` | VIP Diamant (mythique) |
+| Effet de pseudo | `diamond` | Diamant : reflet bleuté et éclats qui scintillent (`name-effects.css`) |
+
+Le titre « VIP » vendu en boutique depuis le 01/12 reste en vente : il n'est pas lié au statut.

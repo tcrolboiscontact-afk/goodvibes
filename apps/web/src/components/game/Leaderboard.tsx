@@ -96,7 +96,7 @@ export function Leaderboard({ entries, players, meId, deltas, variant = 'full', 
               className={`flex min-w-0 flex-1 ${big ? 'items-center gap-3' : 'flex-col items-start'} ${big ? (first ? 'text-2xl font-semibold' : medal ? 'text-xl' : 'text-lg') : 'text-sm'}`}
             >
               <span className="max-w-full truncate">
-                <StyledName nickname={p.nickname} effect={p.nameEffect} />
+                <StyledName nickname={p.nickname} effect={p.nameEffect} vip={p.vip} />
                 {p.status === 'LEFT' && <span className="text-xs text-muted"> (parti)</span>}
               </span>
               {variant !== 'compact' && <TitleTag titleKey={p.title} size={big ? 'sm' : 'xs'} />}

@@ -1,4 +1,4 @@
-import { StrictMode } from 'react';
+import { StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Route, Routes } from 'react-router';
 import './index.css';
@@ -9,6 +9,7 @@ import './name-effects.css';
 import { ErrorBoundary } from './components/ErrorBoundary.js';
 import { InvitationBanner } from './components/InvitationBanner.js';
 import { FriendsProvider } from './lib/friends.js';
+import { safeLazy } from './lib/safeLazy.js';
 import { setupInstallApp } from './lib/installApp.js';
 import { AccountPage } from './pages/Account.js';
 import { AddFriendPage } from './pages/AddFriend.js';
@@ -23,6 +24,8 @@ import { ProfilePage } from './pages/Profile.js';
 import { RoomHome } from './pages/RoomHome.js';
 import { RoomLayout } from './pages/RoomLayout.js';
 import { SignInPage } from './pages/SignIn.js';
+
+const AdminPage = safeLazy<object>(() => import('./pages/Admin.js').then((m) => ({ default: m.AdminPage })));
 
 setupInstallApp();
 
@@ -45,6 +48,15 @@ createRoot(root).render(
           <Route path="/amis/:id" element={<FriendProfilePage />} />
           <Route path="/amis/:id/collection/:key" element={<CollectionDetailPage />} />
           <Route path="/ami/:code" element={<AddFriendPage />} />
+          {/* Administration cachée (VIP) : aucun lien, réservée par le serveur. */}
+          <Route
+            path="/coulisses"
+            element={
+              <Suspense fallback={null}>
+                <AdminPage />
+              </Suspense>
+            }
+          />
           <Route path="/CGU" element={<TermsPage />} />
           <Route path="/confidentialites" element={<PrivacyPage />} />
           <Route path="/r/:code" element={<JoinPage />} />

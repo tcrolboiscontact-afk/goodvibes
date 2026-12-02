@@ -43,7 +43,7 @@ export function RevealPanel({ reveal, players, meId, variant = 'phone' }: Props)
               <Avatar nickname={owner.nickname} photoUrl={owner.photoUrl} composition={owner.composition} size={avatar} frame={owner.frame} />
             </span>
             <p className={`mc-fade-in font-semibold ${main ? 'text-5xl' : 'text-2xl'}`}>
-              {owner.id === meId ? 'Toi !' : <StyledName nickname={owner.nickname} effect={owner.nameEffect} />}
+              {owner.id === meId ? 'Toi !' : <StyledName nickname={owner.nickname} effect={owner.nameEffect} vip={owner.vip} />}
             </p>
           </>
         ) : (

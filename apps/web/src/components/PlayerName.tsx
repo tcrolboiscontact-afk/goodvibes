@@ -8,7 +8,40 @@ const CLIPPED = new Set(['gold', 'ember', 'holo', 'rainbow', 'frost', 'cosmic', 
  * Pseudo avec son effet équipé (compte Google, voir achievements.ts). Sans effet : texte brut.
  * Les animations sont coupées par prefers-reduced-motion (index.css).
  */
-export function StyledName({ nickname, effect }: { nickname: string; effect: string | null | undefined }) {
+/**
+ * Pseudo avec son effet équipé, et le logo diamant des VIP (demande de Tim, 02/12/2026). Le statut
+ * VIP vient toujours du serveur.
+ */
+export function StyledName({ nickname, effect, vip }: { nickname: string; effect: string | null | undefined; vip?: boolean }) {
+  if (!vip) return <NameBody nickname={nickname} effect={effect} />;
+  return (
+    <span className="mc-vip-name">
+      <NameBody nickname={nickname} effect={effect} />
+      <VipBadge />
+    </span>
+  );
+}
+
+/** Petit logo diamant des VIP, à côté du pseudo. */
+export function VipBadge({ size = 'sm' }: { size?: 'sm' | 'md' }) {
+  return (
+    <span className={`mc-vip-badge mc-vip-${size}`} title="VIP" role="img" aria-label="VIP">
+      <svg viewBox="0 0 24 24" aria-hidden>
+        <path d="M6.5 3h11l4.5 6-10 12L2 9z" fill="url(#mc-vip-g)" />
+        <path d="M2 9h20M8.5 3 12 9l3.5-6M12 21 8 9m4 12 4-12" fill="none" stroke="rgb(255 255 255 / 0.75)" strokeWidth="1.1" strokeLinejoin="round" />
+        <defs>
+          <linearGradient id="mc-vip-g" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#e0f2fe" />
+            <stop offset="0.45" stopColor="#22d3ee" />
+            <stop offset="1" stopColor="#6366f1" />
+          </linearGradient>
+        </defs>
+      </svg>
+    </span>
+  );
+}
+
+function NameBody({ nickname, effect }: { nickname: string; effect: string | null | undefined }) {
   const fx = findNameEffect(effect);
   if (!fx) return <>{nickname}</>;
   if (fx.key === 'wave') {
@@ -34,6 +67,19 @@ export function StyledName({ nickname, effect }: { nickname: string; effect: str
         <span className="mc-fx mc-fx-airwave mc-fx-clip">{nickname}</span>
         <span aria-hidden className="mc-fx-eq">
           {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+            <i key={i} style={{ '--i': i } as CSSProperties} />
+          ))}
+        </span>
+      </span>
+    );
+  }
+  if (fx.key === 'diamond') {
+    // VIP : diamant taillé, reflet qui passe et éclats qui scintillent autour.
+    return (
+      <span className="mc-fx-diamond-wrap">
+        <span className="mc-fx mc-fx-diamond mc-fx-clip">{nickname}</span>
+        <span aria-hidden className="mc-fx-glints">
+          {[0, 1, 2, 3].map((i) => (
             <i key={i} style={{ '--i': i } as CSSProperties} />
           ))}
         </span>

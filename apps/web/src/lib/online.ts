@@ -22,6 +22,8 @@ export const onlineApi = {
   friendCollection: (userId: string) => call<CollectionOverview>('GET', `/api/friends/${encodeURIComponent(userId)}/cards`),
   friendCollectionDetail: (userId: string, key: string) =>
     call<CollectionDetail>('GET', `/api/friends/${encodeURIComponent(userId)}/cards/collections/${encodeURIComponent(key)}`),
+  /** Demande d'ami à un joueur croisé dans une partie en ligne (vérifié par le serveur). */
+  addPlayerFriend: (userId: string) => call<{ status: 'PENDING' | 'ACCEPTED' }>('POST', `/api/online/players/${encodeURIComponent(userId)}/friend`),
   dismissInvitation: (id: string) => call<{ ok: true }>('POST', `/api/online/invitations/${id}/dismiss`),
 };
 

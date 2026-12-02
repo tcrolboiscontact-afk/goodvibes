@@ -290,8 +290,29 @@ export const userProfiles = pgTable('user_profiles', {
    * quand le joueur gagne (podium en ligne, champion entre amis). Revérifiée à chaque usage.
    */
   victoryTrackId: varchar('victory_track_id', { length: 40 }),
+  /**
+   * Statut VIP (demande de Tim, 02/12/2026) : actif si `vip_since` est renseigné et `vip_until`
+   * vide ou à venir. Source : 'admin' (donné par un administrateur) ou 'stripe' (abonnement, plus tard).
+   */
+  vipSince: timestamp('vip_since', { withTimezone: true }),
+  vipUntil: timestamp('vip_until', { withTimezone: true }),
+  vipSource: varchar('vip_source', { length: 10 }).$type<'admin' | 'stripe'>(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Journal des commandes d'administration (VIP donné ou retiré), jamais purgé automatiquement. */
+export const adminActions = pgTable(
+  'admin_actions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    adminUserId: uuid('admin_user_id').references(() => users.id, { onDelete: 'set null' }),
+    targetUserId: uuid('target_user_id').references(() => users.id, { onDelete: 'set null' }),
+    action: varchar('action', { length: 20 }).notNull(),
+    detail: jsonb('detail').$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('admin_actions_target_idx').on(t.targetUserId)],
+);
 
 /** Sessions de compte (cookie httpOnly). Seul le hash du jeton est stocké. */
 export const userSessions = pgTable(
@@ -620,6 +641,7 @@ export const schema = {
   onlineParticipations,
   onlinePoolBuilds,
   pushSubscriptions,
+  adminActions,
 };
 export type UserRow = typeof users.$inferSelect;
 export type FriendshipRow = typeof friendships.$inferSelect;

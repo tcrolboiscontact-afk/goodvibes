@@ -22,6 +22,7 @@ import { players, roomEvents, rooms, userAchievements, userCosmetics } from '../
 import type { Db } from '../db/types.js';
 import { roomChannel, type SocketServer } from './socketServer.js';
 import { isCreator } from '../accounts/creators.js';
+import { isVip } from '../accounts/vip.js';
 
 /**
  * Emotes en direct (demande de Tim, 01/12/2026).
@@ -58,6 +59,8 @@ export async function ownedEmoteKeys(db: Db, userId: string): Promise<Set<string
     db.select({ key: userAchievements.achievementKey }).from(userAchievements).where(eq(userAchievements.userId, userId)),
   ]);
   for (const b of bought) keys.add(b.key);
+  // Emote exclusive VIP (tant que le statut est actif).
+  if (await isVip(db, userId)) for (const e of SHOP_EMOTES) if (e.vip) keys.add(e.key);
   const prefix = cosmeticId('emote', '');
   for (const id of rewardIds(unlocked.map((u) => u.key))) if (id.startsWith(prefix)) keys.add(id.slice(prefix.length));
   return keys;
