@@ -122,6 +122,7 @@ export function createFriendService(
       incoming: rels.filter((r) => r.status === 'PENDING' && r.addresseeId === userId).map(request).filter((x) => !!x),
       outgoing: rels.filter((r) => r.status === 'PENDING' && r.requesterId === userId).map(request).filter((x) => !!x),
       invitations: invites.map((i) => ({ id: i.id, roomCode: i.code, fromNickname: i.from, createdAt: i.createdAt.toISOString() })),
+      onlineInvitations: [],
     };
   }
 
@@ -248,6 +249,7 @@ export function createFriendService(
     dropRequest,
     remove,
     areFriends,
+    requireFriend,
     profile,
     photo,
     invite,

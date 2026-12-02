@@ -9,7 +9,7 @@ import {
   type CollectionSummary,
   type OwnedCard,
 } from '@musicover/shared';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { SiteHeader } from '../components/SiteHeader.js';
 import { CurrencyIcon } from '../components/cosmetics/Currency.js';
@@ -17,7 +17,9 @@ import { SilhouetteCard, TrackCard } from '../components/online/TrackCard.js';
 import { Card, Notice, Screen, Tabs } from '../components/ui.js';
 import { useAccount } from '../lib/account.js';
 import { errorMessage } from '../lib/api.js';
+import { cardPreview, useCardPreview } from '../lib/cardPreview.js';
 import { onlineApi } from '../lib/online.js';
+import { PauseIcon, PlayIcon } from '../components/game/icons.js';
 
 const KIND_LABEL: Record<CollectionKind, string> = { theme: 'Thèmes', artist: 'Artistes', album: 'Albums', genre: 'Genres' };
 const PAGE = 24;
@@ -161,15 +163,34 @@ function CardsTab({ cards }: { cards: OwnedCard[] }) {
 }
 
 function CardModal({ card, onClose }: { card: OwnedCard; onClose: () => void }) {
+  const preview = useCardPreview();
+  const mine = preview.trackId === card.trackId;
+  const playing = mine && preview.status === 'playing';
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+    // Ouverture au toucher : l'extrait démarre tout de suite.
+    cardPreview.toggle(card.trackId);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      cardPreview.stop();
+    };
+  }, [card.trackId, onClose]);
   return (
-    <div role="dialog" aria-modal="true" aria-label={card.title} className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-6 backdrop-blur-sm" onClick={onClose}>
+    <div role="dialog" aria-modal="true" aria-label={card.title} className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-6 backdrop-blur-sm" onClick={onClose}>
       <div className="flex flex-col items-center gap-4" onClick={(e) => e.stopPropagation()}>
         <TrackCard card={card} count={card.count} size="lg" animated reveal />
+        <button
+          type="button"
+          onClick={() => cardPreview.toggle(card.trackId)}
+          className="flex min-h-12 items-center gap-2 rounded-full px-6 font-semibold text-black shadow-lg"
+          style={{ background: CARD_RARITY_DEFS[card.rarity].color }}
+          aria-label={playing ? 'Mettre en pause' : 'Écouter l’extrait'}
+        >
+          {playing ? <PauseIcon className="size-5" /> : <PlayIcon className="size-5" />}
+          {playing ? 'Pause' : mine && preview.status === 'loading' ? 'Chargement…' : 'Écouter l’extrait'}
+        </button>
+        {mine && preview.status === 'error' && <p className="text-sm text-white/80">Extrait indisponible pour le moment.</p>}
         <p className="text-sm text-white/70">Découverte le {new Date(card.firstFoundAt).toLocaleDateString('fr-FR')}</p>
         {card.appleMusicUrl && (
           <a href={card.appleMusicUrl} target="_blank" rel="noreferrer" className="text-sm text-white underline">
@@ -184,15 +205,71 @@ function CardModal({ card, onClose }: { card: OwnedCard; onClose: () => void }) 
   );
 }
 
-function Progress({ owned, total }: { owned: number; total: number }) {
-  const pct = total > 0 ? Math.floor((owned / total) * 100) : 0;
+/** Couleur stable tirée de la clé (collection sans pochette, ex. démonstration). */
+function hueGradient(seed: string): string {
+  let h = 0;
+  for (const ch of seed) h = (h * 31 + (ch.codePointAt(0) ?? 0)) % 360;
+  return `linear-gradient(135deg, hsl(${h} 70% 50%), hsl(${(h + 60) % 360} 70% 28%))`;
+}
+
+/** Pochettes de la collection en mosaïque (ou photo de l'artiste). */
+function CollectionArt({ c, size }: { c: CollectionSummary; size: 'tile' | 'hero' }) {
+  const urls = c.coverUrls;
+  const round = c.kind === 'artist' && !!c.artistPictureUrl;
+  const cls = size === 'hero' ? 'size-32 md:size-40' : 'size-20';
   return (
-    <div className="flex items-center gap-2">
-      <div className="h-2 flex-1 overflow-hidden rounded-full bg-line">
-        <div className="h-full origin-left rounded-full bg-accent" style={{ transform: `scaleX(${pct / 100})` }} />
-      </div>
-      <span className="w-10 text-right text-xs font-semibold tabular-nums">{pct} %</span>
-    </div>
+    <span className={`gv-coll-art ${cls} ${round ? 'rounded-full' : 'rounded-2xl'}`} data-kind={c.kind}>
+      {round ? (
+        <img src={c.artistPictureUrl!} alt="" loading="lazy" />
+      ) : urls.length >= 4 ? (
+        <span className="grid h-full w-full grid-cols-2 grid-rows-2">
+          {urls.slice(0, 4).map((u) => (
+            <img key={u} src={u} alt="" loading="lazy" />
+          ))}
+        </span>
+      ) : urls.length > 0 ? (
+        <img src={urls[0]} alt="" loading="lazy" />
+      ) : (
+        <span className="flex h-full w-full items-center justify-center text-3xl font-black text-white/70" style={{ background: hueGradient(c.key) }}>
+          {c.name.slice(0, 1).toUpperCase()}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** Répartition des raretés de la collection (barre empilée). */
+function RarityBar({ counts, total }: { counts: CollectionSummary['rarityCounts']; total: number }) {
+  return (
+    <span className="flex h-1.5 w-full overflow-hidden rounded-full bg-line" aria-hidden>
+      {CARD_RARITIES.map((r) =>
+        counts[r] ? <span key={r} style={{ width: `${(counts[r]! / total) * 100}%`, background: CARD_RARITY_DEFS[r].color }} /> : null,
+      )}
+    </span>
+  );
+}
+
+function Ring({ owned, total, size = 44 }: { owned: number; total: number; size?: number }) {
+  const pct = total > 0 ? owned / total : 0;
+  const r = size / 2 - 4;
+  const c = 2 * Math.PI * r;
+  return (
+    <span className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="-rotate-90" aria-hidden>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--color-line)" strokeWidth="4" />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={pct >= 1 ? '#fbbf24' : 'var(--color-accent)'}
+          strokeWidth="4"
+          strokeLinecap="round"
+          strokeDasharray={`${c * pct} ${c}`}
+        />
+      </svg>
+      <span className="absolute text-[11px] font-black tabular-nums">{Math.floor(pct * 100)}%</span>
+    </span>
   );
 }
 
@@ -225,19 +302,23 @@ function CollectionsTab({ collections }: { collections: CollectionSummary[] }) {
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {list.slice(0, limit).map((c) => (
-            <li key={c.key}>
-              <Link to={`/collection/${encodeURIComponent(c.key)}`} className="flex items-center gap-3 rounded-2xl border border-line bg-surface/80 p-3 hover:border-accent">
-                <span className="size-14 shrink-0 overflow-hidden rounded-xl bg-line">
-                  {c.coverUrl ? <img src={c.coverUrl} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-xl font-black text-muted">?</span>}
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="truncate font-semibold">{c.name}</span>
-                  <span className="truncate text-xs text-muted">
-                    {c.subtitle ?? KIND_LABEL[c.kind].slice(0, -1)} · {c.owned}/{c.total}
-                    {c.completed ? ' · Complétée' : ''}
+            <li key={c.key} className="min-w-0">
+              <Link
+                to={`/collection/${encodeURIComponent(c.key)}`}
+                className={`gv-coll-tile ${c.completed ? 'gv-coll-done' : ''}`}
+                style={{ '--gv-bg': c.coverUrls[0] || c.artistPictureUrl ? `url("${c.artistPictureUrl ?? c.coverUrls[0]}")` : 'none' } as CSSProperties}
+              >
+                <CollectionArt c={c} size="tile" />
+                <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <span className="text-[10px] font-bold tracking-widest text-white/60 uppercase">{KIND_LABEL[c.kind].slice(0, -1)}</span>
+                  <span className="truncate text-base leading-tight font-bold">{c.name}</span>
+                  <span className="truncate text-xs text-white/60">
+                    {c.subtitle ? `${c.subtitle} · ` : ''}
+                    {c.owned}/{c.total} cartes{c.completed ? ' · Complétée' : ''}
                   </span>
-                  <Progress owned={c.owned} total={c.total} />
+                  <RarityBar counts={c.rarityCounts} total={c.total} />
                 </span>
+                <Ring owned={c.owned} total={c.total} />
               </Link>
             </li>
           ))}
@@ -275,25 +356,44 @@ export function CollectionDetailPage() {
       {error && <Notice tone="error">{error}</Notice>}
       {data && (
         <>
-          <header className="flex flex-col gap-2">
-            <p className="text-sm font-semibold text-accent">{KIND_LABEL[data.kind].slice(0, -1)}</p>
-            <h1 className="text-3xl font-black tracking-tight">{data.name}</h1>
-            {data.subtitle && <p className="text-muted">{data.subtitle}</p>}
-            <div className="max-w-md">
-              <Progress owned={data.owned} total={data.total} />
+          <header
+            className={`gv-coll-hero ${data.completed ? 'gv-coll-done' : ''}`}
+            style={{ '--gv-bg': data.coverUrls[0] || data.artistPictureUrl ? `url("${data.artistPictureUrl ?? data.coverUrls[0]}")` : 'none' } as CSSProperties}
+          >
+            <CollectionArt c={data} size="hero" />
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <p className="text-xs font-bold tracking-widest text-white/70 uppercase">{KIND_LABEL[data.kind].slice(0, -1)}</p>
+              <h1 className="text-3xl font-black tracking-tight md:text-4xl">{data.name}</h1>
+              {data.subtitle && <p className="text-white/70">{data.subtitle}</p>}
+              <div className="flex max-w-md items-center gap-3">
+                <Ring owned={data.owned} total={data.total} size={52} />
+                <div className="flex flex-1 flex-col gap-1.5">
+                  <span className="text-sm font-semibold">
+                    {data.owned} / {data.total} cartes
+                  </span>
+                  <RarityBar counts={data.rarityCounts} total={data.total} />
+                </div>
+              </div>
+              <ul className="flex flex-wrap gap-1.5 text-xs">
+                {CARD_RARITIES.filter((r) => data.rarityCounts[r]).map((r) => (
+                  <li key={r} className="rounded-full px-2 py-0.5 font-bold" style={{ background: `color-mix(in srgb, ${CARD_RARITY_DEFS[r].color} 22%, transparent)`, color: CARD_RARITY_DEFS[r].color }}>
+                    {data.rarityCounts[r]} {CARD_RARITY_DEFS[r].label}
+                  </li>
+                ))}
+              </ul>
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-white/80">
+                {data.completed ? 'Complétée ! Récompense reçue :' : 'Récompense à la complétion :'}
+                <span className="flex items-center gap-1 font-semibold text-white">
+                  {data.reward.gold} <CurrencyIcon currency="gold" size={14} />
+                  {data.reward.diamond > 0 && (
+                    <>
+                      {' '}
+                      {data.reward.diamond} <CurrencyIcon currency="diamond" size={14} />
+                    </>
+                  )}
+                </span>
+              </p>
             </div>
-            <p className="flex items-center gap-2 text-sm text-muted">
-              {data.completed ? 'Complétée ! Récompense reçue :' : 'Récompense à la complétion :'}
-              <span className="flex items-center gap-1 font-semibold text-fg">
-                {data.reward.gold} <CurrencyIcon currency="gold" size={14} />
-                {data.reward.diamond > 0 && (
-                  <>
-                    {' '}
-                    {data.reward.diamond} <CurrencyIcon currency="diamond" size={14} />
-                  </>
-                )}
-              </span>
-            </p>
           </header>
           <div className="gv-grid">
             {data.cards.map((c) =>

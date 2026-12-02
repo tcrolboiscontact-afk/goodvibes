@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { onlineTracks } from '../src/db/schema.js';
 import { buildCollections } from '../src/online/collections.js';
-import { createPoolBuilder, dedupeKey, poolNeedsBuild, seedDemoPool } from '../src/online/poolBuilder.js';
+import { createPoolBuilder, dedupeKey, poolNeedsBuild, recomputeRaritiesIn, sameArtist, seedDemoPool } from '../src/online/poolBuilder.js';
 import { createTestDb } from './helpers.js';
 
 const song = (id: number, title: string, artist: string, extra: Record<string, unknown> = {}) => ({
@@ -42,7 +42,8 @@ function fakeFetch(calls: string[]): typeof fetch {
     }
     if (url.includes('api.deezer.com')) {
       const q = new URL(url).searchParams.get('q') ?? '';
-      return json({ data: [{ title: q.includes('Flowers') ? 'Flowers' : 'x', rank: q.includes('Flowers') ? 960_000 : 300_000 }] });
+      const artist = q.includes('Miley') ? 'Miley Cyrus' : 'The Weeknd';
+      return json({ data: [{ title: q.includes('Flowers') ? 'Flowers' : 'x', rank: q.includes('Flowers') ? 960_000 : 300_000, artist: { id: 77, name: artist } }] });
     }
     return new Response('{}', { status: 404 });
   }) as typeof fetch;
@@ -61,12 +62,12 @@ describe('catalogue du mode en ligne', () => {
     });
     const res = await builder.build();
     const rows = await db.select().from(onlineTracks);
-    // Blinding Lights (chart) et sa version « Radio Edit » ne font qu'un ; « Sans extrait » et « Autre » écartés.
-    expect(rows.map((r) => r.title).sort()).toEqual(['Blinding Lights', 'Flowers', 'Save Your Tears']);
+    // Blinding Lights (artiste) et sa version du classement ne font qu'un ; « Sans extrait » et « Autre » écartés.
+    expect(rows.map((r) => r.title).sort()).toEqual(['Blinding Lights (Radio Edit)', 'Flowers', 'Save Your Tears']);
     expect(res.added).toBe(3);
     const flowers = rows.find((r) => r.title === 'Flowers')!;
-    expect(flowers).toMatchObject({ rarity: 'legende', deezerRank: 960_000, releaseYear: 2019, genre: 'Pop' });
-    expect(rows.find((r) => r.title === 'Blinding Lights')!.sources.sort()).toEqual(['artist:the weeknd', 'chart:fr']);
+    expect(flowers).toMatchObject({ rarity: 'hit', deezerRank: 960_000, releaseYear: 2019, genre: 'Pop' });
+    expect(rows.find((r) => r.title.startsWith('Blinding Lights'))!.sources.sort()).toEqual(['artist:the weeknd', 'chart:fr']);
     // Relancer ne redemande pas Deezer pour les morceaux déjà notés.
     calls.length = 0;
     await builder.build();
@@ -85,6 +86,57 @@ describe('catalogue du mode en ligne', () => {
     const [stromae] = await db.select().from(onlineTracks).where(eq(onlineTracks.title, 'Papaoutai'));
     expect(stromae?.previewUrl).toBeNull();
     await close();
+  });
+
+  it('Deezer saturé : rien n’est noté 0, la notation reprend plus tard', async () => {
+    const { db, close } = await createTestDb();
+    let quota = true;
+    const base = fakeFetch([]);
+    const fetchQuota = (async (input: string | URL) => {
+      if (quota && String(input).includes('api.deezer.com')) return new Response(JSON.stringify({ error: { type: 'Exception', message: 'Quota limit exceeded', code: 4 } }), { status: 200 });
+      return base(input);
+    }) as typeof fetch;
+    const builder = createPoolBuilder(db, {
+      fetch: fetchQuota,
+      sleep: async () => undefined,
+      appleIntervalMs: 0,
+      deezerIntervalMs: 0,
+      sources: { countries: ['fr'], artists: [], themes: [], extras: [] },
+    });
+    await builder.build();
+    let rows = await db.select().from(onlineTracks);
+    expect(rows.every((r) => r.deezerRank === null)).toBe(true);
+    expect(await poolNeedsBuild(db, new Date())).toBe(true);
+    quota = false;
+    await builder.build();
+    rows = await db.select().from(onlineTracks);
+    expect(rows.every((r) => (r.deezerRank ?? 0) > 0)).toBe(true);
+    expect(rows.find((r) => r.title === 'Flowers')!.deezerArtistId).toBe('77');
+    expect(await poolNeedsBuild(db, new Date())).toBe(false);
+    await close();
+  });
+
+  it('raretés réparties selon la popularité du catalogue (pas toutes « Face B »)', async () => {
+    const { db, close } = await createTestDb();
+    await db.insert(onlineTracks).values(
+      Array.from({ length: 200 }, (_, i) => ({ id: `r${i}`, title: `T${i}`, artist: `A${i}`, deezerRank: 400_000 + i * 1000, rarity: 'faceb' })),
+    );
+    await recomputeRaritiesIn(db);
+    const rows = await db.select().from(onlineTracks);
+    const count = (r: string) => rows.filter((x) => x.rarity === r).length;
+    expect(count('legende')).toBe(6);
+    expect(count('classique')).toBe(12);
+    expect(count('tube')).toBe(22);
+    expect(count('faceb')).toBeLessThan(100);
+    // Le plus écouté est Légende.
+    expect(rows.find((r) => r.id === 'r199')!.rarity).toBe('legende');
+    await close();
+  });
+
+  it('artiste recherché : mot entier (Jul n’est pas Julien Doré)', () => {
+    expect(sameArtist('JuL', 'Jul')).toBe(true);
+    expect(sameArtist('Julien Doré', 'Jul')).toBe(false);
+    expect(sameArtist('Damso & Hamza', 'Damso')).toBe(true);
   });
 
   it('clé de doublon', () => {

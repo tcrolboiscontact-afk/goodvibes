@@ -56,6 +56,7 @@ export function toCardView(t: OnlineTrackRow): CardView {
     rarity: isCardRarity(t.rarity) ? t.rarity : CARD_RARITIES[0],
     popularity: t.deezerRank && t.deezerRank > 0 ? t.deezerRank : null,
     appleMusicUrl: t.appleMusicUrl,
+    artistFans: t.artistFans !== null && t.artistFans >= 0 ? t.artistFans : null,
   };
 }
 

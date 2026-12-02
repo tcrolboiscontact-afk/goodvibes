@@ -82,6 +82,20 @@ function close(guess: string, expected: string): boolean {
 
 export type GuessMatch = 'title' | 'artist' | null;
 
+/** Le titre seul débloque la carte (demande de Tim, 02/12/2026). */
+export function matchTitle(guess: string, title: string): boolean {
+  const g = normalizeText(guess);
+  if (g.length < 1) return false;
+  for (const t of new Set([simplifyTitle(title), normalizeText(title)])) if (close(g, t)) return true;
+  return false;
+}
+
+export function matchArtist(guess: string, artist: string): boolean {
+  const g = normalizeText(guess);
+  if (g.length < 2) return false;
+  return artistVariants(artist).some((a) => close(g, a));
+}
+
 /** Compare une proposition au morceau. Le titre l'emporte si les deux correspondent. */
 export function matchGuess(guess: string, track: { title: string; artist: string }): GuessMatch {
   const g = normalizeText(guess);

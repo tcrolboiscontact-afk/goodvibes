@@ -21,6 +21,12 @@ export const ONLINE_RULES = {
   revealMs: 8_000,
   /** Une partie par heure, comptée depuis le début de la dernière. */
   cooldownMs: 3_600_000,
+  /** Compte de test (code ami de Tim, demande du 02/12/2026) : 30 s entre deux parties. */
+  testerCooldownMs: 30_000,
+  /** PROPOSITION : une invitation d'ami garde la salle ouverte au moins 30 s de plus… */
+  inviteExtensionMs: 30_000,
+  /** … sans dépasser 2 minutes d'attente au total. */
+  lobbyMaxMs: 120_000,
   /** Essais par morceau (anti-force brute). */
   maxGuessesPerRound: 25,
   guessMaxLength: 80,

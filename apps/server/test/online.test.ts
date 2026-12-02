@@ -1,4 +1,4 @@
-import type { OnlineMyState, OnlineRoomState } from '@musicover/shared';
+import { NO_COSMETICS, type OnlineMyState, type OnlineRoomState } from '@musicover/shared';
 import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { AddressInfo } from 'node:net';
@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createAccountService } from '../src/accounts/accountService.js';
 import { readWallet } from '../src/accounts/wallet.js';
 import { buildApp, type BuiltApp } from '../src/app.js';
-import { onlineParticipations, onlineTracks, userCards, walletTransactions } from '../src/db/schema.js';
+import { onlineParticipations, onlineTracks, pushSubscriptions, userCards, users, walletTransactions } from '../src/db/schema.js';
 import type { Db } from '../src/db/types.js';
 import type { OnlineUser } from '../src/online/onlineEngine.js';
 import { parseRange } from '../src/online/onlineRoutes.js';
@@ -20,6 +20,7 @@ let app: FastifyInstance;
 let clock = new Date('2026-12-02T10:00:00Z');
 const states = new Map<string, OnlineRoomState>();
 const mine = new Map<string, OnlineMyState>();
+const pushed: Array<{ endpoint: string; payload: { title: string; body: string; url: string } }> = [];
 
 /** 12 morceaux : 4 de « Artiste A » (collection), les autres d'artistes différents. */
 const TRACKS = Array.from({ length: 12 }, (_, i) => ({
@@ -31,6 +32,7 @@ const TRACKS = Array.from({ length: 12 }, (_, i) => ({
   albumId: `al${i}`,
   previewUrl: `https://audio-ssl.itunes.apple.com/preview/${i}.m4a`,
   deezerRank: 500_000,
+  artistFans: i === 4 ? 20_000_000 : null,
   rarity: 'single',
 }));
 
@@ -43,7 +45,7 @@ async function makeUser(n: number): Promise<OnlineUser & { session: string }> {
   const accounts = createAccountService(db);
   const u = await accounts.upsertFromGoogle({ sub: `sub-${n}`, email: null, name: `Joueur${n}` });
   const s = await accounts.createSession(u.id);
-  return { userId: u.id, nickname: `Joueur${n}`, photoUrl: null, composition: [], session: s.token };
+  return { userId: u.id, nickname: `Joueur${n}`, photoUrl: null, composition: [], ...NO_COSMETICS, tester: false, session: s.token };
 }
 
 const tick = async (ms: number) => {
@@ -55,6 +57,7 @@ beforeEach(async () => {
   clock = new Date('2026-12-02T10:00:00Z');
   states.clear();
   mine.clear();
+  pushed.length = 0;
   const t = await createTestDb();
   db = t.db;
   closeDb = t.close;
@@ -64,6 +67,10 @@ beforeEach(async () => {
     now: () => clock,
     randomInt: (n) => r++ % n,
     onlineFetchAudio: async () => ({ body: Buffer.from('0123456789'), contentType: 'audio/mp4' }),
+    pushSender: async (sub, payload) => {
+      pushed.push({ endpoint: sub.endpoint, payload: JSON.parse(payload) as { title: string; body: string; url: string } });
+      return 201;
+    },
   });
   app = built.app;
   await app.ready();
@@ -164,8 +171,9 @@ describe('mode en ligne : partie', () => {
     const wrong = await built.online.engine.guess(a.userId, 'rien à voir');
     expect(wrong).toMatchObject({ ok: true, correct: false });
     const trackId = await findCurrent(a.userId);
-    const again = await built.online.engine.guess(a.userId, 'peu importe');
-    expect(again.ok).toBe(false);
+    // Après le titre, on peut encore tenter l'artiste, mais pas regagner la carte.
+    const again = await built.online.engine.guess(a.userId, TRACKS.find((t) => t.id === trackId)!.title);
+    expect(again).toMatchObject({ ok: true, correct: false });
     const cards = await db.select().from(userCards).where(eq(userCards.userId, a.userId));
     expect(cards.map((c) => c.trackId)).toEqual([trackId]);
     await built.online.engine.leave(a.userId);
@@ -189,8 +197,8 @@ describe('mode en ligne : partie', () => {
   it('écourte l’écoute quand tout le monde a trouvé', async () => {
     const { a, b } = await startDuo();
     const first = await findCurrent(a.userId);
-    const res = await built.online.engine.guess(b.userId, TRACKS.find((t) => t.id === first)!.artist);
-    expect(res).toMatchObject({ ok: true, correct: true, by: 'artist' });
+    const res = await built.online.engine.guess(b.userId, TRACKS.find((t) => t.id === first)!.title);
+    expect(res).toMatchObject({ ok: true, correct: true, by: 'title' });
     await tick(1_600);
     expect(stateOf(a.userId)!.state.phase).toBe('reveal');
   });
@@ -364,5 +372,183 @@ describe('mode en ligne : temps réel', () => {
     expect(built.online.engine.isPlaying(a.userId)).toBe(false);
     anon.disconnect();
     second.disconnect();
+  });
+});
+
+describe('mode en ligne : retours du 02/12 (titre seul, artiste, testeur, tirage)', () => {
+  async function startSolo(tester = false) {
+    await seed();
+    const a = await makeUser(1);
+    if (tester) await db.update(users).set({ friendCode: '7E095153' }).where(eq(users.id, a.userId));
+    a.tester = tester;
+    await built.online.engine.search(a);
+    await tick(30_000);
+    await tick(5_000);
+    return a;
+  }
+
+  function currentTrack(userId: string) {
+    // Les tests lisent le morceau via le compte testeur seulement ; ici on le retrouve par élimination.
+    return built.online.engine.stateFor(userId)!;
+  }
+
+  it('l’artiste ne débloque pas la carte mais rapporte un bonus de Disques d’or, une fois', async () => {
+    const a = await startSolo(true);
+    const peek = currentTrack(a.userId).me.peek!;
+    const track = TRACKS.find((t) => t.title === peek.title)!;
+    const res = await built.online.engine.guess(a.userId, track.artist);
+    expect(res).toMatchObject({ ok: true, correct: false });
+    const gold = (res as { artist: { gold: number } | null }).artist?.gold ?? 0;
+    expect(gold).toBeGreaterThanOrEqual(2);
+    expect(gold).toBeLessThanOrEqual(15);
+    const again = await built.online.engine.guess(a.userId, track.artist);
+    expect(again).toMatchObject({ ok: true, correct: false, artist: null });
+    expect(await db.select().from(userCards).where(eq(userCards.userId, a.userId))).toHaveLength(0);
+    expect((await readWallet(db, a.userId)).gold).toBe(gold);
+    // Le titre débloque ensuite la carte.
+    expect(await built.online.engine.guess(a.userId, track.title)).toMatchObject({ ok: true, correct: true, by: 'title' });
+    expect(currentTrack(a.userId).me).toMatchObject({ artistGold: gold, artistFound: { gold } });
+  });
+
+  it('artiste très connu : petit bonus ; inconnu : bonus moyen', async () => {
+    const { artistBonusGold } = await import('@musicover/shared');
+    expect(artistBonusGold(20_000_000)).toBe(2);
+    expect(artistBonusGold(10_000)).toBe(15);
+    expect(artistBonusGold(null)).toBeGreaterThan(2);
+  });
+
+  it('compte de test : morceau visible et 30 s entre deux parties ; les autres ne voient rien', async () => {
+    const a = await startSolo(true);
+    const me = currentTrack(a.userId).me;
+    expect(me.peek).not.toBeNull();
+    expect(TRACKS.map((t) => t.title)).toContain(me.peek!.title);
+    await built.online.engine.leave(a.userId);
+    clock = new Date(clock.getTime() + 20_000);
+    await expect(built.online.engine.search(a)).rejects.toMatchObject({ code: 'ONLINE_COOLDOWN' });
+    clock = new Date(clock.getTime() + 10_000);
+    await expect(built.online.engine.search(a)).resolves.toBeUndefined();
+    const status = await app.inject({ method: 'GET', url: '/api/online/status', cookies: { mc_session: a.session } });
+    expect(status.json()).toMatchObject({ cooldownMs: 30_000 });
+
+    const b = await makeUser(2);
+    await built.online.engine.search(b);
+    await tick(30_000);
+    await tick(5_000);
+    expect(currentTrack(b.userId).me.peek).toBeNull();
+  });
+
+  it('tirage : au moins un Tube ou plus et deux Single/Hit, sans doublon', async () => {
+    const rarities = ['faceb', 'faceb', 'faceb', 'faceb', 'single', 'single', 'hit', 'hit', 'tube', 'classique', 'legende', 'faceb'];
+    await db.insert(onlineTracks).values(
+      Array.from({ length: 60 }, (_, i) => ({
+        id: `d${i}`,
+        title: `Titre ${i}`,
+        artist: `Artiste ${i}`,
+        previewUrl: `https://audio-ssl.itunes.apple.com/p/${i}.m4a`,
+        rarity: rarities[i % rarities.length]!,
+      })),
+    );
+    built.online.store.invalidate();
+    let seen = { high: 0, legende: 0 };
+    for (let k = 0; k < 40; k++) {
+      const draw = await built.online.store.drawTracks(8);
+      expect(draw).toHaveLength(8);
+      expect(new Set(draw.map((t) => t.id)).size).toBe(8);
+      const high = draw.filter((t) => ['tube', 'classique', 'legende'].includes(t.rarity));
+      expect(high.length).toBeGreaterThanOrEqual(1);
+      expect(draw.filter((t) => ['single', 'hit'].includes(t.rarity)).length).toBeGreaterThanOrEqual(2);
+      seen = { high: seen.high + high.length, legende: seen.legende + draw.filter((t) => t.rarity === 'legende').length };
+    }
+    expect(seen.high).toBeGreaterThanOrEqual(40);
+  });
+
+  it('cosmétiques équipés visibles des autres joueurs', async () => {
+    await seed();
+    const a = await makeUser(1);
+    await built.online.engine.search({ ...a, title: 'creator', frame: 'gold' });
+    const p = stateOf(a.userId)!.state.players[0]!;
+    expect(p).toMatchObject({ title: 'creator', frame: 'gold' });
+  });
+});
+
+describe('mode en ligne : invitations d’amis', () => {
+  it('invite pendant la recherche, l’ami rejoint la même salle (et reçoit une notification)', async () => {
+    await seed();
+    const [a, b] = await Promise.all([makeUser(1), makeUser(2)]);
+    await db.insert(pushSubscriptions).values({ userId: b.userId, endpoint: 'https://push.example/b', p256dh: 'x'.repeat(20), auth: 'y'.repeat(8) });
+    expect(() => built.online.engine.invite(a.userId, b.userId)).toThrow();
+    await built.online.engine.search(a);
+    await tick(25_000);
+    const inv = built.online.engine.invite(a.userId, b.userId);
+    expect(stateOf(a.userId)!.me.invited).toEqual([b.userId]);
+    // La salle reste ouverte au moins 30 s de plus.
+    await tick(10_000);
+    expect(stateOf(a.userId)!.state.phase).toBe('lobby');
+    expect(built.online.engine.invitationsFor(b.userId).map((i) => i.id)).toEqual([inv.id]);
+    await built.online.engine.join(b, inv.id);
+    expect(stateOf(b.userId)!.state.roomId).toBe(stateOf(a.userId)!.state.roomId);
+    expect(built.online.engine.invitationsFor(b.userId)).toHaveLength(0);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(pushed.map((p) => p.payload.url)).toContain('/en-ligne');
+  });
+
+  it('rejoindre respecte la limite d’une heure et l’expiration', async () => {
+    await seed();
+    const [a, b] = await Promise.all([makeUser(1), makeUser(2)]);
+    await db.insert(onlineParticipations).values({ userId: b.userId, gameId: crypto.randomUUID(), startedAt: new Date(clock.getTime() - 60_000) });
+    await built.online.engine.search(a);
+    const inv = built.online.engine.invite(a.userId, b.userId);
+    await expect(built.online.engine.join(b, inv.id)).rejects.toMatchObject({ code: 'ONLINE_COOLDOWN' });
+    const c = await makeUser(3);
+    await expect(built.online.engine.join(c, inv.id)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+});
+
+describe('notifications et écoute de la collection', () => {
+  it('prévient quand la partie en ligne est de nouveau disponible, une seule fois', async () => {
+    const a = await makeUser(1);
+    await db.insert(pushSubscriptions).values({ userId: a.userId, endpoint: 'https://push.example/a', p256dh: 'x'.repeat(20), auth: 'y'.repeat(8) });
+    await db.insert(onlineParticipations).values({ userId: a.userId, gameId: crypto.randomUUID(), startedAt: clock });
+    const sweep = () => built.push.sweepOnlineReady((id) => built.online.engine.cooldownFor(id));
+    expect(await sweep()).toBe(0);
+    clock = new Date(clock.getTime() + 3_600_001);
+    expect(await sweep()).toBe(1);
+    expect(await sweep()).toBe(0);
+    expect(pushed[0]!.payload.url).toBe('/en-ligne');
+  });
+
+  it('abonnement : compte et CSRF requis, adresse HTTPS', async () => {
+    const a = await makeUser(1);
+    const login = await app.inject({ method: 'GET', url: '/api/account', cookies: { mc_session: a.session } });
+    const csrf = login.json<{ csrfToken: string }>().csrfToken;
+    const body = { endpoint: 'https://push.example/x', keys: { p256dh: 'p'.repeat(40), auth: 'a'.repeat(16) }, onlineReady: true, friendInvites: false };
+    expect((await app.inject({ method: 'PUT', url: '/api/push/subscription', payload: body })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'PUT', url: '/api/push/subscription', payload: body, cookies: { mc_session: a.session } })).statusCode).toBe(403);
+    const bad = await app.inject({ method: 'PUT', url: '/api/push/subscription', payload: { ...body, endpoint: 'http://x' }, cookies: { mc_session: a.session }, headers: { 'x-csrf-token': csrf } });
+    expect(bad.statusCode).toBe(400);
+    const ok = await app.inject({ method: 'PUT', url: '/api/push/subscription', payload: body, cookies: { mc_session: a.session }, headers: { 'x-csrf-token': csrf } });
+    expect(ok.json()).toEqual({ subscription: { onlineReady: true, friendInvites: false } });
+    const look = await app.inject({ method: 'POST', url: '/api/push/lookup', payload: { endpoint: body.endpoint }, cookies: { mc_session: a.session }, headers: { 'x-csrf-token': csrf } });
+    expect(look.json()).toEqual({ subscription: { onlineReady: true, friendInvites: false } });
+  });
+
+  it('écoute d’une carte : seulement si elle est possédée', async () => {
+    await seed();
+    const [a, b] = await Promise.all([makeUser(1), makeUser(2)]);
+    const [track] = await db.select().from(onlineTracks).where(eq(onlineTracks.id, 't3'));
+    await built.online.store.grantCard(a.userId, track!, 'g:1');
+    const own = await app.inject({ method: 'GET', url: '/api/collection/cards/t3/audio', cookies: { mc_session: a.session } });
+    expect(own.statusCode).toBe(200);
+    const other = await app.inject({ method: 'GET', url: '/api/collection/cards/t3/audio', cookies: { mc_session: b.session } });
+    expect(other.statusCode).toBe(404);
+  });
+
+  it('résumé des collections : pochettes des cartes possédées seulement, répartition des raretés', async () => {
+    await seed();
+    const a = await makeUser(1);
+    const overview = await built.online.store.overview(a.userId);
+    const alpha = overview.collections.find((c) => c.key === 'artist:alpha')!;
+    expect(alpha.coverUrls).toEqual([]);
+    expect(alpha.rarityCounts).toEqual({ single: 4 });
   });
 });

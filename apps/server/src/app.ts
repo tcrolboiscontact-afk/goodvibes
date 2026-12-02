@@ -9,7 +9,7 @@ import { createFriendService } from './accounts/friendService.js';
 import { createGoogleAuth, type GoogleAuth } from './accounts/google.js';
 import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
-import { PURGE_INTERVAL_MS, type RandomInt } from '@musicover/shared';
+import { PURGE_INTERVAL_MS, type OnlineInvitation, type RandomInt } from '@musicover/shared';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { randomInt } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -41,6 +41,10 @@ import { attachOnlineSocket } from './online/onlineSocket.js';
 import { registerOnlineRoutes } from './online/onlineRoutes.js';
 import { createOnlineStore, type OnlineStore } from './online/onlineStore.js';
 import { createPoolBuilder, poolNeedsBuild, seedDemoPool } from './online/poolBuilder.js';
+import { isOnlineTester } from './accounts/creators.js';
+import { ownedEmoteKeys } from './realtime/emotes.js';
+import { createPushService, type PushSender } from './push/pushService.js';
+import { registerPushRoutes } from './push/pushRoutes.js';
 
 export interface BuildOverrides {
   catalog?: AppleMusicCatalog;
@@ -55,6 +59,8 @@ export interface BuildOverrides {
   artistImage?: (artistName: string) => Promise<string | null>;
   /** Extraits du mode en ligne simulés (tests). */
   onlineFetchAudio?: (url: string) => Promise<{ body: Buffer; contentType: string } | null>;
+  /** Envoi des notifications simulé (tests). */
+  pushSender?: PushSender;
 }
 
 /**
@@ -77,6 +83,7 @@ export interface BuiltApp {
   scheduler: GameScheduler;
   retention: RetentionService;
   online: { engine: OnlineEngine; store: OnlineStore };
+  push: ReturnType<typeof createPushService>;
 }
 
 export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverrides = {}): Promise<BuiltApp> {
@@ -216,7 +223,17 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
   const achievements = createAchievementService(db, history, overrides.now);
   const friends = createFriendService(db, { history, achievements }, overrides.now);
   purgeInvitations = friends.purgeExpiredInvitations;
+  // Notifications sur téléphone (02/12/2026).
+  const push = createPushService(db, { vapid: config.vapid ?? null, send: overrides.pushSender, now: overrides.now, log: app.log });
+  await registerPushRoutes(app, { accounts, push });
+  /** Branché plus bas, une fois le moteur en ligne créé. */
+  const late: { onlineInvitations: (userId: string) => OnlineInvitation[] } = { onlineInvitations: () => [] };
   await registerAccountRoutes(app, {
+    onlineInvitations: (userId) => late.onlineInvitations(userId),
+    onRoomInvite: (toUserId, fromNickname) =>
+      void push
+        .notify(toUserId, 'friendInvites', { title: 'Invitation Goodvibes', body: `${fromNickname} t’invite dans sa partie entre amis.`, url: '/', tag: 'friend-invite' })
+        .catch(() => undefined),
     ...deps,
     accounts,
     history,
@@ -255,25 +272,59 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
     emitState: (ids, state) => emit.state(ids, state),
     emitMe: (id, me) => emit.me(id, me),
     log: app.log,
+    isTester: (userId) => isOnlineTester(db, userId),
+    onInvite: ({ toUserId, fromNickname }) =>
+      void push
+        .notify(toUserId, 'friendInvites', {
+          title: 'Goodvibes en ligne',
+          body: `${fromNickname} t’invite dans sa partie en ligne. Vite, elle démarre bientôt !`,
+          url: '/en-ligne',
+          tag: 'online-invite',
+        })
+        .catch(() => undefined),
   });
-  const onlineIo = attachOnlineSocket(sockets.io as never, { accounts, engine: onlineEngine, corsOrigins: config.corsOrigins, log: app.log });
+  late.onlineInvitations = (userId) => onlineEngine.invitationsFor(userId);
+  const onlineIo = attachOnlineSocket(sockets.io as never, {
+    accounts,
+    engine: onlineEngine,
+    corsOrigins: config.corsOrigins,
+    log: app.log,
+    isTester: (userId) => isOnlineTester(db, userId),
+    ownedEmotes: (userId) => ownedEmoteKeys(db, userId),
+    requireFriend: (a, b) => friends.requireFriend(a, b),
+  });
   emit.state = onlineIo.emitState;
   emit.me = onlineIo.emitMe;
   await registerOnlineRoutes(app, { db, accounts, engine: onlineEngine, store: onlineStore, fetchAudio: overrides.onlineFetchAudio, now: overrides.now });
-  let onlineTimer: NodeJS.Timeout | null = null;
+  const onlineTimers: NodeJS.Timeout[] = [];
+  let building = false;
+  /** Catalogue réel : construit (ou repris) en arrière-plan s'il le faut. */
+  async function buildPoolIfNeeded(): Promise<void> {
+    if (building || catalog.mode === 'demo' || !(await poolNeedsBuild(db, new Date()))) return;
+    building = true;
+    try {
+      await createPoolBuilder(db, { log: app.log }).build();
+    } catch (err) {
+      app.log.error({ err }, 'online pool build failed');
+    } finally {
+      building = false;
+      onlineStore.invalidate();
+    }
+  }
   app.addHook('onReady', async () => {
     if (overrides.manualTimers) return;
-    onlineTimer = setInterval(() => void onlineEngine.tick(), 250);
-    // Catalogue réel : construit en arrière-plan s'il est vide ou vieux d'une semaine.
-    if (catalog.mode !== 'demo' && (await poolNeedsBuild(db, new Date()))) {
-      void createPoolBuilder(db, { log: app.log })
-        .build()
-        .then(() => onlineStore.invalidate())
-        .catch((err: unknown) => app.log.error({ err }, 'online pool build failed'));
-    }
+    onlineTimers.push(setInterval(() => void onlineEngine.tick(), 250));
+    onlineTimers.push(
+      setInterval(
+        () => void push.sweepOnlineReady((id) => onlineEngine.cooldownFor(id)).catch((err: unknown) => app.log.warn({ err }, 'push sweep failed')),
+        30_000,
+      ),
+    );
+    onlineTimers.push(setInterval(() => void buildPoolIfNeeded(), 6 * 3600_000));
+    void buildPoolIfNeeded();
   });
   app.addHook('onClose', async () => {
-    if (onlineTimer) clearInterval(onlineTimer);
+    for (const t of onlineTimers) clearInterval(t);
   });
 
   await registerCelebrationRoute(app, deps, overrides.randomInt ?? ((n) => randomInt(n)));
@@ -313,5 +364,5 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
     }
   }
 
-  return { app, io: sockets.io, rooms, game, scheduler, retention, online: { engine: onlineEngine, store: onlineStore } };
+  return { app, io: sockets.io, rooms, game, scheduler, retention, online: { engine: onlineEngine, store: onlineStore }, push };
 }

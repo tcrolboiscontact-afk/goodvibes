@@ -1,3 +1,4 @@
+import type { OnlineInvitation } from './online/dto.js';
 import { z } from 'zod';
 import { ROOM_CODE_ALPHABET } from './defaults.js';
 import type { AccountStats } from './game/index.js';
@@ -71,6 +72,8 @@ export interface FriendsOverview {
   incoming: FriendRequest[];
   outgoing: FriendRequest[];
   invitations: RoomInvitation[];
+  /** Invitations dans une partie en ligne (02/12/2026). */
+  onlineInvitations: OnlineInvitation[];
 }
 
 export interface FriendProfile {

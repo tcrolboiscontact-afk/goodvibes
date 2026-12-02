@@ -16,7 +16,11 @@ export const onlineApi = {
   status: () => call<OnlineStatus>('GET', '/api/online/status'),
   collection: () => call<CollectionOverview>('GET', '/api/collection'),
   collectionDetail: (key: string) => call<CollectionDetail>('GET', `/api/collection/${encodeURIComponent(key)}`),
+  dismissInvitation: (id: string) => call<{ ok: true }>('POST', `/api/online/invitations/${id}/dismiss`),
 };
+
+/** Extrait d'une carte possédée (écoute dans la Collection). */
+export const cardAudioUrl = (trackId: string) => `/api/collection/cards/${encodeURIComponent(trackId)}/audio`;
 
 type OnlineSocket = Socket<OnlineServerToClient, OnlineClientToServer>;
 
@@ -43,15 +47,19 @@ export function useOnlineGame() {
   const [error, setError] = useState<string | null>(null);
   /** Écart d'horloge serveur − appareil (ms). */
   const [clockOffset, setClockOffset] = useState(0);
+  /** Connexion ouverte (emotes). */
+  const [socket, setSocket] = useState<OnlineSocket | null>(null);
 
   const close = useCallback((next: OnlineConnection) => {
     const s = socketRef.current;
     socketRef.current = null;
     s?.disconnect();
+    setSocket(null);
     setConnection(next);
   }, []);
 
-  const search = useCallback(() => {
+  /** Recherche de partie, ou entrée dans la salle d'un ami qui m'a invité. */
+  const start = useCallback((inviteId?: string) => {
     if (socketRef.current) return;
     setError(null);
     setState(null);
@@ -59,14 +67,17 @@ export function useOnlineGame() {
     setConnection('connecting');
     const socket: OnlineSocket = io('/online', { transports: ['websocket', 'polling'], reconnection: false, withCredentials: true });
     socketRef.current = socket;
+    setSocket(socket);
     socket.on('connect', () => {
-      socket.emit('online.search', (res) => {
+      const done = (res: { ok: true } | { ok: false; message: string }) => {
         if (res.ok) setConnection('searching');
         else {
           setError(res.message);
           close('error');
         }
-      });
+      };
+      if (inviteId) socket.emit('online.join', { inviteId }, done);
+      else socket.emit('online.search', done);
     });
     socket.on('connect_error', (err) => {
       setError(ERRORS[err.message] ?? 'Connexion au serveur impossible. Vérifie ton réseau.');
@@ -85,6 +96,7 @@ export function useOnlineGame() {
         setConnection('idle');
         // Partie terminée : plus rien à recevoir.
         socketRef.current = null;
+        setSocket(null);
         socket.disconnect();
       } else if (s.phase !== 'lobby') setConnection('in-game');
     });
@@ -112,6 +124,15 @@ export function useOnlineGame() {
       error: 'TIMEOUT',
       message: 'Pas de réponse du serveur.',
     }));
+  }, []);
+
+  const invite = useCallback(async (userId: string): Promise<{ ok: true } | { ok: false; message: string }> => {
+    const s = socketRef.current;
+    if (!s) return { ok: false, message: 'Tu n’es plus dans la partie.' };
+    return s
+      .timeout(8_000)
+      .emitWithAck('online.invite', { userId })
+      .catch(() => ({ ok: false as const, message: 'Pas de réponse du serveur.' }));
   }, []);
 
   // Quitter la page ou l'appli = quitter la partie (après un court délai de grâce).
@@ -143,10 +164,16 @@ export function useOnlineGame() {
     [],
   );
 
-  return { state, me, connection, error, clockOffset, search, leave, guess };
+  const search = useCallback(() => start(), [start]);
+  const join = useCallback((inviteId: string) => start(inviteId), [start]);
+  return { state, me, connection, error, clockOffset, socket, search, join, invite, leave, guess };
 }
 
-/** Temps restant (ms) avant une échéance serveur, recalculé régulièrement. */
+/**
+ * Temps restant (ms) avant une échéance serveur, recalculé régulièrement et au retour sur la
+ * page (un téléphone suspend les minuteurs d'un onglet en arrière-plan).
+ * `clockOffset` doit être stable : mesuré une fois à la réception de l'heure serveur.
+ */
 export function useRemaining(deadline: string | null, clockOffset: number, intervalMs = 250): number {
   const compute = useCallback(
     () => (deadline ? Math.max(0, new Date(deadline).getTime() - (Date.now() + clockOffset)) : 0),
@@ -156,10 +183,24 @@ export function useRemaining(deadline: string | null, clockOffset: number, inter
   useEffect(() => {
     setLeft(compute());
     if (!deadline) return;
-    const id = setInterval(() => setLeft(compute()), intervalMs);
-    return () => clearInterval(id);
+    const update = () => setLeft(compute());
+    const id = setInterval(update, intervalMs);
+    document.addEventListener('visibilitychange', update);
+    window.addEventListener('focus', update);
+    window.addEventListener('pageshow', update);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', update);
+      window.removeEventListener('focus', update);
+      window.removeEventListener('pageshow', update);
+    };
   }, [compute, deadline, intervalMs]);
   return left;
+}
+
+/** Écart d'horloge serveur − appareil, mesuré à la réception d'une heure serveur. */
+export function measureOffset(serverNow: string): number {
+  return new Date(serverNow).getTime() - Date.now();
 }
 
 export function formatClock(ms: number): string {

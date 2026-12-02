@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import type { CompositionItem } from '../cosmetics.js';
+import type { EmoteConfig, EmoteSend, EmoteShown } from '../emotes.js';
+import type { EmoteAck } from '../events.js';
 import type { Amounts } from '../shop/economy.js';
 import type { CardRarity } from './rarity.js';
 import { ONLINE_RULES } from './rules.js';
@@ -18,6 +20,8 @@ export interface CardView {
   popularity: number | null;
   /** Lien Apple Music du morceau. */
   appleMusicUrl: string | null;
+  /** Fans Deezer de l'artiste, null si inconnu. */
+  artistFans: number | null;
 }
 
 /** Carte possédée dans la collection. */
@@ -44,6 +48,12 @@ export interface CollectionSummary {
   subtitle: string | null;
   /** Pochette ou photo d'illustration (une carte déjà découverte, sinon null). */
   coverUrl: string | null;
+  /** Jusqu'à 4 pochettes des cartes découvertes (mosaïque). */
+  coverUrls: string[];
+  /** Photo de l'artiste (collections d'artiste, Deezer), visible même sans carte. */
+  artistPictureUrl: string | null;
+  /** Nombre de cartes par rareté dans la collection (aperçu de ce qui reste à trouver). */
+  rarityCounts: Partial<Record<CardRarity, number>>;
   total: number;
   owned: number;
   completed: boolean;
@@ -68,6 +78,18 @@ export interface OnlineStatus {
   poolSize: number;
   poolReady: boolean;
   serverNow: string;
+  /** Délai entre deux parties pour ce compte (1 h, 30 s pour le compte de test). */
+  cooldownMs: number;
+  /** Invitations d'amis en cours. */
+  invitations: OnlineInvitation[];
+}
+
+/** Invitation d'un ami dans une partie en ligne (valable pendant la salle d'attente). */
+export interface OnlineInvitation {
+  id: string;
+  fromNickname: string;
+  createdAt: string;
+  expiresAt: string;
 }
 
 export interface OnlinePlayerView {
@@ -79,6 +101,12 @@ export interface OnlinePlayerView {
   correct: number;
   /** Le joueur a trouvé le morceau en cours (sans dire quoi). */
   foundCurrent: boolean;
+  /** Cosmétiques équipés (clés du catalogue). */
+  title: string | null;
+  nameEffect: string | null;
+  banner: string | null;
+  frame: string | null;
+  podium: string | null;
 }
 
 export type OnlinePhase = 'lobby' | 'intro' | 'playing' | 'reveal' | 'finished';
@@ -108,12 +136,21 @@ export interface OnlineRoomState {
 export interface OnlineMyState {
   userId: string;
   roundNumber: number;
-  found: { by: 'title' | 'artist'; ms: number } | null;
+  /** Titre trouvé pour le morceau en cours (la carte est gagnée). */
+  found: { ms: number } | null;
+  /** Artiste reconnu pour le morceau en cours (bonus versé). */
+  artistFound: { gold: number } | null;
+  /** Disques d'or gagnés dans la partie grâce aux artistes reconnus. */
+  artistGold: number;
   guessesLeft: number;
   /** Cartes gagnées pendant cette partie (dans l'ordre). */
   cards: Array<{ roundNumber: number; card: CardView; count: number; duplicateGold: number }>;
   /** Morceaux révélés non trouvés (pour mémorisation). */
   missed: Array<{ roundNumber: number; card: CardView }>;
+  /** Compte de test (code ami de Tim) : morceau en cours, pour vérifier le jeu. Jamais pour les autres. */
+  peek: { title: string; artist: string } | null;
+  /** Amis que j'ai invités dans cette salle d'attente (identifiants de compte). */
+  invited: string[];
 }
 
 export interface OnlineResult {
@@ -127,10 +164,12 @@ export interface OnlineResult {
 }
 
 export type GuessResult =
-  | { ok: true; correct: true; by: 'title' | 'artist'; ms: number; card: CardView; count: number; duplicateGold: number }
-  | { ok: true; correct: false; guessesLeft: number }
+  | { ok: true; correct: true; by: 'title'; ms: number; card: CardView; count: number; duplicateGold: number }
+  | { ok: true; correct: false; artist: { gold: number } | null; guessesLeft: number }
   | { ok: false; error: string; message: string };
 
+export const onlineJoinSchema = z.object({ inviteId: z.string().uuid() }).strict();
+export const onlineInviteSchema = z.object({ userId: z.string().uuid() }).strict();
 export const onlineGuessSchema = z.object({ text: z.string().min(1).max(ONLINE_RULES.guessMaxLength) }).strict();
 
 export type OnlineAck = { ok: true } | { ok: false; error: string; message: string };
@@ -140,10 +179,18 @@ export interface OnlineServerToClient {
   'online.me': (state: OnlineMyState) => void;
   /** Fin de la recherche / déconnexion forcée (autre session, partie annulée…). */
   'online.closed': (payload: { reason: string; message: string }) => void;
+  /** Emotes, comme en partie entre amis (`playerId` = identifiant du compte). */
+  'emote.shown': (emote: EmoteShown) => void;
+  'emote.config': (config: EmoteConfig) => void;
 }
 
 export interface OnlineClientToServer {
   'online.search': (ack: (res: OnlineAck) => void) => void;
+  /** Rejoindre la salle d'attente d'un ami qui m'a invité. */
+  'online.join': (payload: { inviteId: string }, ack: (res: OnlineAck) => void) => void;
+  /** Inviter un ami dans ma salle d'attente. */
+  'online.invite': (payload: { userId: string }, ack: (res: OnlineAck) => void) => void;
   'online.cancel': (ack: (res: OnlineAck) => void) => void;
   'online.guess': (payload: { text: string }, ack: (res: GuessResult) => void) => void;
+  'emote.send': (payload: EmoteSend, ack: (res: EmoteAck) => void) => void;
 }

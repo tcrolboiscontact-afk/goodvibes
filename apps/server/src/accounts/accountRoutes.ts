@@ -12,6 +12,7 @@ import {
   isValidRoomCode,
   normalizeRoomCode,
   updateProfileBodySchema,
+  type OnlineInvitation,
 } from '@musicover/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -38,6 +39,10 @@ export interface AccountRoutesDeps extends HttpDeps {
   google: GoogleAuth | null;
   secureCookies: boolean;
   friends: FriendService;
+  /** Invitations d'amis dans une partie en ligne (en mémoire, moteur en ligne). */
+  onlineInvitations?: (userId: string) => OnlineInvitation[];
+  /** Invitation dans une ROOM envoyée : notification du destinataire. */
+  onRoomInvite?: (toUserId: string, fromNickname: string) => void;
 }
 
 /**
@@ -302,7 +307,8 @@ export async function registerAccountRoutes(app: FastifyInstance, deps: AccountR
   /** Liste d'amis, demandes, invitations reçues. Sert aussi de signal de présence (toutes les 30 s). */
   app.get('/api/friends', async (req) => {
     const row = await requireAccount(req, false);
-    return deps.friends.overview(row.user.id);
+    const overview = await deps.friends.overview(row.user.id);
+    return { ...overview, onlineInvitations: deps.onlineInvitations?.(row.user.id) ?? [] };
   });
 
   app.post('/api/friends/requests', { config: authLimit }, async (req) => {
@@ -357,6 +363,7 @@ export async function registerAccountRoutes(app: FastifyInstance, deps: AccountR
     const { room } = await requirePlayer(deps, req);
     const { userId } = inviteFriendBodySchema.parse(req.body);
     await deps.friends.invite(row.user.id, room.id, userId);
+    deps.onRoomInvite?.(userId, row.profile.nickname);
     return { ok: true };
   });
 

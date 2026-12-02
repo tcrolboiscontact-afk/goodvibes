@@ -46,6 +46,23 @@ export interface EmoteDeps {
   now?: () => Date;
 }
 
+/** Emotes de boutique possédées par un compte (achetées, débloquées par succès ; toutes pour un créateur). */
+export async function ownedEmoteKeys(db: Db, userId: string): Promise<Set<string>> {
+  const keys = new Set<string>();
+  if (await isCreator(db, userId)) {
+    for (const e of SHOP_EMOTES) keys.add(e.key);
+    return keys;
+  }
+  const [bought, unlocked] = await Promise.all([
+    db.select({ key: userCosmetics.key }).from(userCosmetics).where(and(eq(userCosmetics.userId, userId), eq(userCosmetics.kind, 'emote'))),
+    db.select({ key: userAchievements.achievementKey }).from(userAchievements).where(eq(userAchievements.userId, userId)),
+  ]);
+  for (const b of bought) keys.add(b.key);
+  const prefix = cosmeticId('emote', '');
+  for (const id of rewardIds(unlocked.map((u) => u.key))) if (id.startsWith(prefix)) keys.add(id.slice(prefix.length));
+  return keys;
+}
+
 export function attachEmotes({ db, sockets, log, now = () => new Date() }: EmoteDeps) {
   const state = new Map<string, RoomEmoteState>();
   const ms = () => now().getTime();
@@ -77,18 +94,7 @@ export function attachEmotes({ db, sockets, log, now = () => new Date() }: Emote
       .from(players)
       .where(and(eq(players.id, playerId), eq(players.roomId, roomId)))
       .limit(1);
-    const keys = new Set<string>();
-    if (p?.userId && (await isCreator(db, p.userId))) {
-      for (const e of SHOP_EMOTES) keys.add(e.key);
-    } else if (p?.userId) {
-      const [bought, unlocked] = await Promise.all([
-        db.select({ key: userCosmetics.key }).from(userCosmetics).where(and(eq(userCosmetics.userId, p.userId), eq(userCosmetics.kind, 'emote'))),
-        db.select({ key: userAchievements.achievementKey }).from(userAchievements).where(eq(userAchievements.userId, p.userId)),
-      ]);
-      for (const b of bought) keys.add(b.key);
-      const prefix = cosmeticId('emote', '');
-      for (const id of rewardIds(unlocked.map((u) => u.key))) if (id.startsWith(prefix)) keys.add(id.slice(prefix.length));
-    }
+    const keys = p?.userId ? await ownedEmoteKeys(db, p.userId) : new Set<string>();
     s.owned.set(playerId, { keys, at: ms() });
     return keys;
   }

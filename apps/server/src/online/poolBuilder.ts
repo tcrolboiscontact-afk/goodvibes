@@ -1,18 +1,23 @@
-import { normalizeText, rarityFromDeezerRank, simplifyTitle } from '@musicover/shared';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { artistVariants, normalizeText, raritiesByPopularity, simplifyTitle, type CardRarity } from '@musicover/shared';
+import { and, desc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { DEMO_CATALOG_DATA } from '../apple-music/demoCatalogData.js';
 import { enlargeArtwork } from '../apple-music/itunesCatalog.js';
-import { onlineTracks } from '../db/schema.js';
+import { onlinePoolBuilds, onlineTracks } from '../db/schema.js';
 import type { Db } from '../db/types.js';
-import { ARTIST_SEEDS, CHART_COUNTRIES, EXTRA_TRACKS, THEME_SEEDS } from './poolSources.js';
+import { ARTIST_SEEDS, CHART_COUNTRIES, EXTRA_TRACKS, THEME_SEEDS, TRACKS_PER_ARTIST } from './poolSources.js';
 
 /**
  * Construction du catalogue du mode en ligne, côté serveur uniquement :
  * 1. classements Apple « les plus écoutés » par pays + recherches iTunes (artistes, thèmes) ;
- * 2. popularité Deezer (champ `rank`) → rareté de la carte.
- * Les API Apple et Deezer limitent le débit : la construction est lente (dizaines de minutes)
- * et tourne en arrière-plan. Elle reprend là où elle s'est arrêtée (les morceaux déjà notés
- * par Deezer ne sont pas redemandés).
+ * 2. popularité Deezer (champ `rank`) de chaque morceau, et fans de chaque artiste ;
+ * 3. rareté selon la place du morceau dans le classement de popularité du catalogue.
+ *
+ * Les API limitent le débit : la construction est lente et tourne en arrière-plan. Elle est
+ * enregistrée au fil de l'eau et reprend où elle s'était arrêtée (table online_pool_builds).
+ *
+ * Correctif du 02/12/2026 : un échec d'appel Deezer (quota, réseau) était enregistré comme une
+ * popularité nulle, d'où des cartes toutes « Face B ». Désormais un échec laisse le morceau à
+ * renoter, et seul un morceau vraiment introuvable sur Deezer est marqué (-1).
  */
 
 export interface PoolLog {
@@ -55,6 +60,9 @@ interface Candidate {
   themes: Set<string>;
 }
 
+/** Rang Deezer : nombre, « introuvable », ou échec (null : à refaire plus tard). */
+export type DeezerLookup = { rank: number; artistId: string | null } | 'not-found' | null;
+
 const sleepDefault = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** Clé de doublon : même titre simplifié chez le même artiste principal (single et album…). */
@@ -67,12 +75,18 @@ export function isUsableSong(s: ItunesSong): s is ItunesSong & { trackId: number
   return !!s.trackId && !!s.trackName && !!s.artistName && !!s.previewUrl && (!s.kind || s.kind === 'song');
 }
 
+/** L'artiste du morceau correspond-il à l'artiste recherché (mot entier, pas une sous-chaîne) ? */
+export function sameArtist(songArtist: string, wanted: string): boolean {
+  const have = new Set(artistVariants(songArtist));
+  return artistVariants(wanted).some((w) => have.has(w));
+}
+
 export function createPoolBuilder(db: Db, opts: PoolBuildOptions = {}) {
   const doFetch = opts.fetch ?? fetch;
   const sleep = opts.sleep ?? sleepDefault;
   const log = opts.log;
-  const appleGap = opts.appleIntervalMs ?? 3_500;
-  const deezerGap = opts.deezerIntervalMs ?? 150;
+  const appleGap = opts.appleIntervalMs ?? 3_300;
+  const deezerGap = opts.deezerIntervalMs ?? 130;
   const now = opts.now ?? (() => new Date());
 
   let lastApple = 0;
@@ -86,18 +100,27 @@ export function createPoolBuilder(db: Db, opts: PoolBuildOptions = {}) {
     else lastDeezer = Date.now();
   }
 
+  /** null = échec (réseau, quota) après plusieurs essais. */
   async function getJson<T>(url: string, kind: 'apple' | 'deezer'): Promise<T | null> {
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt < 4; attempt++) {
       await wait(kind);
       try {
         const res = await doFetch(url, { signal: AbortSignal.timeout(10_000) });
-        if (res.status === 403 || res.status === 429) {
-          // Trop d'appels : on ralentit franchement.
+        if (res.status === 403 || res.status === 429 || res.status >= 500) {
           await sleep(kind === 'apple' ? 60_000 : 5_000);
           continue;
         }
         if (!res.ok) return null;
-        return (await res.json()) as T;
+        const body = (await res.json()) as T & { error?: { code?: number } };
+        // Deezer répond 200 avec { error: { code: 4 } } quand le quota est dépassé.
+        if (kind === 'deezer' && body && typeof body === 'object' && 'error' in body && body.error) {
+          if (body.error.code === 4 || body.error.code === 700) {
+            await sleep(5_000);
+            continue;
+          }
+          return null;
+        }
+        return body;
       } catch {
         await sleep(2_000);
       }
@@ -105,12 +128,13 @@ export function createPoolBuilder(db: Db, opts: PoolBuildOptions = {}) {
     return null;
   }
 
-  async function chartIds(country: string): Promise<string[]> {
+  async function chartIds(country: string): Promise<string[] | null> {
     const body = await getJson<{ feed?: { results?: Array<{ id?: string }> } }>(
       `https://rss.applemarketingtools.com/api/v2/${country}/music/most-played/100/songs.json`,
       'apple',
     );
-    return (body?.feed?.results ?? []).map((r) => r.id).filter((id): id is string => !!id && /^\d+$/.test(id));
+    if (!body) return null;
+    return (body.feed?.results ?? []).map((r) => r.id).filter((id): id is string => !!id && /^\d+$/.test(id));
   }
 
   async function lookup(ids: string[], country: string): Promise<ItunesSong[]> {
@@ -126,100 +150,62 @@ export function createPoolBuilder(db: Db, opts: PoolBuildOptions = {}) {
     return out;
   }
 
-  async function search(term: string, limit = 25, country = 'FR'): Promise<ItunesSong[]> {
+  async function search(term: string, limit = 25, country = 'FR'): Promise<ItunesSong[] | null> {
     const body = await getJson<{ results?: ItunesSong[] }>(
       `https://itunes.apple.com/search?${new URLSearchParams({ term, media: 'music', entity: 'song', limit: String(limit), country })}`,
       'apple',
     );
-    return body?.results ?? [];
+    return body ? (body.results ?? []) : null;
   }
 
-  /** Rang de popularité Deezer du morceau (null si introuvable). */
-  async function deezerRank(artist: string, title: string): Promise<number | null> {
+  /** Popularité Deezer du morceau. */
+  async function deezerTrack(artist: string, title: string): Promise<DeezerLookup> {
     const mainArtist = artist.split(/,|&| feat\.? | ft\.? /i)[0]?.trim() ?? artist;
     const cleanTitle = title.replace(/\([^)]*\)|\[[^\]]*\]/g, '').replace(/\s+-\s+.*$/, '').trim();
-    const q = `artist:"${mainArtist.replace(/"/g, '')}" track:"${cleanTitle.replace(/"/g, '')}"`;
-    const body = await getJson<{ data?: Array<{ rank?: number; title?: string; artist?: { name?: string } }> }>(
-      `https://api.deezer.com/search?${new URLSearchParams({ q, limit: '5' })}`,
-      'deezer',
-    );
-    const list = body?.data ?? [];
+    type Hit = { rank?: number; title?: string; artist?: { id?: number; name?: string } };
+    const ask = async (q: string) => getJson<{ data?: Hit[] }>(`https://api.deezer.com/search?${new URLSearchParams({ q, limit: '10' })}`, 'deezer');
+    let body = await ask(`artist:"${mainArtist.replace(/"/g, '')}" track:"${cleanTitle.replace(/"/g, '')}"`);
+    if (!body) return null;
+    // Recherche stricte vide : recherche libre (accents, orthographes différentes).
+    if (!body.data?.length) {
+      body = await ask(`${mainArtist} ${cleanTitle}`);
+      if (!body) return null;
+    }
+    const list = (body.data ?? []).filter((d) => typeof d.rank === 'number');
+    if (list.length === 0) return 'not-found';
     const wanted = simplifyTitle(title);
-    const exact = list.find((d) => d.title && simplifyTitle(d.title) === wanted);
-    const pick = exact ?? list[0];
-    return typeof pick?.rank === 'number' ? pick.rank : null;
+    const byArtist = list.filter((d) => d.artist?.name && sameArtist(d.artist.name, mainArtist));
+    const pick = byArtist.find((d) => d.title && simplifyTitle(d.title) === wanted) ?? byArtist[0] ?? list.find((d) => d.title && simplifyTitle(d.title) === wanted);
+    if (!pick) return 'not-found';
+    return { rank: pick.rank!, artistId: pick.artist?.id ? String(pick.artist.id) : null };
   }
 
-  /**
-   * Collecte les morceaux candidats depuis toutes les sources. `flush` est appelé après chaque
-   * source : le travail déjà fait est gardé si le serveur s'arrête en route (Render en veille).
-   */
-  async function collect(flush?: (batch: Map<string, Candidate>) => Promise<void>): Promise<Map<string, Candidate>> {
-    const src = opts.sources ?? {};
-    let byKey = new Map<string, Candidate>();
-    const all = new Map<string, Candidate>();
-    const done = async () => {
-      for (const [k, v] of byKey) all.set(k, v);
-      if (flush && byKey.size > 0) await flush(byKey);
-      byKey = new Map();
-    };
-    const add = (song: ItunesSong, source: string, theme?: string) => {
-      if (!isUsableSong(song)) return;
-      const key = dedupeKey(song.artistName, song.trackName);
-      let c = byKey.get(key);
-      if (!c) {
-        c = { song, sources: new Set(), themes: new Set() };
-        byKey.set(key, c);
-      }
-      c.sources.add(source);
-      if (theme) c.themes.add(theme);
-    };
-
-    for (const country of src.countries ?? CHART_COUNTRIES) {
-      const ids = await chartIds(country);
-      for (const s of await lookup(ids, country)) add(s, `chart:${country}`);
-      log?.info({ country, found: byKey.size }, 'online pool: chart');
-      await done();
-    }
-    for (const artist of new Set(src.artists ?? ARTIST_SEEDS)) {
-      const wanted = normalizeText(artist);
-      const first = normalizeText(artist.split(/&|,| et /)[0] ?? artist);
-      for (const s of await search(artist, 25)) {
-        const name = normalizeText(s.artistName ?? '');
-        if (name.includes(wanted) || name.includes(first)) add(s, `artist:${wanted}`);
-      }
-      if (byKey.size >= 200) await done();
-    }
-    await done();
-    log?.info({ total: all.size }, 'online pool: artists');
-    for (const theme of src.themes ?? THEME_SEEDS) {
-      for (const q of theme.searches) {
-        for (const s of await search(q.term, q.limit ?? 30)) {
-          const text = `${s.artistName ?? ''} ${s.collectionName ?? ''} ${s.trackName ?? ''}`;
-          if (q.match.test(text)) add(s, `theme:${theme.slug}`, theme.slug);
-        }
-      }
-      await done();
-    }
-    for (const extra of src.extras ?? EXTRA_TRACKS) {
-      const wanted = simplifyTitle(extra.title);
-      const hit = (await search(`${extra.artist} ${extra.title}`, 5)).find((s) => simplifyTitle(s.trackName ?? '') === wanted);
-      if (hit) add(hit, 'extra', extra.theme);
-    }
-    await done();
-    log?.info({ total: all.size }, 'online pool: collected');
-    return all;
+  /** Fans et photo d'un artiste Deezer (null si échec). */
+  async function deezerArtist(id: string): Promise<{ fans: number; picture: string | null } | 'not-found' | null> {
+    const body = await getJson<{ nb_fan?: number; picture_big?: string }>(`https://api.deezer.com/artist/${encodeURIComponent(id)}`, 'deezer');
+    if (!body) return null;
+    if (typeof body.nb_fan !== 'number') return 'not-found';
+    const pic = body.picture_big?.startsWith('https://') && !/\/artist\/\/|d41d8cd98f00b204e9800998ecf8427e/.test(body.picture_big) ? body.picture_big : null;
+    return { fans: body.nb_fan, picture: pic };
   }
 
-  /** Enregistre les candidats : nouveaux morceaux ajoutés, sources et thèmes fusionnés. */
+  // ---------- Enregistrement ----------
+  let idByKey: Map<string, string> | null = null;
+
   async function save(candidates: Map<string, Candidate>): Promise<number> {
-    const existing = await db.select({ id: onlineTracks.id, artist: onlineTracks.artist, title: onlineTracks.title }).from(onlineTracks);
-    const idByKey = new Map(existing.map((e) => [dedupeKey(e.artist, e.title), e.id]));
+    if (!idByKey) {
+      const existing = await db.select({ id: onlineTracks.id, artist: onlineTracks.artist, title: onlineTracks.title }).from(onlineTracks);
+      idByKey = new Map(existing.map((e) => [dedupeKey(e.artist, e.title), e.id]));
+    }
     let added = 0;
     for (const [key, c] of candidates) {
       const s = c.song as ItunesSong & { trackId: number; trackName: string; artistName: string; previewUrl: string };
-      const id = idByKey.get(key) ?? String(s.trackId);
-      if (!idByKey.has(key)) added++;
+      const known = idByKey.get(key);
+      const id = known ?? String(s.trackId);
+      if (!known) {
+        added++;
+        idByKey.set(key, id);
+      }
       const year = s.releaseDate ? Number(s.releaseDate.slice(0, 4)) : null;
       const values = {
         id,
@@ -254,6 +240,117 @@ export function createPoolBuilder(db: Db, opts: PoolBuildOptions = {}) {
     return added;
   }
 
+  // ---------- Sources (reprise possible) ----------
+  interface Source {
+    key: string;
+    run: (add: (song: ItunesSong, source: string, theme?: string) => void) => Promise<boolean>;
+  }
+
+  function sourcesList(): Source[] {
+    const src = opts.sources ?? {};
+    const list: Source[] = [];
+    // Jeux vidéo et thèmes d'abord (demande de Tim), puis artistes, puis classements.
+    for (const theme of src.themes ?? THEME_SEEDS) {
+      theme.searches.forEach((q, i) =>
+        list.push({
+          key: `theme:${theme.slug}:${i}`,
+          run: async (add) => {
+            const res = await search(q.term, q.limit ?? 30);
+            if (!res) return false;
+            for (const s of res) {
+              const text = `${s.artistName ?? ''} ${s.collectionName ?? ''} ${s.trackName ?? ''}`;
+              if (q.match.test(text)) add(s, `theme:${theme.slug}`, theme.slug);
+            }
+            return true;
+          },
+        }),
+      );
+    }
+    const seen = new Set<string>();
+    for (const artist of src.artists ?? ARTIST_SEEDS) {
+      const wanted = normalizeText(artist);
+      if (seen.has(wanted)) continue;
+      seen.add(wanted);
+      list.push({
+        key: `artist:${wanted}`,
+        run: async (add) => {
+          const res = await search(artist, TRACKS_PER_ARTIST);
+          if (!res) return false;
+          for (const s of res) if (s.artistName && sameArtist(s.artistName, artist)) add(s, `artist:${wanted}`);
+          return true;
+        },
+      });
+    }
+    for (const country of src.countries ?? CHART_COUNTRIES) {
+      list.push({
+        key: `chart:${country}`,
+        run: async (add) => {
+          const ids = await chartIds(country);
+          if (!ids) return false;
+          for (const s of await lookup(ids, country)) add(s, `chart:${country}`);
+          return true;
+        },
+      });
+    }
+    (src.extras ?? EXTRA_TRACKS).forEach((extra, i) =>
+      list.push({
+        key: `extra:${i}:${normalizeText(extra.artist + ' ' + extra.title)}`,
+        run: async (add) => {
+          const wanted = simplifyTitle(extra.title);
+          const res = await search(`${extra.artist} ${extra.title}`, 5);
+          if (!res) return false;
+          const hit = res.find((s) => simplifyTitle(s.trackName ?? '') === wanted);
+          if (hit) add(hit, 'extra', extra.theme);
+          return true;
+        },
+      }),
+    );
+    return list;
+  }
+
+  /** Construction en cours (non terminée) ou nouvelle. */
+  async function currentBuild(): Promise<{ id: string; done: Set<string> }> {
+    const [open] = await db.select().from(onlinePoolBuilds).where(isNull(onlinePoolBuilds.finishedAt)).orderBy(desc(onlinePoolBuilds.startedAt)).limit(1);
+    if (open) return { id: open.id, done: new Set(open.doneSources) };
+    const [created] = await db.insert(onlinePoolBuilds).values({ startedAt: now() }).returning();
+    return { id: created!.id, done: new Set() };
+  }
+
+  async function collect(): Promise<{ added: number; build: string }> {
+    const build = await currentBuild();
+    let added = 0;
+    let index = 0;
+    const list = sourcesList();
+    for (const source of list) {
+      index++;
+      if (build.done.has(source.key)) continue;
+      const batch = new Map<string, Candidate>();
+      const add = (song: ItunesSong, from: string, theme?: string) => {
+        if (!isUsableSong(song)) return;
+        const key = dedupeKey(song.artistName, song.trackName);
+        let c = batch.get(key);
+        if (!c) {
+          c = { song, sources: new Set(), themes: new Set() };
+          batch.set(key, c);
+        }
+        c.sources.add(from);
+        if (theme) c.themes.add(theme);
+      };
+      const ok = await source.run(add);
+      if (batch.size > 0) added += await save(batch);
+      // Une source en échec (Apple indisponible) sera retentée à la prochaine construction.
+      if (ok) {
+        build.done.add(source.key);
+        await db
+          .update(onlinePoolBuilds)
+          .set({ doneSources: [...build.done] })
+          .where(eq(onlinePoolBuilds.id, build.id));
+      }
+      if (index % 25 === 0) log?.info({ index, total: list.length, added }, 'online pool: sources');
+    }
+    return { added, build: build.id };
+  }
+
   /** Note la popularité Deezer des morceaux pas encore notés. */
   async function rate(): Promise<number> {
     const rows = await db
@@ -261,38 +358,103 @@ export function createPoolBuilder(db: Db, opts: PoolBuildOptions = {}) {
       .from(onlineTracks)
       .where(isNull(onlineTracks.deezerRank));
     let rated = 0;
+    let failures = 0;
     for (const r of rows) {
-      const rank = await deezerRank(r.artist, r.title);
-      // Introuvable sur Deezer : 0 (Face B), pour ne pas le redemander à chaque fois.
-      const value = rank ?? 0;
+      const res = await deezerTrack(r.artist, r.title);
+      if (res === null) {
+        // Deezer indisponible : on arrête, on reprendra plus tard (rien n'est faussé).
+        if (++failures >= 15) {
+          log?.warn({ rated }, 'online pool: Deezer indisponible, notation reportée');
+          break;
+        }
+        continue;
+      }
+      failures = 0;
       await db
         .update(onlineTracks)
-        .set({ deezerRank: value, rarity: rarityFromDeezerRank(value), updatedAt: now() })
+        .set(res === 'not-found' ? { deezerRank: -1 } : { deezerRank: res.rank, deezerArtistId: res.artistId })
         .where(eq(onlineTracks.id, r.id));
       rated++;
-      if (rated % 200 === 0) log?.info({ rated, total: rows.length }, 'online pool: deezer');
+      if (rated % 500 === 0) {
+        log?.info({ rated, total: rows.length }, 'online pool: deezer');
+        await recomputeRarities();
+      }
     }
     return rated;
   }
 
+  /** Fans et photo des artistes Deezer pas encore renseignés. */
+  async function rateArtists(): Promise<number> {
+    const rows = await db
+      .selectDistinct({ id: onlineTracks.deezerArtistId })
+      .from(onlineTracks)
+      .where(and(isNotNull(onlineTracks.deezerArtistId), isNull(onlineTracks.artistFans)));
+    let done = 0;
+    let failures = 0;
+    for (const { id } of rows) {
+      if (!id) continue;
+      const info = await deezerArtist(id);
+      if (!info) {
+        if (++failures >= 15) break;
+        continue;
+      }
+      failures = 0;
+      await db
+        .update(onlineTracks)
+        // -1 : artiste introuvable (ne pas redemander à chaque construction).
+        .set(info === 'not-found' ? { artistFans: -1 } : { artistFans: info.fans, artistPictureUrl: info.picture })
+        .where(eq(onlineTracks.deezerArtistId, id));
+      done++;
+    }
+    return done;
+  }
+
   async function build(): Promise<{ added: number; rated: number }> {
-    let added = 0;
-    await collect(async (batch) => {
-      added += await save(batch);
-    });
+    // Raretés justes tout de suite avec ce qui est déjà noté.
+    await recomputeRarities();
+    const { added, build: buildId } = await collect();
     const rated = await rate();
-    log?.info({ added, rated }, 'online pool: built');
+    await rateArtists();
+    await recomputeRarities();
+    const pending = await db.select({ n: sql<number>`count(*)` }).from(onlineTracks).where(isNull(onlineTracks.deezerRank));
+    const list = sourcesList();
+    const [b] = await db.select().from(onlinePoolBuilds).where(eq(onlinePoolBuilds.id, buildId)).limit(1);
+    const allSources = list.every((s) => b?.doneSources.includes(s.key));
+    if (allSources && Number(pending[0]?.n ?? 0) === 0) {
+      await db.update(onlinePoolBuilds).set({ finishedAt: now() }).where(eq(onlinePoolBuilds.id, buildId));
+    }
+    log?.info({ added, rated, finished: allSources }, 'online pool: built');
     return { added, rated };
   }
 
-  return { build, collect, save, rate, deezerRank, chartIds, search };
+  async function recomputeRarities(): Promise<void> {
+    await recomputeRaritiesIn(db);
+  }
+
+  return { build, collect, save, rate, rateArtists, recomputeRarities, deezerTrack, deezerArtist, chartIds, search };
+}
+
+/** Recalcule la rareté de tout le catalogue selon la popularité Deezer (répartition fixe). */
+export async function recomputeRaritiesIn(db: Db): Promise<void> {
+  const rows = await db.select({ id: onlineTracks.id, rank: onlineTracks.deezerRank, rarity: onlineTracks.rarity }).from(onlineTracks);
+  const next = raritiesByPopularity(new Map(rows.map((r) => [r.id, r.rank])));
+  const changes = new Map<CardRarity, string[]>();
+  for (const r of rows) {
+    const rarity = next.get(r.id) ?? 'faceb';
+    if (rarity !== r.rarity) changes.set(rarity, [...(changes.get(rarity) ?? []), r.id]);
+  }
+  for (const [rarity, ids] of changes) {
+    for (let i = 0; i < ids.length; i += 500) {
+      await db.update(onlineTracks).set({ rarity }).where(inArray(onlineTracks.id, ids.slice(i, i + 500)));
+    }
+  }
 }
 
 /** Rang Deezer fictif mais stable (démonstration hors ligne). */
 function demoRank(seed: string): number {
   let h = 2166136261;
   for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
-  return Math.abs(h) % 1_000_000;
+  return 100_000 + (Math.abs(h) % 900_000);
 }
 
 /**
@@ -317,7 +479,7 @@ export async function seedDemoPool(db: Db): Promise<number> {
         genre: null,
         releaseYear: year,
         deezerRank: rank,
-        rarity: rarityFromDeezerRank(rank),
+        artistFans: demoRank(artist) * 20,
         themes: [],
         sources: ['demo'],
       };
@@ -327,17 +489,24 @@ export async function seedDemoPool(db: Db): Promise<number> {
   for (let i = 0; i < unique.length; i += 200) {
     await db.insert(onlineTracks).values(unique.slice(i, i + 200)).onConflictDoNothing();
   }
+  await recomputeRaritiesIn(db);
   return unique.length;
 }
 
 /** Âge maximal du catalogue avant reconstruction automatique au démarrage. */
 export const POOL_REBUILD_AFTER_MS = 7 * 24 * 3600_000;
 
-export async function poolNeedsBuild(db: Db, now: Date): Promise<boolean> {
-  const [row] = await db
-    .select({ count: sql<number>`count(*)`, last: sql<string | null>`max(${onlineTracks.updatedAt})` })
-    .from(onlineTracks)
-    .where(and(eq(onlineTracks.enabled, true), sql`${onlineTracks.previewUrl} is not null`));
-  if (!row || Number(row.count) < 200) return true;
-  return !row.last || new Date(row.last).getTime() < now.getTime() - POOL_REBUILD_AFTER_MS;
+/**
+ * À construire (ou à reprendre) : construction inachevée, aucune construction terminée depuis
+ * une semaine, morceaux pas encore notés par Deezer, ou trop peu de morceaux.
+ */
+export async function poolNeedsBuild(db: Db, at: Date): Promise<boolean> {
+  const [recent] = await db
+    .select({ id: onlinePoolBuilds.id })
+    .from(onlinePoolBuilds)
+    .where(gt(onlinePoolBuilds.finishedAt, new Date(at.getTime() - POOL_REBUILD_AFTER_MS)))
+    .limit(1);
+  if (!recent) return true;
+  const [pending] = await db.select({ n: sql<number>`count(*)` }).from(onlineTracks).where(isNull(onlineTracks.deezerRank));
+  return Number(pending?.n ?? 0) > 0;
 }

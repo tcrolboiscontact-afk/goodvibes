@@ -221,6 +221,10 @@ export function PrivacyPage() {
             tes amis : ton code ami, tes demandes d’amis, ta dernière activité (pour afficher « en ligne ») et les
             invitations reçues dans une partie.
           </li>
+          <li>
+            les notifications, si tu les actives : l’adresse d’envoi fournie par ton navigateur pour chaque appareil
+            et tes choix (partie en ligne disponible, invitations). Supprimées en les désactivant ou avec le compte.
+          </li>
         </List>
         <p>
           <strong>Données techniques</strong> : adresse IP et informations de connexion, utilisées pour faire
@@ -259,7 +263,7 @@ export function PrivacyPage() {
             jusqu’à la révélation de chaque manche.
           </li>
           <li>
-            En ligne, les autres joueurs de ta partie voient ton pseudo, ta photo et ton score. Ta collection de cartes
+            En ligne, les autres joueurs de ta partie voient ton pseudo, ta photo, tes cosmétiques équipés et ton score. Ta collection de cartes
             reste privée.
           </li>
           <li>

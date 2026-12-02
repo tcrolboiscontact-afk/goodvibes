@@ -1,6 +1,10 @@
 import {
   ONLINE_RULES,
-  matchGuess,
+  artistBonusGold,
+  matchArtist,
+  matchTitle,
+  type EquippedCosmetics,
+  type OnlineInvitation,
   podiumReward,
   rankOnline,
   type CardView,
@@ -27,11 +31,22 @@ import type { OnlineStore } from './onlineStore.js';
  * sont calculés ici.
  */
 
-export interface OnlineUser {
+export interface OnlineUser extends EquippedCosmetics {
   userId: string;
   nickname: string;
   photoUrl: string | null;
   composition: CompositionItem[];
+  /** Compte de test (code ami de Tim) : délai de 30 s et morceau visible. Décidé côté serveur. */
+  tester: boolean;
+}
+
+interface Invite {
+  id: string;
+  roomId: string;
+  fromUserId: string;
+  fromNickname: string;
+  toUserId: string;
+  createdAt: Date;
 }
 
 interface Player extends OnlineUser {
@@ -40,7 +55,10 @@ interface Player extends OnlineUser {
   correct: number;
   totalMs: number;
   /** Manche → réponse trouvée. */
-  found: Map<number, { by: 'title' | 'artist'; ms: number }>;
+  found: Map<number, { ms: number }>;
+  /** Manche → bonus artiste versé. */
+  artistFound: Map<number, { gold: number }>;
+  artistGold: number;
   guesses: Map<number, number>;
   cards: OnlineMyState['cards'];
   missed: OnlineMyState['missed'];
@@ -74,6 +92,10 @@ export interface OnlineEngineDeps {
   now?: () => Date;
   emitState: (userIds: string[], state: OnlineRoomState) => void;
   emitMe: (userId: string, state: OnlineMyState) => void;
+  /** Le compte est-il le compte de test ? (statut et délai avant d'avoir une salle) */
+  isTester?: (userId: string) => Promise<boolean>;
+  /** Invitation envoyée : notification (push) du destinataire. */
+  onInvite?: (invite: { toUserId: string; fromNickname: string }) => void;
   log?: { error: (obj: unknown, msg?: string) => void };
   /** Nombre minimal de morceaux jouables pour ouvrir le mode. */
   minPool?: number;
@@ -86,6 +108,7 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
   const rooms = new Map<string, Room>();
   const userRoom = new Map<string, string>();
   const audio = new Map<string, AudioGrant>();
+  const invites = new Map<string, Invite>();
   const minPool = deps.minPool ?? ONLINE_RULES.rounds;
 
   const iso = (d: Date | null) => (d ? d.toISOString() : null);
@@ -113,6 +136,11 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
           nickname: p.nickname,
           photoUrl: p.photoUrl,
           composition: p.composition,
+          title: p.title,
+          nameEffect: p.nameEffect,
+          banner: p.banner,
+          frame: p.frame,
+          podium: p.podium,
           connected: p.connected && !p.left,
           correct: p.correct,
           foundCurrent: r.round > 0 && p.found.has(r.round),
@@ -126,13 +154,19 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
   }
 
   function myState(r: Room, p: Player): OnlineMyState {
+    const current = r.phase === 'playing' ? r.tracks[r.round - 1] : undefined;
     return {
       userId: p.userId,
       roundNumber: r.round,
       found: p.found.get(r.round) ?? null,
+      artistFound: p.artistFound.get(r.round) ?? null,
+      artistGold: p.artistGold,
       guessesLeft: Math.max(0, ONLINE_RULES.maxGuessesPerRound - (p.guesses.get(r.round) ?? 0)),
       cards: p.cards,
       missed: p.missed,
+      // Seul le compte de test voit le morceau en cours (vérification du jeu par Tim).
+      peek: p.tester && current ? { title: current.title, artist: current.artist } : null,
+      invited: [...invites.values()].filter((i) => i.roomId === r.id && i.fromUserId === p.userId).map((i) => i.toUserId),
     };
   }
 
@@ -142,15 +176,18 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
     for (const p of r.players.values()) if (p.connected && !p.left) deps.emitMe(p.userId, myState(r, p));
   }
 
+  async function cooldownFor(userId: string): Promise<number> {
+    return (await deps.isTester?.(userId)) ? ONLINE_RULES.testerCooldownMs : ONLINE_RULES.cooldownMs;
+  }
+
   async function nextGameAt(userId: string): Promise<Date | null> {
     const last = await deps.store.lastStart(userId);
     if (!last) return null;
-    const next = new Date(last.getTime() + ONLINE_RULES.cooldownMs);
+    const next = new Date(last.getTime() + (await cooldownFor(userId)));
     return next.getTime() > now().getTime() ? next : null;
   }
 
-  /** Recherche de partie : place le joueur dans une salle d'attente (ou en crée une). */
-  async function search(user: OnlineUser): Promise<void> {
+  async function checkCanPlay(user: OnlineUser): Promise<void> {
     if (userRoom.has(user.userId)) throw new DomainError('ALREADY_PLAYING', 'Tu es déjà dans une partie en ligne.');
     const next = await nextGameAt(user.userId);
     if (next) throw new DomainError('ONLINE_COOLDOWN', 'Une partie en ligne par heure : reviens un peu plus tard.');
@@ -159,6 +196,30 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
     }
     // Revérification après les attentes (deux recherches simultanées du même compte).
     if (userRoom.has(user.userId)) throw new DomainError('ALREADY_PLAYING', 'Tu es déjà dans une partie en ligne.');
+  }
+
+  function addPlayer(room: Room, user: OnlineUser): void {
+    room.players.set(user.userId, {
+      ...user,
+      connected: true,
+      left: false,
+      correct: 0,
+      totalMs: 0,
+      found: new Map(),
+      artistFound: new Map(),
+      artistGold: 0,
+      guesses: new Map(),
+      cards: [],
+      missed: [],
+    });
+    userRoom.set(user.userId, room.id);
+    for (const [id, i] of invites) if (i.toUserId === user.userId && i.roomId === room.id) invites.delete(id);
+    broadcast(room);
+  }
+
+  /** Recherche de partie : place le joueur dans une salle d'attente (ou en crée une). */
+  async function search(user: OnlineUser): Promise<void> {
+    await checkCanPlay(user);
     const t = now().getTime();
     let room = [...rooms.values()].find(
       (r) =>
@@ -185,19 +246,64 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
       };
       rooms.set(room.id, room);
     }
-    room.players.set(user.userId, {
-      ...user,
-      connected: true,
-      left: false,
-      correct: 0,
-      totalMs: 0,
-      found: new Map(),
-      guesses: new Map(),
-      cards: [],
-      missed: [],
-    });
-    userRoom.set(user.userId, room.id);
-    broadcast(room);
+    addPlayer(room, user);
+  }
+
+  /**
+   * Invitation d'un ami dans ma salle d'attente (demande de Tim, 02/12/2026). L'amitié est
+   * vérifiée par l'appelant. La salle reste ouverte au moins 30 s de plus (2 min au total).
+   */
+  function invite(fromUserId: string, toUserId: string): OnlineInvitation {
+    const r = rooms.get(userRoom.get(fromUserId) ?? '');
+    const from = r?.players.get(fromUserId);
+    if (!r || !from || r.phase !== 'lobby') throw new DomainError('INVALID_STATE', 'Invite tes amis pendant la recherche de partie.');
+    if (r.players.has(toUserId)) throw new DomainError('CONFLICT', 'Ton ami est déjà dans la partie.');
+    if (active(r).length >= ONLINE_RULES.maxPlayers) throw new DomainError('ROOM_FULL', 'La partie est complète.');
+    const t = now().getTime();
+    for (const [id, i] of invites) if (i.roomId === r.id && i.toUserId === toUserId) invites.delete(id);
+    const inv: Invite = { id: randomUUID(), roomId: r.id, fromUserId, fromNickname: from.nickname, toUserId, createdAt: now() };
+    invites.set(inv.id, inv);
+    const latest = Math.min(r.createdAt.getTime() + ONLINE_RULES.lobbyMaxMs, t + ONLINE_RULES.inviteExtensionMs);
+    if (r.phaseEndsAt && r.phaseEndsAt.getTime() < latest) r.phaseEndsAt = new Date(latest);
+    deps.onInvite?.({ toUserId, fromNickname: from.nickname });
+    broadcast(r);
+    return toInvitationView(inv, r);
+  }
+
+  function toInvitationView(i: Invite, r: Room): OnlineInvitation {
+    return { id: i.id, fromNickname: i.fromNickname, createdAt: i.createdAt.toISOString(), expiresAt: (r.phaseEndsAt ?? now()).toISOString() };
+  }
+
+  /** Invitations encore valables (salle d'attente ouverte, place libre). */
+  function invitationsFor(userId: string): OnlineInvitation[] {
+    const out: OnlineInvitation[] = [];
+    for (const [id, i] of invites) {
+      const r = rooms.get(i.roomId);
+      if (!r || r.phase !== 'lobby') {
+        invites.delete(id);
+        continue;
+      }
+      if (i.toUserId === userId && active(r).length < ONLINE_RULES.maxPlayers) out.push(toInvitationView(i, r));
+    }
+    return out;
+  }
+
+  /** Rejoindre la salle d'un ami qui m'a invité (même limite d'une partie par heure). */
+  async function join(user: OnlineUser, inviteId: string): Promise<void> {
+    const inv = invites.get(inviteId);
+    if (!inv || inv.toUserId !== user.userId) throw new DomainError('NOT_FOUND', 'Invitation expirée.');
+    await checkCanPlay(user);
+    const r = rooms.get(inv.roomId);
+    if (!r || r.phase !== 'lobby') {
+      invites.delete(inviteId);
+      throw new DomainError('INVALID_STATE', 'La partie a déjà commencé.');
+    }
+    if (active(r).length >= ONLINE_RULES.maxPlayers) throw new DomainError('ROOM_FULL', 'La partie est complète.');
+    addPlayer(r, user);
+  }
+
+  function dismissInvitation(userId: string, inviteId: string): void {
+    if (invites.get(inviteId)?.toUserId === userId) invites.delete(inviteId);
   }
 
   /**
@@ -267,6 +373,7 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
       );
       return;
     }
+    for (const [id, i] of invites) if (i.roomId === r.id) invites.delete(id);
     r.tracks = tracks;
     r.ranked = players.length >= 2;
     // La limite d'une heure part du début de la partie (VALIDÉ).
@@ -371,42 +478,62 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
     for (const [token, g] of audio) if (g.expiresAt.getTime() < t) audio.delete(token);
   }
 
+  /**
+   * Seul le titre débloque la carte (demande de Tim, 02/12/2026). L'artiste reconnu rapporte
+   * un bonus de Disques d'or (2 à 15 selon sa notoriété), une fois par morceau, sans compter
+   * dans le classement. Après le titre, on peut encore proposer l'artiste.
+   */
   async function guess(userId: string, text: string): Promise<GuessResult> {
     const roomId = userRoom.get(userId);
     const r = roomId ? rooms.get(roomId) : undefined;
     const p = r?.players.get(userId);
     if (!r || !p || p.left) return { ok: false, error: 'INVALID_STATE', message: 'Tu n’es pas dans une partie.' };
     if (r.phase !== 'playing' || !r.playingStartedAt) return { ok: false, error: 'INVALID_STATE', message: 'Attends le prochain morceau.' };
-    if (p.found.has(r.round)) return { ok: false, error: 'INVALID_STATE', message: 'Déjà trouvé !' };
-    const used = (p.guesses.get(r.round) ?? 0) + 1;
-    if (used > ONLINE_RULES.maxGuessesPerRound) return { ok: false, error: 'VOTE_REJECTED', message: 'Plus d’essais pour ce morceau.' };
-    p.guesses.set(r.round, used);
-    const track = r.tracks[r.round - 1];
-    const by = track ? matchGuess(text, { title: track.title, artist: track.artist }) : null;
-    if (!track || !by) {
-      deps.emitMe(userId, myState(r, p));
-      return { ok: true, correct: false, guessesLeft: ONLINE_RULES.maxGuessesPerRound - used };
-    }
     const round = r.round;
-    const ms = Math.max(0, Math.min(ONLINE_RULES.snippetMs, now().getTime() - r.playingStartedAt.getTime()));
-    // Marqué avant toute attente : deux réponses simultanées ne comptent qu'une fois.
-    p.found.set(round, { by, ms });
-    p.correct += 1;
-    p.totalMs += ms;
-    const card: CardView = toCardView(track);
-    let count = 1;
-    let duplicateGold = 0;
-    try {
-      const granted = await deps.store.grantCard(userId, track, `${r.id}:${round}`);
-      count = granted.count;
-      duplicateGold = granted.duplicateGold;
-    } catch (err) {
-      deps.log?.error({ err }, 'online card grant failed');
+    if (p.found.has(round) && p.artistFound.has(round)) return { ok: false, error: 'INVALID_STATE', message: 'Déjà trouvé !' };
+    const used = (p.guesses.get(round) ?? 0) + 1;
+    if (used > ONLINE_RULES.maxGuessesPerRound) return { ok: false, error: 'VOTE_REJECTED', message: 'Plus d’essais pour ce morceau.' };
+    p.guesses.set(round, used);
+    const track = r.tracks[round - 1];
+    const guessesLeft = ONLINE_RULES.maxGuessesPerRound - used;
+    if (!track) return { ok: true, correct: false, artist: null, guessesLeft };
+
+    if (!p.found.has(round) && matchTitle(text, track.title)) {
+      const ms = Math.max(0, Math.min(ONLINE_RULES.snippetMs, now().getTime() - r.playingStartedAt.getTime()));
+      // Marqué avant toute attente : deux réponses simultanées ne comptent qu'une fois.
+      p.found.set(round, { ms });
+      p.correct += 1;
+      p.totalMs += ms;
+      const card: CardView = toCardView(track);
+      let count = 1;
+      let duplicateGold = 0;
+      try {
+        const granted = await deps.store.grantCard(userId, track, `${r.id}:${round}`);
+        count = granted.count;
+        duplicateGold = granted.duplicateGold;
+      } catch (err) {
+        deps.log?.error({ err }, 'online card grant failed');
+      }
+      p.cards.push({ roundNumber: round, card, count, duplicateGold });
+      maybeEndRoundEarly(r);
+      broadcast(r);
+      return { ok: true, correct: true, by: 'title', ms, card, count, duplicateGold };
     }
-    p.cards.push({ roundNumber: round, card, count, duplicateGold });
-    maybeEndRoundEarly(r);
-    broadcast(r);
-    return { ok: true, correct: true, by, ms, card, count, duplicateGold };
+
+    if (!p.artistFound.has(round) && matchArtist(text, track.artist)) {
+      const gold = artistBonusGold(track.artistFans !== null && track.artistFans >= 0 ? track.artistFans : null);
+      p.artistFound.set(round, { gold });
+      p.artistGold += gold;
+      try {
+        await deps.store.creditArtist(userId, `${r.id}:${round}`, gold);
+      } catch (err) {
+        deps.log?.error({ err }, 'online artist bonus failed');
+      }
+      deps.emitMe(userId, myState(r, p));
+      return { ok: true, correct: false, artist: { gold }, guessesLeft };
+    }
+    deps.emitMe(userId, myState(r, p));
+    return { ok: true, correct: false, artist: null, guessesLeft };
   }
 
   function setConnected(userId: string, connected: boolean): void {
@@ -431,6 +558,20 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
 
   return {
     search,
+    join,
+    invite,
+    invitationsFor,
+    dismissInvitation,
+    cooldownFor,
+    /** Joueurs actifs de la partie du compte (emotes). */
+    roomMates: (userId: string): string[] => {
+      const r = rooms.get(userRoom.get(userId) ?? '');
+      return r ? active(r).filter((p) => p.connected).map((p) => p.userId) : [];
+    },
+    roomOf: (userId: string): { id: string; phase: OnlinePhase } | null => {
+      const r = rooms.get(userRoom.get(userId) ?? '');
+      return r ? { id: r.id, phase: r.phase } : null;
+    },
     leave,
     guess,
     tick,

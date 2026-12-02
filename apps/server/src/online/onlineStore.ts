@@ -1,6 +1,8 @@
 import {
   CARD_RARITIES,
   CARD_RARITY_DEFS,
+  GUARANTEED_HIGH_WEIGHTS,
+  GUARANTEED_MID,
   collectionReward,
   isCardRarity,
   type Amounts,
@@ -33,6 +35,7 @@ interface PoolCache {
   collections: Collection[];
   byTrack: Map<string, Collection[]>;
   byKey: Map<string, Collection>;
+  byId: Map<string, OnlineTrackRow>;
 }
 
 export interface GrantResult {
@@ -60,7 +63,7 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
     const collections = buildCollections(tracks);
     const byTrack = new Map<string, Collection[]>();
     for (const c of collections) for (const id of c.trackIds) byTrack.set(id, [...(byTrack.get(id) ?? []), c]);
-    cache = { at: Date.now(), tracks, byRarity, collections, byTrack, byKey: new Map(collections.map((c) => [c.key, c])) };
+    cache = { at: Date.now(), tracks, byRarity, collections, byTrack, byKey: new Map(collections.map((c) => [c.key, c])), byId: new Map(tracks.map((t) => [t.id, t])) };
     return cache;
   }
 
@@ -73,39 +76,52 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
   }
 
   /**
-   * Tire `count` morceaux : rareté choisie selon les poids, puis un morceau au hasard dans la
-   * rareté. Pas deux fois le même artiste dans une partie tant que c'est possible.
+   * Tire `count` morceaux (demande de Tim, 02/12/2026) :
+   * - au moins un morceau Tube ou plus (Tube 70 %, Classique 22 %, Légende 8 %) ;
+   * - au moins deux morceaux Single ou Hit ;
+   * - le reste selon les poids de rareté.
+   * Pas deux fois le même artiste dans une partie tant que c'est possible ; ordre mélangé.
    */
   async function drawTracks(count: number): Promise<OnlineTrackRow[]> {
     const p = await pool();
     const picked: OnlineTrackRow[] = [];
     const usedIds = new Set<string>();
     const usedArtists = new Set<string>();
-    for (let i = 0; i < count; i++) {
-      const available = (r: CardRarity, strictArtist: boolean) =>
-        (p.byRarity.get(r) ?? []).filter((t) => !usedIds.has(t.id) && (!strictArtist || !usedArtists.has(t.artist)));
-      let track: OnlineTrackRow | undefined;
+    const available = (r: CardRarity, strictArtist: boolean) =>
+      (p.byRarity.get(r) ?? []).filter((t) => !usedIds.has(t.id) && (!strictArtist || !usedArtists.has(t.artist)));
+    const pickAmong = (weights: Partial<Record<CardRarity, number>>): boolean => {
       for (const strict of [true, false]) {
-        const candidates = CARD_RARITIES.filter((r) => available(r, strict).length > 0);
+        const candidates = CARD_RARITIES.filter((r) => (weights[r] ?? 0) > 0 && available(r, strict).length > 0);
         if (candidates.length === 0) continue;
-        const total = candidates.reduce((s, r) => s + CARD_RARITY_DEFS[r].drawWeight, 0);
+        const total = candidates.reduce((s, r) => s + (weights[r] ?? 0), 0);
         let roll = opts.randomInt(total);
         let rarity = candidates[0]!;
         for (const r of candidates) {
-          roll -= CARD_RARITY_DEFS[r].drawWeight;
+          roll -= weights[r] ?? 0;
           if (roll < 0) {
             rarity = r;
             break;
           }
         }
         const list = available(rarity, strict);
-        track = list[opts.randomInt(list.length)];
-        if (track) break;
+        const track = list[opts.randomInt(list.length)];
+        if (!track) continue;
+        picked.push(track);
+        usedIds.add(track.id);
+        usedArtists.add(track.artist);
+        return true;
       }
-      if (!track) break;
-      picked.push(track);
-      usedIds.add(track.id);
-      usedArtists.add(track.artist);
+      return false;
+    };
+    const baseWeights = Object.fromEntries(CARD_RARITIES.map((r) => [r, CARD_RARITY_DEFS[r].drawWeight])) as Record<CardRarity, number>;
+    const midWeights = Object.fromEntries(GUARANTEED_MID.rarities.map((r) => [r, CARD_RARITY_DEFS[r].drawWeight]));
+    if (count > 0) pickAmong(GUARANTEED_HIGH_WEIGHTS);
+    for (let i = 0; i < GUARANTEED_MID.count && picked.length < count; i++) pickAmong(midWeights);
+    while (picked.length < count) if (!pickAmong(baseWeights)) break;
+    // Mélange (Fisher-Yates) : la carte garantie n'arrive pas toujours en premier.
+    for (let i = picked.length - 1; i > 0; i--) {
+      const j = opts.randomInt(i + 1);
+      [picked[i], picked[j]] = [picked[j]!, picked[i]!];
     }
     return picked;
   }
@@ -178,6 +194,11 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
     return { ...result, completed };
   }
 
+  /** Bonus artiste reconnu (idempotent par partie et manche). */
+  async function creditArtist(userId: string, ref: string, gold: number): Promise<void> {
+    await credit(db, userId, 'artist', ref, { gold, diamond: 0 }, now());
+  }
+
   async function creditPodium(userId: string, gameId: string, amounts: Amounts): Promise<void> {
     await credit(db, userId, 'online', gameId, amounts, now());
   }
@@ -191,6 +212,17 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
       .orderBy(desc(userCards.lastFoundAt));
   }
 
+  /** Extrait d'une carte possédée (null sinon). */
+  async function ownedPreview(userId: string, trackId: string): Promise<string | null> {
+    const [row] = await db
+      .select({ previewUrl: onlineTracks.previewUrl })
+      .from(userCards)
+      .innerJoin(onlineTracks, eq(onlineTracks.id, userCards.trackId))
+      .where(and(eq(userCards.userId, userId), eq(userCards.trackId, trackId)))
+      .limit(1);
+    return row?.previewUrl ?? null;
+  }
+
   async function paidCollections(userId: string): Promise<Set<string>> {
     const rows = await db
       .select({ ref: walletTransactions.ref })
@@ -199,15 +231,28 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
     return new Set(rows.map((r) => r.ref));
   }
 
-  function summarize(c: Collection, owned: Map<string, { track: OnlineTrackRow }>, paid: Set<string>): CollectionSummary {
+  function summarize(c: Collection, owned: Map<string, { track: OnlineTrackRow }>, paid: Set<string>, tracks: Map<string, OnlineTrackRow>): CollectionSummary {
     const ownedIds = c.trackIds.filter((id) => owned.has(id));
-    const cover = ownedIds.map((id) => owned.get(id)?.track.artworkUrl).find((u) => !!u) ?? null;
+    // Pochettes des cartes possédées seulement (aucun indice sur les autres), sauf pour un
+    // album : sa pochette est celle de tous ses morceaux, et son nom est déjà affiché.
+    const sourceIds = c.kind === 'album' ? c.trackIds : ownedIds;
+    const coverUrls = [...new Set(sourceIds.map((id) => tracks.get(id)?.artworkUrl).filter((u): u is string => !!u))].slice(0, 4);
+    const rarityCounts: Partial<Record<CardRarity, number>> = {};
+    for (const id of c.trackIds) {
+      const r = tracks.get(id)?.rarity;
+      const key: CardRarity = isCardRarity(r) ? r : 'faceb';
+      rarityCounts[key] = (rarityCounts[key] ?? 0) + 1;
+    }
+    const artistPictureUrl = c.kind === 'artist' ? (c.trackIds.map((id) => tracks.get(id)?.artistPictureUrl).find((u) => !!u) ?? null) : null;
     return {
       key: c.key,
       kind: c.kind,
       name: c.name,
       subtitle: c.subtitle,
-      coverUrl: cover,
+      coverUrl: coverUrls[0] ?? null,
+      coverUrls,
+      artistPictureUrl,
+      rarityCounts,
       total: c.trackIds.length,
       owned: ownedIds.length,
       completed: ownedIds.length >= c.trackIds.length || paid.has(c.key),
@@ -223,7 +268,7 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
     return {
       cards: rows.map((r) => toOwnedCard(r.track, r.count, r.firstFoundAt)),
       totalTracks: p.tracks.length,
-      collections: p.collections.map((c) => summarize(c, owned, paid)),
+      collections: p.collections.map((c) => summarize(c, owned, paid, p.byId)),
     };
   }
 
@@ -234,9 +279,9 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
     const rows = await ownedCards(userId);
     const owned = new Map(rows.map((r) => [r.track.id, r]));
     const paid = await paidCollections(userId);
-    const tracks = new Map(p.tracks.map((t) => [t.id, t]));
+    const tracks = p.byId;
     return {
-      ...summarize(c, owned, paid),
+      ...summarize(c, owned, paid, tracks),
       cards: c.trackIds.map((id, slot) => {
         const o = owned.get(id);
         if (o) return { owned: true as const, card: toOwnedCard(o.track, o.count, o.firstFoundAt) };
@@ -248,7 +293,7 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
     };
   }
 
-  return { pool, invalidate, poolSize, drawTracks, lastStart, recordStart, recordFinish, grantCard, creditPodium, overview, detail, toCardView };
+  return { pool, invalidate, poolSize, drawTracks, lastStart, recordStart, recordFinish, grantCard, creditArtist, creditPodium, ownedPreview, overview, detail, toCardView };
 }
 
 export type OnlineStore = ReturnType<typeof createOnlineStore>;

@@ -1,122 +1,297 @@
 /* ---------- Cartes du mode en ligne (collection) ----------
-   Animations limitées à transform / opacity, et seulement sur les cartes « animées »
-   (révélation, carte agrandie, survol) : une grille de 300 cartes reste fluide. */
+   Cartes « premium » (retour de Tim, 02/12/2026) : plus la rareté monte, plus le cadre, le
+   métal, l'holographie et les effets sont riches.
+   Performance : dans une grille, tout est statique (dégradés, aucune ombre floue lourde) ; les
+   animations (transform / opacity / background-position) ne tournent que sur les cartes
+   « animées » (révélation, carte agrandie, survol). */
 
 .gv-card {
   --gv-c: #94a3b8;
+  --gv-frame: var(--gv-c);
+  --gv-rx: 0deg;
+  --gv-ry: 0deg;
+  --gv-mx: 50%;
+  --gv-my: 50%;
   position: relative;
   aspect-ratio: 5 / 7;
-  border-radius: 14px;
+  border-radius: 16px;
   padding: 3px;
-  background: var(--gv-c);
+  background: var(--gv-frame);
   color: #fff;
   content-visibility: auto;
   contain-intrinsic-size: 160px 224px;
   isolation: isolate;
   flex-shrink: 0;
+  transform: perspective(900px) rotateX(var(--gv-ry)) rotateY(var(--gv-rx));
+  transition: transform 0.25s ease-out;
 }
 .gv-card-sm { width: 100%; }
-.gv-card-md { width: 15rem; max-width: 100%; }
-.gv-card-lg { width: 18rem; max-width: 100%; }
-.gv-card-md .gv-art,
-.gv-card-lg .gv-art { aspect-ratio: 5 / 4; }
+.gv-card-md { width: 15rem; max-width: 100%; padding: 4px; }
+.gv-card-lg { width: 18rem; max-width: 100%; padding: 5px; border-radius: 18px; }
 .gv-card-md .gv-title,
-.gv-card-lg .gv-title { font-size: 1.05rem; }
+.gv-card-lg .gv-title { font-size: 1.1rem; }
+.gv-card-lg .gv-title { font-size: 1.25rem; }
 
 .gv-card-inner {
   position: relative;
   display: flex;
   height: 100%;
   flex-direction: column;
-  gap: 6px;
   overflow: hidden;
-  border-radius: 11px;
-  padding: 8px;
-  background: linear-gradient(180deg, #1b1b22, #0e0e12);
+  border-radius: 13px;
+  background: linear-gradient(180deg, #1d1d25, #0c0c10);
 }
-.gv-card-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 18px; }
+.gv-card-lg .gv-card-inner { border-radius: 14px; }
+
+/* Illustration pleine largeur, nom et rareté par-dessus. */
+.gv-art {
+  position: relative;
+  flex: 0 0 auto;
+  aspect-ratio: 1;
+  overflow: hidden;
+  /* La pochette se fond dans le corps de la carte, sans démarcation. */
+  -webkit-mask-image: linear-gradient(180deg, #000 58%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 58%, transparent 100%);
+}
+.gv-card-md .gv-art,
+.gv-card-lg .gv-art { aspect-ratio: 1 / 0.92; }
+.gv-art img { display: block; height: 100%; width: 100%; object-fit: cover; }
+.gv-card-head {
+  position: absolute;
+  inset: 6px 6px auto;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
 .gv-rarity {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   border-radius: 999px;
-  padding: 1px 8px;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
+  padding: 2px 8px 2px 6px;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  background: color-mix(in srgb, var(--gv-c) 22%, transparent);
   color: var(--gv-c);
+  background: rgb(10 10 14 / 0.72);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gv-c) 55%, transparent);
+  backdrop-filter: blur(4px);
+}
+.gv-card-md .gv-rarity,
+.gv-card-lg .gv-rarity { font-size: 11px; padding: 3px 10px 3px 7px; }
+.gv-gem { display: inline-flex; gap: 1.5px; }
+.gv-gem i {
+  display: block;
+  width: 5px;
+  height: 5px;
+  transform: rotate(45deg);
+  border-radius: 1px;
+  background: var(--gv-c);
+  box-shadow: 0 0 4px var(--gv-c);
 }
 .gv-count {
   border-radius: 999px;
-  padding: 1px 7px;
+  padding: 2px 8px;
   font-size: 11px;
   font-weight: 900;
-  background: var(--gv-c);
+  background: linear-gradient(180deg, #fff, var(--gv-c));
   color: #0b0b0e;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.5);
 }
-.gv-art {
+.gv-card-body {
   position: relative;
-  aspect-ratio: 1;
-  overflow: hidden;
-  border-radius: 8px;
-  background: #23232b;
-}
-.gv-art img { display: block; height: 100%; width: 100%; object-fit: cover; }
-.gv-art-hidden {
+  z-index: 2;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 2.4rem;
-  font-weight: 900;
-  color: color-mix(in srgb, var(--gv-c) 55%, #3a3a44);
-  background: repeating-linear-gradient(45deg, #1c1c23 0 10px, #202029 10px 20px);
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: -1.4rem;
+  padding: 0 9px 8px;
 }
-.gv-card-body { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: 2px; }
-.gv-title { overflow: hidden; font-weight: 800; line-height: 1.15; text-overflow: ellipsis; white-space: nowrap; }
-.gv-card-sm .gv-title { font-size: 12px; }
-.gv-artist { overflow: hidden; font-size: 12px; color: #b4b4c0; text-overflow: ellipsis; white-space: nowrap; }
+.gv-card-md .gv-card-body,
+.gv-card-lg .gv-card-body { margin-top: -2rem; padding: 0 12px 12px; gap: 3px; }
+.gv-title {
+  overflow: hidden;
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.8);
+}
+.gv-card-sm .gv-title { font-size: 12.5px; }
+.gv-artist { overflow: hidden; font-size: 12px; font-weight: 600; color: color-mix(in srgb, var(--gv-c) 35%, #c8c8d2); text-overflow: ellipsis; white-space: nowrap; }
 .gv-card-sm .gv-artist { font-size: 11px; }
-.gv-facts { margin-top: auto; display: flex; flex-direction: column; gap: 3px; font-size: 11px; }
+.gv-facts {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border-top: 1px solid color-mix(in srgb, var(--gv-c) 30%, transparent);
+  padding-top: 6px;
+  font-size: 11px;
+}
+.gv-card-lg .gv-facts { font-size: 12px; gap: 4px; }
 .gv-facts div { display: flex; justify-content: space-between; gap: 8px; }
 .gv-facts dt { color: #8a8a96; }
 .gv-facts dd { overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
 .gv-pop { display: flex; align-items: flex-end; gap: 2px; }
-.gv-pop span { display: block; width: 4px; height: 10px; border-radius: 2px; background: #3a3a44; }
-.gv-pop span.on { background: var(--gv-c); }
-.gv-shine { pointer-events: none; position: absolute; inset: 0; opacity: 0; }
+.gv-pop span { display: block; width: 4px; border-radius: 2px; background: #34343e; }
+.gv-pop span:nth-child(1) { height: 5px; }
+.gv-pop span:nth-child(2) { height: 7px; }
+.gv-pop span:nth-child(3) { height: 9px; }
+.gv-pop span:nth-child(4) { height: 11px; }
+.gv-pop span:nth-child(5) { height: 13px; }
+.gv-pop span.on { background: var(--gv-c); box-shadow: 0 0 4px var(--gv-c); }
+.gv-sm-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 10px; color: #8a8a96; }
+
+/* Couches d'effets (vides par défaut). */
+.gv-shine,
+.gv-holo,
+.gv-sparkles { pointer-events: none; position: absolute; inset: 0; opacity: 0; }
+.gv-holo { z-index: 1; }
+.gv-sparkles { z-index: 5; }
 
 /* Silhouette : non découverte. */
-.gv-silhouette { background: #2a2a33; }
-.gv-silhouette .gv-title { color: #5a5a66; }
+.gv-silhouette { background: linear-gradient(160deg, #34343e, #1f1f26); }
+.gv-silhouette .gv-card-inner { background: #121217; }
+.gv-silhouette .gv-title { color: #5a5a66; text-shadow: none; }
+.gv-art-hidden {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.6rem;
+  font-weight: 900;
+  color: color-mix(in srgb, var(--gv-c) 55%, #3a3a44);
+  background:
+    radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--gv-c) 16%, transparent), transparent 60%),
+    repeating-linear-gradient(45deg, #17171d 0 10px, #1b1b22 10px 20px);
+}
 
-/* Raretés : du plus simple au plus travaillé. */
-.gv-r-hit { box-shadow: 0 0 14px -4px var(--gv-c); }
-.gv-r-tube { background: linear-gradient(135deg, #f472b6, #a855f7, #f472b6); box-shadow: 0 0 18px -4px var(--gv-c); }
-.gv-r-classique { background: linear-gradient(135deg, #fde68a, #f59e0b 40%, #fff7d6 55%, #d97706); box-shadow: 0 0 22px -4px #fbbf24; }
+/* ---------- Raretés ---------- */
+
+/* Face B : métal brossé gris, sobre. */
+.gv-r-faceb { --gv-frame: linear-gradient(160deg, #d1d5db, #6b7280 45%, #9ca3af 70%, #4b5563); }
+
+/* Single : acier bleuté, liseré cyan. */
+.gv-r-single { --gv-frame: linear-gradient(160deg, #a5f3fc, #0891b2 40%, #67e8f9 62%, #155e75); }
+.gv-r-single .gv-card-inner { box-shadow: inset 0 0 0 1px rgb(34 211 238 / 0.25); }
+
+/* Hit : améthyste, double liseré, halo. */
+.gv-r-hit { --gv-frame: linear-gradient(150deg, #ede9fe, #7c3aed 35%, #c4b5fd 55%, #5b21b6 80%, #a78bfa); box-shadow: 0 0 16px -6px #a78bfa; }
+.gv-r-hit .gv-card-inner {
+  background: radial-gradient(130% 70% at 50% 100%, rgb(124 58 237 / 0.28), transparent 60%), linear-gradient(180deg, #1d1a28, #0c0b12);
+  box-shadow: inset 0 0 0 1px rgb(167 139 250 / 0.35), inset 0 0 0 3px rgb(12 11 18), inset 0 0 0 4px rgb(167 139 250 / 0.18);
+}
+
+/* Tube : cadre holographique rose-violet, pochette à reflets. */
+.gv-r-tube {
+  --gv-frame: linear-gradient(125deg, #fbcfe8, #ec4899 22%, #a855f7 42%, #67e8f9 60%, #f472b6 80%, #fde68a);
+  box-shadow: 0 0 20px -6px #f472b6, 0 0 40px -18px #a855f7;
+}
+.gv-r-tube .gv-card-inner {
+  background: radial-gradient(130% 70% at 50% 100%, rgb(236 72 153 / 0.3), transparent 60%), linear-gradient(180deg, #24152a, #0d0a10);
+}
+.gv-r-tube .gv-holo {
+  opacity: 0.35;
+  mix-blend-mode: color-dodge;
+  background: linear-gradient(115deg, transparent 20%, rgb(255 119 198 / 0.55) 38%, rgb(103 232 249 / 0.5) 50%, rgb(253 230 138 / 0.5) 62%, transparent 80%);
+  background-size: 250% 250%;
+  background-position: var(--gv-mx) var(--gv-my);
+}
+
+/* Classique : or massif gravé, éclat qui balaie la carte. */
+.gv-r-classique {
+  --gv-frame: linear-gradient(135deg, #fff7d6, #f59e0b 18%, #fde68a 34%, #b45309 50%, #fcd34d 66%, #92400e 82%, #fef3c7);
+  box-shadow: 0 0 24px -6px #fbbf24, 0 0 50px -20px #f59e0b;
+}
+.gv-r-classique .gv-card-inner {
+  background:
+    radial-gradient(130% 70% at 50% 100%, rgb(251 191 36 / 0.28), transparent 60%),
+    repeating-linear-gradient(135deg, rgb(251 191 36 / 0.04) 0 2px, transparent 2px 6px),
+    linear-gradient(180deg, #241c0d, #0e0b06);
+  box-shadow: inset 0 0 0 1px rgb(253 230 138 / 0.5), inset 0 0 0 3px #120e06, inset 0 0 0 4px rgb(251 191 36 / 0.35);
+}
+.gv-r-classique .gv-title { background: linear-gradient(180deg, #fffbeb, #fcd34d); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 1px 4px rgb(0 0 0 / 0.9)); }
 .gv-r-classique .gv-shine,
 .gv-r-legende .gv-shine {
+  z-index: 4;
   opacity: 1;
-  background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 0.28) 45%, transparent 60%);
-  transform: translateX(-60%);
+  background: linear-gradient(115deg, transparent 35%, rgb(255 255 255 / 0.32) 47%, rgb(255 255 255 / 0.06) 53%, transparent 62%);
+  transform: translateX(-70%);
 }
-.gv-r-legende { overflow: hidden; background: #ff4d6d; box-shadow: 0 0 26px -2px #ff4d6d; }
+.gv-r-classique .gv-holo {
+  opacity: 0.22;
+  mix-blend-mode: overlay;
+  background: repeating-linear-gradient(60deg, rgb(255 236 179 / 0.7) 0 1px, transparent 1px 7px);
+}
+
+/* Légende : cadre arc-en-ciel tournant, holographie complète, étincelles. */
+.gv-r-legende { overflow: hidden; --gv-frame: #ff4d6d; box-shadow: 0 0 28px -4px #ff4d6d, 0 0 60px -20px #a78bfa; }
 .gv-r-legende::before {
   content: '';
   position: absolute;
   inset: -50%;
   z-index: -1;
-  background: conic-gradient(#ff4d6d, #facc15, #22d3ee, #a78bfa, #ff4d6d);
+  background: conic-gradient(#ff4d6d, #facc15, #4ade80, #22d3ee, #a78bfa, #f472b6, #ff4d6d);
 }
-.gv-r-legende .gv-card-inner { background: radial-gradient(120% 80% at 50% 0%, #3a1020, #0e0e12 60%); }
+.gv-r-legende .gv-card-inner {
+  background:
+    radial-gradient(130% 70% at 50% 100%, rgb(255 77 109 / 0.35), transparent 60%),
+    radial-gradient(80% 50% at 50% 0%, rgb(167 139 250 / 0.25), transparent 70%),
+    linear-gradient(180deg, #2a0f1c, #0c080d);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35), inset 0 0 0 3px #0c080d, inset 0 0 0 4px rgb(255 77 109 / 0.4);
+}
+.gv-r-legende .gv-title { background: linear-gradient(90deg, #fff, #ffd1dc, #fff4c2, #c7f9ff, #fff); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 1px 5px rgb(0 0 0 / 0.95)); }
+.gv-r-legende .gv-holo {
+  opacity: 0.4;
+  mix-blend-mode: color-dodge;
+  background:
+    repeating-linear-gradient(115deg, rgb(255 77 109 / 0.5) 0%, rgb(250 204 21 / 0.45) 6%, rgb(74 222 128 / 0.45) 12%, rgb(34 211 238 / 0.45) 18%, rgb(167 139 250 / 0.5) 24%, rgb(255 77 109 / 0.5) 30%),
+    radial-gradient(circle at var(--gv-mx) var(--gv-my), rgb(255 255 255 / 0.55), transparent 45%);
+  background-size: 300% 300%, 100% 100%;
+  background-position: var(--gv-mx) var(--gv-my), center;
+}
+.gv-r-legende .gv-sparkles,
+.gv-r-classique .gv-sparkles {
+  /* Quelques étoiles, visibles seulement sur les cartes animées. */
+  background-image:
+    radial-gradient(circle at 18% 22%, #fff 0 1.2px, transparent 2.5px),
+    radial-gradient(circle at 74% 14%, #fff 0 1px, transparent 2.2px),
+    radial-gradient(circle at 86% 48%, #fff 0 1.4px, transparent 3px),
+    radial-gradient(circle at 30% 61%, #fff 0 0.9px, transparent 2px),
+    radial-gradient(circle at 62% 78%, #fff 0 1.2px, transparent 2.6px),
+    radial-gradient(circle at 12% 88%, #fff 0 0.9px, transparent 2px);
+}
 
-/* Effets animés (révélation, carte agrandie, survol). */
+/* ---------- Effets animés (révélation, carte agrandie, survol) ---------- */
 @keyframes gv-spin { to { transform: rotate(1turn); } }
-@keyframes gv-sheen { from { transform: translateX(-70%); } to { transform: translateX(70%); } }
-.gv-animated.gv-r-legende::before { animation: gv-spin 4s linear infinite; }
-.gv-animated .gv-shine { animation: gv-sheen 2.6s ease-in-out infinite alternate; }
+@keyframes gv-sheen { from { transform: translateX(-75%); } to { transform: translateX(75%); } }
+@keyframes gv-holo-drift { from { background-position: 0% 50%, center; } to { background-position: 100% 50%, center; } }
+@keyframes gv-twinkle { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+@keyframes gv-pulse { 0%, 100% { box-shadow: 0 0 24px -6px var(--gv-c); } 50% { box-shadow: 0 0 40px -4px var(--gv-c); } }
+.gv-animated.gv-r-legende::before { animation: gv-spin 5s linear infinite; }
+.gv-animated .gv-shine { animation: gv-sheen 2.8s ease-in-out infinite alternate; }
+.gv-animated.gv-r-legende .gv-holo { animation: gv-holo-drift 6s ease-in-out infinite alternate; }
+.gv-animated.gv-r-legende .gv-sparkles,
+.gv-animated.gv-r-classique .gv-sparkles { animation: gv-twinkle 1.8s ease-in-out infinite; }
+.gv-animated.gv-r-tube,
+.gv-animated.gv-r-classique { animation: gv-pulse 2.4s ease-in-out infinite; }
 @media (hover: hover) {
-  .gv-r-legende:hover::before { animation: gv-spin 4s linear infinite; }
+  .gv-r-legende:hover::before { animation: gv-spin 5s linear infinite; }
   .gv-r-classique:hover .gv-shine,
-  .gv-r-legende:hover .gv-shine { animation: gv-sheen 2.6s ease-in-out infinite alternate; }
+  .gv-r-legende:hover .gv-shine { animation: gv-sheen 2.8s ease-in-out infinite alternate; }
+  .gv-r-legende:hover .gv-sparkles { animation: gv-twinkle 1.8s ease-in-out infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gv-card { transform: none !important; }
+  .gv-card *,
+  .gv-card::before,
+  .gv-card { animation: none !important; }
 }
 
 /* Découverte : plus la carte est rare, plus l'entrée est spectaculaire. */
@@ -125,15 +300,21 @@
   60% { opacity: 1; transform: perspective(800px) rotateY(-8deg) scale(1.04); }
   100% { transform: none; }
 }
+@keyframes gv-flip-legend {
+  0% { opacity: 0; transform: perspective(800px) rotateY(540deg) scale(0.5); filter: brightness(3); }
+  70% { opacity: 1; transform: perspective(800px) rotateY(-10deg) scale(1.08); filter: brightness(1.4); }
+  100% { transform: none; filter: none; }
+}
 @keyframes gv-burst {
   0% { opacity: 0.9; transform: scale(0.4); }
   100% { opacity: 0; transform: scale(2.2); }
 }
+@keyframes gv-rays { from { transform: rotate(0deg) scale(0.6); opacity: 0; } 30% { opacity: 0.9; } to { transform: rotate(120deg) scale(1.6); opacity: 0; } }
 .gv-reveal { animation: gv-flip-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .gv-reveal-2 { animation-duration: 0.8s; }
 .gv-reveal-3 { animation-duration: 1s; }
-.gv-reveal-4,
-.gv-reveal-5 { animation-duration: 1.2s; }
+.gv-reveal-4 { animation: gv-flip-legend 1.3s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.gv-reveal-5 { animation: gv-flip-legend 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .gv-reveal-burst {
   pointer-events: none;
   position: absolute;
@@ -144,6 +325,15 @@
   border-radius: 999px;
   background: radial-gradient(circle, var(--gv-c), transparent 65%);
   animation: gv-burst 1.4s ease-out both;
+}
+.gv-reveal-rays {
+  pointer-events: none;
+  position: absolute;
+  inset: -40%;
+  z-index: -1;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--gv-c) 55%, transparent) 0 6deg, transparent 6deg 22deg);
+  mask: radial-gradient(circle, #000 20%, transparent 65%);
+  animation: gv-rays 2.4s ease-out both;
 }
 
 /* Grille de collection. */
@@ -168,3 +358,60 @@
 .gv-timebar > span { display: block; height: 100%; transform-origin: left; background: linear-gradient(90deg, #22d3ee, #a78bfa, #ff4d6d); }
 @keyframes gv-shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 .gv-shake { animation: gv-shake 0.25s ease-in-out 2; }
+
+/* ---------- Collections (albums, artistes, thèmes) ---------- */
+.gv-coll-tile,
+.gv-coll-hero {
+  --gv-bg: none;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 1.25rem;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  background: #14141a;
+  color: #fff;
+}
+.gv-coll-tile { width: 100%; min-width: 0; padding: 0.8rem; transition: transform 0.2s ease, border-color 0.2s; }
+.gv-coll-tile:hover { transform: translateY(-2px); border-color: rgb(255 255 255 / 0.25); }
+.gv-coll-tile::before,
+.gv-coll-hero::before {
+  /* Pochette floutée en fond (image déjà téléchargée par la vignette). */
+  content: '';
+  position: absolute;
+  inset: -20%;
+  z-index: -2;
+  background: var(--gv-bg) center / cover;
+  filter: blur(28px) saturate(1.4);
+  opacity: 0.55;
+}
+.gv-coll-tile::after,
+.gv-coll-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, rgb(12 12 16 / 0.55), rgb(12 12 16 / 0.85));
+}
+.gv-coll-hero { flex-direction: column; align-items: flex-start; padding: 1.5rem; gap: 1.25rem; }
+@media (min-width: 768px) { .gv-coll-hero { flex-direction: row; align-items: center; padding: 2rem; gap: 2rem; } }
+.gv-coll-art {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  background: #23232b;
+  box-shadow: 0 10px 30px -8px rgb(0 0 0 / 0.8), 0 0 0 1px rgb(255 255 255 / 0.12);
+}
+.gv-coll-art img { display: block; height: 100%; width: 100%; object-fit: cover; }
+.gv-coll-art[data-kind='album']::after {
+  /* Disque qui dépasse de la pochette. */
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.15);
+}
+.gv-coll-done { border-color: rgb(251 191 36 / 0.6); box-shadow: 0 0 22px -8px #fbbf24; }
+.gv-coll-done::after { background: linear-gradient(90deg, rgb(40 28 6 / 0.6), rgb(12 12 16 / 0.85)); }

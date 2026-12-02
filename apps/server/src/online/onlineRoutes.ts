@@ -1,5 +1,5 @@
 import { ONLINE_RULES, type OnlineStatus } from '@musicover/shared';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AccountService } from '../accounts/accountService.js';
@@ -69,31 +69,16 @@ export async function registerOnlineRoutes(app: FastifyInstance, deps: OnlineRou
     return row;
   }
 
-  app.get('/api/online/status', async (req): Promise<OnlineStatus> => {
-    const row = await requireUser(req);
-    const [next, size] = await Promise.all([deps.engine.nextGameAt(row.user.id), deps.store.poolSize()]);
-    return {
-      nextGameAt: next?.toISOString() ?? null,
-      poolSize: size,
-      poolReady: size >= ONLINE_RULES.rounds,
-      serverNow: now().toISOString(),
-    };
-  });
-
-  app.get('/api/online/audio/:token', async (req, reply) => {
-    const row = await requireUser(req);
-    const { token } = z.object({ token: z.string().regex(/^[\w-]{10,40}$/) }).parse(req.params);
-    const grant = deps.engine.audioGrant(token, row.user.id);
-    if (!grant) throw new DomainError('NOT_FOUND', 'Extrait indisponible.');
-    let pending = audioCache.get(grant.previewUrl);
+  async function sendAudio(req: FastifyRequest, reply: FastifyReply, previewUrl: string) {
+    let pending = audioCache.get(previewUrl);
     if (!pending) {
       if (audioCache.size >= 40) audioCache.delete(audioCache.keys().next().value!);
-      pending = fetchAudio(grant.previewUrl).catch(() => null);
-      audioCache.set(grant.previewUrl, pending);
+      pending = fetchAudio(previewUrl).catch(() => null);
+      audioCache.set(previewUrl, pending);
     }
     const file = await pending;
     if (!file) {
-      audioCache.delete(grant.previewUrl);
+      audioCache.delete(previewUrl);
       throw new DomainError('NOT_FOUND', 'Extrait indisponible.');
     }
     reply
@@ -109,6 +94,51 @@ export async function registerOnlineRoutes(app: FastifyInstance, deps: OnlineRou
         .send(file.body.subarray(range.start, range.end + 1));
     }
     return reply.send(file.body);
+  }
+
+  app.get('/api/online/status', async (req): Promise<OnlineStatus> => {
+    const row = await requireUser(req);
+    const [next, size, cooldownMs] = await Promise.all([
+      deps.engine.nextGameAt(row.user.id),
+      deps.store.poolSize(),
+      deps.engine.cooldownFor(row.user.id),
+    ]);
+    return {
+      nextGameAt: next?.toISOString() ?? null,
+      poolSize: size,
+      poolReady: size >= ONLINE_RULES.rounds,
+      serverNow: now().toISOString(),
+      cooldownMs,
+      invitations: deps.engine.invitationsFor(row.user.id),
+    };
+  });
+
+  app.post('/api/online/invitations/:id/dismiss', async (req) => {
+    const row = await requireUser(req);
+    if (req.headers['x-csrf-token'] !== row.session.csrfToken) throw new DomainError('FORBIDDEN', 'Requête refusée (protection CSRF).');
+    const { id } = z.object({ id: z.string().uuid() }).parse(req.params);
+    deps.engine.dismissInvitation(row.user.id, id);
+    return { ok: true };
+  });
+
+  app.get('/api/online/audio/:token', async (req, reply) => {
+    const row = await requireUser(req);
+    const { token } = z.object({ token: z.string().regex(/^[\w-]{10,40}$/) }).parse(req.params);
+    const grant = deps.engine.audioGrant(token, row.user.id);
+    if (!grant) throw new DomainError('NOT_FOUND', 'Extrait indisponible.');
+    return sendAudio(req, reply, grant.previewUrl);
+  });
+
+  /**
+   * Écoute d'une carte de la collection (demande de Tim, 02/12/2026) : seulement une carte
+   * possédée ; une silhouette n'a pas d'identifiant côté client, donc rien à demander.
+   */
+  app.get('/api/collection/cards/:trackId/audio', async (req, reply) => {
+    const row = await requireUser(req);
+    const { trackId } = z.object({ trackId: z.string().min(1).max(40) }).parse(req.params);
+    const previewUrl = await deps.store.ownedPreview(row.user.id, trackId);
+    if (!previewUrl) throw new DomainError('NOT_FOUND', 'Extrait indisponible.');
+    return sendAudio(req, reply, previewUrl);
   });
 
   /** Photo d'un adversaire : seulement entre joueurs de la même partie en ligne. */

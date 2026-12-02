@@ -41,3 +41,14 @@ export async function grantCreatorPerks(db: Db, userId: string): Promise<void> {
       },
     });
 }
+
+/**
+ * Compte de test du mode en ligne (code ami de Tim, demande du 02/12/2026) : 30 s entre deux
+ * parties en ligne et titre/artiste du morceau en cours visibles (petit œil). Côté serveur seulement.
+ */
+export const ONLINE_TESTER_FRIEND_CODES: ReadonlySet<string> = new Set(['7E095153']);
+
+export async function isOnlineTester(db: Db, userId: string): Promise<boolean> {
+  const [u] = await db.select({ code: users.friendCode }).from(users).where(eq(users.id, userId)).limit(1);
+  return !!u && ONLINE_TESTER_FRIEND_CODES.has(u.code);
+}

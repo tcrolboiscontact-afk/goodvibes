@@ -118,6 +118,9 @@ Voir `docs/EN_LIGNE.md`.
 -   `online_participations` : une ligne par compte et partie en ligne
     (début, bonnes réponses, place). Sert à la limite d'une partie par
     heure. Supprimé en cascade avec le compte.
+-   `online_pool_builds` : construction du catalogue en cours ou terminée, avec les sources déjà traitées (reprise après une mise en veille du serveur).
+-   `push_subscriptions` : abonnement aux notifications d'un appareil (adresse du service de push, clés, choix « partie disponible » / « invitations »). Supprimé avec le compte.
+-   Colonnes ajoutées (0010) : `online_tracks.deezer_artist_id`, `artist_fans`, `artist_picture_url` ; `online_participations.ready_notified_at`.
 -   Les parties elles-mêmes vivent en mémoire du serveur (moins de 6 min).
 
 ### UserSession

@@ -1,11 +1,6 @@
-import { CARD_RARITY_DEFS, cardRarityRank, type CardRarity, type CardView, type HiddenCard } from '@musicover/shared';
-import type { CSSProperties } from 'react';
-
-/** Popularité Deezer (0 à 1 000 000) en jauge de 0 à 5 barres. */
-function popularityBars(p: number | null): number {
-  if (!p) return 0;
-  return Math.max(1, Math.min(5, Math.round((p / 1_000_000) * 5)));
-}
+import { CARD_RARITY_DEFS, cardRarityRank, popularityBars, type CardRarity, type CardView, type HiddenCard } from '@musicover/shared';
+import { useRef, type CSSProperties, type PointerEvent } from 'react';
+import { prefersReducedMotion } from '../../lib/motion.js';
 
 function Fallback({ seed }: { seed: string }) {
   let h = 0;
@@ -42,15 +37,45 @@ export function TrackCard({
 }) {
   const def = CARD_RARITY_DEFS[card.rarity];
   const bars = popularityBars(card.popularity);
+  const rank = cardRarityRank(card.rarity);
+  const ref = useRef<HTMLElement>(null);
+  // Inclinaison et reflets qui suivent le doigt / la souris (cartes agrandies seulement).
+  const tilt = animated && size !== 'sm' && !prefersReducedMotion();
+  function onMove(e: PointerEvent<HTMLElement>) {
+    const el = ref.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width;
+    const y = (e.clientY - r.top) / r.height;
+    el.style.setProperty('--gv-rx', `${(x - 0.5) * 14}deg`);
+    el.style.setProperty('--gv-ry', `${(0.5 - y) * 14}deg`);
+    el.style.setProperty('--gv-mx', `${Math.round(x * 100)}%`);
+    el.style.setProperty('--gv-my', `${Math.round(y * 100)}%`);
+  }
+  function onLeave() {
+    const el = ref.current;
+    if (!el) return;
+    for (const v of ['--gv-rx', '--gv-ry', '--gv-mx', '--gv-my']) el.style.removeProperty(v);
+  }
   return (
     <article
-      className={`gv-card gv-card-${size} gv-r-${card.rarity} ${animated ? 'gv-animated' : ''} ${reveal ? `gv-reveal gv-reveal-${cardRarityRank(card.rarity)}` : ''} ${className}`}
+      ref={ref}
+      onPointerMove={tilt ? onMove : undefined}
+      onPointerLeave={tilt ? onLeave : undefined}
+      className={`gv-card gv-card-${size} gv-r-${card.rarity} ${animated ? 'gv-animated' : ''} ${reveal ? `gv-reveal gv-reveal-${rank}` : ''} ${className}`}
       style={{ '--gv-c': def.color } as CSSProperties}
       aria-label={`${card.title}, ${card.artist}, carte ${def.label}${count > 1 ? `, ${count} exemplaires` : ''}`}
     >
       <div className="gv-card-inner">
         <div className="gv-card-head">
-          <span className="gv-rarity">{def.label}</span>
+          <span className="gv-rarity">
+            <span className="gv-gem" aria-hidden>
+              {Array.from({ length: rank + 1 }, (_, i) => (
+                <i key={i} />
+              ))}
+            </span>
+            {def.label}
+          </span>
           {count > 1 && <span className="gv-count">x{count}</span>}
         </div>
         <div className="gv-art">
@@ -59,11 +84,21 @@ export function TrackCard({
           ) : (
             <Fallback seed={card.trackId} />
           )}
-          <span className="gv-shine" aria-hidden />
+          <span className="gv-holo" aria-hidden />
         </div>
         <div className="gv-card-body">
           <p className="gv-title">{card.title}</p>
           <p className="gv-artist">{card.artist}</p>
+          {size === 'sm' && (
+            <div className="gv-sm-foot">
+              <span>{card.releaseYear ?? ''}</span>
+              <span className="gv-pop" aria-label={`Popularité ${bars} sur 5`}>
+                {[1, 2, 3, 4, 5].map((i) => (
+                  <span key={i} className={i <= bars ? 'on' : ''} />
+                ))}
+              </span>
+            </div>
+          )}
           {size !== 'sm' && (
             <dl className="gv-facts">
               {card.album && (
@@ -89,6 +124,8 @@ export function TrackCard({
             </dl>
           )}
         </div>
+        <span className="gv-shine" aria-hidden />
+        <span className="gv-sparkles" aria-hidden />
       </div>
     </article>
   );
@@ -105,7 +142,14 @@ export function SilhouetteCard({ card, size = 'sm' }: { card: HiddenCard; size?:
     >
       <div className="gv-card-inner">
         <div className="gv-card-head">
-          <span className="gv-rarity">{def.label}</span>
+          <span className="gv-rarity">
+            <span className="gv-gem" aria-hidden>
+              {Array.from({ length: cardRarityRank(card.rarity as CardRarity) + 1 }, (_, i) => (
+                <i key={i} />
+              ))}
+            </span>
+            {def.label}
+          </span>
         </div>
         <div className="gv-art gv-art-hidden">
           <span aria-hidden>?</span>

@@ -46,6 +46,7 @@ jamais sur GitHub.
    (offre Free, région Frankfurt).
 3. Render demande les variables marquées secrètes :
    - `DATABASE_URL` : colle la chaîne Neon de l'étape 1.
+   - `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` (notifications, facultatif) : générées une fois avec `npx web-push generate-vapid-keys` ; vides = notifications masquées (voir `docs/EN_LIGNE.md`)
    - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` : laisse vide pour l'instant
      (voir étape 5). Sans elles, le jeu marche en mode invité.
 4. Valide. Le premier déploiement prend quelques minutes. À la fin, le jeu

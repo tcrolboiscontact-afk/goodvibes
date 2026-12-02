@@ -21,6 +21,10 @@ const envSchema = z.object({
   /** Connexion Google (comptes). Vides = bouton Google masqué. Aucune valeur par défaut. */
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
+  /** Notifications sur téléphone (Web Push). Vides = notifications masquées. `npx web-push generate-vapid-keys`. */
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  VAPID_SUBJECT: z.string().optional(),
   /** Dossier du build du front à servir (production). Vide = non servi. */
   WEB_DIST_DIR: z.string().optional(),
 });
@@ -30,6 +34,7 @@ export interface AppConfig {
   devWebPort: number;
   music: MusicSourceConfig;
   google?: { clientId: string; clientSecret: string };
+  vapid?: { publicKey: string; privateKey: string; subject: string };
   /** Cookies « Secure » (production, HTTPS). */
   secureCookies?: boolean;
   corsOrigins: string[];
@@ -69,6 +74,15 @@ export function loadEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
     google:
       e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET
         ? { clientId: e.GOOGLE_CLIENT_ID, clientSecret: e.GOOGLE_CLIENT_SECRET }
+        : undefined,
+    vapid:
+      e.VAPID_PUBLIC_KEY && e.VAPID_PRIVATE_KEY
+        ? {
+            publicKey: e.VAPID_PUBLIC_KEY,
+            privateKey: e.VAPID_PRIVATE_KEY,
+            // Contact exigé par les services de push : adresse du site par défaut.
+            subject: e.VAPID_SUBJECT || (e.PUBLIC_BASE_URL ? e.PUBLIC_BASE_URL.replace(/\/+$/, '') : 'mailto:contact@goodvibes.invalid'),
+          }
         : undefined,
     secureCookies: e.NODE_ENV === 'production',
     corsOrigins: e.CORS_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean),

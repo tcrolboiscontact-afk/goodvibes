@@ -5,6 +5,7 @@ import { AccessoryEditor } from '../components/AccessoryEditor.js';
 import { AccountStatsPanel } from '../components/AccountStatsPanel.js';
 import { Avatar } from '../components/Avatar.js';
 import { InstallAppCard } from '../components/InstallAppCard.js';
+import { NotificationsCard } from '../components/NotificationsCard.js';
 import { SiteHeader } from '../components/SiteHeader.js';
 import { PhotoCropper } from '../components/PhotoCropper.js';
 import { Button, Card, Notice, Screen, Tabs, TextField, Title } from '../components/ui.js';
@@ -223,13 +224,14 @@ export function AccountPage() {
           {googleLinked && <Notice>Compte Google lié. Tu peux maintenant te connecter avec Google ou ton mot de passe.</Notice>}
           <SignInMethods account={account} googleEnabled={googleEnabled} onChanged={refresh} />
           <InstallAppCard />
+          <NotificationsCard />
           <Card className="flex flex-col gap-3 text-sm">
             <h2 className="font-medium">Ce qui est conservé</h2>
             <p className="text-muted">
               Ton identifiant de connexion et le hash de ton mot de passe (jamais le mot de passe lui-même), ton
               identifiant Google et ton e-mail si tu as lié Google, ton pseudo, ta photo et tes accessoires par défaut, tes succès, ta
               garde-robe, tes Disques et tes achats, ainsi que l’historique de tes parties terminées (ton score, ton rang, tes votes et les
-              morceaux que tu as apportés, rien sur les autres joueurs), tant que le compte existe. Les photos utilisées
+              morceaux que tu as apportés, rien sur les autres joueurs), tes cartes du mode en ligne et tes abonnements aux notifications, tant que le compte existe. Les photos utilisées
               dans une ROOM sont des copies supprimées avec la ROOM.
             </p>
             <Button

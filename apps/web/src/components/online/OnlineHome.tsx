@@ -67,9 +67,9 @@ export function HomeModeSwitch({ mode, onChange }: { mode: HomeMode; onChange: (
 
 /** Cartes d'exemple de l'accueil (morceaux fictifs). */
 const SAMPLE: CardView[] = [
-  { trackId: 'exemple-1', title: 'Ton prochain tube', artist: 'Artiste mystère', album: 'Premier album', artworkUrl: null, genre: 'Pop', releaseYear: 2024, rarity: 'hit', popularity: 700_000, appleMusicUrl: null },
-  { trackId: 'exemple-22', title: 'Hymne éternel', artist: 'Légende du rock', album: 'Best of', artworkUrl: null, genre: 'Rock', releaseYear: 1975, rarity: 'legende', popularity: 990_000, appleMusicUrl: null },
-  { trackId: 'exemple-333', title: 'Pépite cachée', artist: 'Groupe indé', album: 'Maquettes', artworkUrl: null, genre: 'Indé', releaseYear: 2019, rarity: 'classique', popularity: 880_000, appleMusicUrl: null },
+  { trackId: 'exemple-1', title: 'Ton prochain tube', artist: 'Artiste mystère', album: 'Premier album', artworkUrl: null, genre: 'Pop', releaseYear: 2024, rarity: 'hit', popularity: 700_000, appleMusicUrl: null, artistFans: null },
+  { trackId: 'exemple-22', title: 'Hymne éternel', artist: 'Légende du rock', album: 'Best of', artworkUrl: null, genre: 'Rock', releaseYear: 1975, rarity: 'legende', popularity: 990_000, appleMusicUrl: null, artistFans: null },
+  { trackId: 'exemple-333', title: 'Pépite cachée', artist: 'Groupe indé', album: 'Maquettes', artworkUrl: null, genre: 'Indé', releaseYear: 2019, rarity: 'classique', popularity: 880_000, appleMusicUrl: null, artistFans: null },
 ];
 
 /** Accueil du mode en ligne : concept, déroulé, raretés et récompenses. Textes courts. */
@@ -82,7 +82,7 @@ export function OnlineHome({ account }: { account: Account | null }) {
             <h1 className="mc-gradient-text text-5xl font-black tracking-tight lg:text-7xl">Goodvibes</h1>
             <p className="text-xl font-semibold lg:text-2xl">Le blindtest qui remplit ta collection.</p>
             <p className="max-w-sm text-muted lg:text-lg">
-              Joue contre le monde, trouve le titre ou l’artiste, et gagne la carte du son.
+              Joue contre le monde, trouve le titre et gagne la carte du son.
             </p>
           </div>
           {account ? (
@@ -134,7 +134,7 @@ export function OnlineHome({ account }: { account: Account | null }) {
               {ONLINE_RULES.rounds} extraits de 30 secondes. Juste le son, rien d’autre.
             </Step>
             <Step n={3} color="#f472b6" title="Tape ta réponse">
-              Le titre ou l’artiste suffit. Les petites fautes passent.
+              Le titre gagne la carte, l’artiste des Disques d’or. Les petites fautes passent.
             </Step>
             <Step n={4} color="#fbbf24" title="Gagne la carte">
               Trouvé : la carte rejoint ta collection. Raté : tu découvres le son.

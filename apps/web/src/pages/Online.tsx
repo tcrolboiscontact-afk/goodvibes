@@ -1,24 +1,34 @@
 import {
   CARD_RARITY_DEFS,
   ONLINE_RULES,
+  cardRarityRank,
   type Amounts,
   type CardView,
+  type OnlineInvitation,
   type OnlineMyState,
+  type OnlinePlayerView,
   type OnlineRoomState,
   type OnlineStatus,
+  type PublicPlayer,
 } from '@musicover/shared';
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Avatar } from '../components/Avatar.js';
+import { StyledName, TitleTag } from '../components/PlayerName.js';
+import { EmoteLayer } from '../components/emotes/EmoteLayer.js';
+import { EmotePicker } from '../components/emotes/EmotePicker.js';
 import { SiteHeader } from '../components/SiteHeader.js';
 import { CurrencyIcon } from '../components/cosmetics/Currency.js';
 import { Confetti } from '../components/game/Confetti.js';
-import { CheckIcon, SpeakerIcon, SpeakerOffIcon } from '../components/game/icons.js';
+import { CheckIcon, EyeIcon, EyeOffIcon, SpeakerIcon, SpeakerOffIcon } from '../components/game/icons.js';
 import { TrackCard } from '../components/online/TrackCard.js';
 import { Button, Card, Notice, Screen } from '../components/ui.js';
 import { useAccount } from '../lib/account.js';
 import { errorMessage } from '../lib/api.js';
-import { formatClock, onlineApi, useOnlineGame, useRemaining } from '../lib/online.js';
+import { PHONE_DISPLAY, useEmotes } from '../lib/emotes.js';
+import { useFriends } from '../lib/friends.js';
+import { formatClock, measureOffset, onlineApi, useOnlineGame, useRemaining } from '../lib/online.js';
+import type { RoomSocket } from '../lib/useRoomSocket.js';
 import { useOnlineAudio } from '../lib/onlineAudio.js';
 
 /**
@@ -29,20 +39,33 @@ export function OnlinePage() {
   const { account, googleEnabled, loading } = useAccount();
   const game = useOnlineGame();
   const audio = useOnlineAudio(game.state, game.clockOffset);
-  const [status, setStatus] = useState<OnlineStatus | null>(null);
+  const emotes = useEmotes(game.socket as unknown as RoomSocket | null, PHONE_DISPLAY);
+  const [status, setStatus] = useState<(OnlineStatus & { offset: number }) | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
 
   const idle = game.connection === 'idle' || game.connection === 'error' || game.connection === 'left';
-  useEffect(() => {
-    if (!account || !idle) return;
+  const loadStatus = useCallback(() => {
     onlineApi
       .status()
       .then((s) => {
-        setStatus(s);
+        // Écart d'horloge mesuré une seule fois par réponse (compte à rebours fluide).
+        setStatus({ ...s, offset: measureOffset(s.serverNow) });
         setStatusError(null);
       })
       .catch((err: unknown) => setStatusError(errorMessage(err)));
-  }, [account, idle, game.state?.phase]);
+  }, []);
+  useEffect(() => {
+    if (!account || !idle) return;
+    loadStatus();
+    // Invitations d'amis et fin du délai : rafraîchis régulièrement et au retour sur la page.
+    const onVisible = () => document.visibilityState === 'visible' && loadStatus();
+    const t = setInterval(onVisible, 15_000);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [account, idle, game.state?.phase, loadStatus]);
 
   const inGame = !!game.state && (game.connection === 'searching' || game.connection === 'in-game' || game.state.phase === 'finished');
 
@@ -59,6 +82,8 @@ export function OnlinePage() {
           me={game.me}
           clockOffset={game.clockOffset}
           audio={audio}
+          emotes={emotes}
+          onInvite={game.invite}
           onLeave={game.leave}
           onGuess={game.guess}
           onAgain={() => game.leave()}
@@ -72,6 +97,13 @@ export function OnlinePage() {
           onSearch={() => {
             audio.unlock();
             game.search();
+          }}
+          onJoin={(id) => {
+            audio.unlock();
+            game.join(id);
+          }}
+          onDismiss={(id) => {
+            void onlineApi.dismissInvitation(id).catch(() => undefined).then(loadStatus);
           }}
         />
       )}
@@ -100,31 +132,38 @@ function OnlineLobby({
   left,
   connecting,
   onSearch,
+  onJoin,
+  onDismiss,
 }: {
-  status: OnlineStatus | null;
+  status: (OnlineStatus & { offset: number }) | null;
   error: string | null;
   left: boolean;
   connecting: boolean;
   onSearch: () => void;
+  onJoin: (inviteId: string) => void;
+  onDismiss: (inviteId: string) => void;
 }) {
-  const offset = status ? new Date(status.serverNow).getTime() - Date.now() : 0;
-  const wait = useRemaining(status?.nextGameAt ?? null, offset, 1000);
+  const wait = useRemaining(status?.nextGameAt ?? null, status?.offset ?? 0, 500);
   const cooling = !!status?.nextGameAt && wait > 0;
+  const hourly = (status?.cooldownMs ?? ONLINE_RULES.cooldownMs) >= ONLINE_RULES.cooldownMs;
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col items-center gap-6 py-6 text-center">
       <div className="flex flex-col gap-2">
         <h1 className="mc-gradient-text text-4xl font-black tracking-tight md:text-5xl">En ligne</h1>
-        <p className="text-lg font-semibold">8 extraits. Trouve le titre ou l’artiste.</p>
-        <p className="text-muted">Chaque son trouvé devient une carte de ta collection.</p>
+        <p className="text-lg font-semibold">8 extraits. Trouve le titre.</p>
+        <p className="text-muted">Chaque titre trouvé devient une carte de ta collection. L’artiste rapporte des Disques d’or en bonus.</p>
       </div>
       {left && <Notice>Tu as quitté la partie. Tes cartes gagnées sont gardées.</Notice>}
       {error && <Notice tone="error">{error}</Notice>}
+      {status?.invitations.map((inv) => (
+        <InvitationCard key={inv.id} invitation={inv} offset={status.offset} disabled={cooling || connecting} onJoin={onJoin} onDismiss={onDismiss} />
+      ))}
       {status && !status.poolReady && <Notice>Le catalogue en ligne se prépare. Reviens dans quelques minutes.</Notice>}
       {cooling ? (
         <Card className="flex w-full flex-col items-center gap-1">
           <p className="text-sm text-muted">Prochaine partie dans</p>
           <p className="text-3xl font-black tabular-nums">{formatClock(wait)}</p>
-          <p className="text-sm text-muted">Une partie en ligne par heure.</p>
+          <p className="text-sm text-muted">{hourly ? 'Une partie en ligne par heure.' : 'Compte de test : 30 s entre deux parties.'}</p>
         </Card>
       ) : (
         <Button type="button" onClick={onSearch} busy={connecting} disabled={!status?.poolReady} className="max-w-xs text-lg">
@@ -149,6 +188,37 @@ function OnlineLobby({
   );
 }
 
+function InvitationCard({
+  invitation,
+  offset,
+  disabled,
+  onJoin,
+  onDismiss,
+}: {
+  invitation: OnlineInvitation;
+  offset: number;
+  disabled: boolean;
+  onJoin: (id: string) => void;
+  onDismiss: (id: string) => void;
+}) {
+  const left = useRemaining(invitation.expiresAt, offset, 500);
+  if (left <= 0) return null;
+  return (
+    <Card className="mc-slide-up flex w-full flex-wrap items-center gap-3 text-left">
+      <p className="min-w-48 flex-1">
+        <strong>{invitation.fromNickname}</strong> t’invite dans sa partie en ligne.
+        <span className="block text-sm text-muted">Départ dans {Math.ceil(left / 1000)} s</span>
+      </p>
+      <button type="button" onClick={() => onDismiss(invitation.id)} className="min-h-11 px-2 text-sm text-muted">
+        Non merci
+      </button>
+      <Button type="button" onClick={() => onJoin(invitation.id)} disabled={disabled} className="w-auto px-5">
+        Rejoindre
+      </Button>
+    </Card>
+  );
+}
+
 function Rule({ color, title, children }: { color: string; title: string; children: ReactNode }) {
   return (
     <li className="rounded-2xl border border-line bg-surface/80 p-4" style={{ boxShadow: `inset 0 3px 0 ${color}` }}>
@@ -161,6 +231,13 @@ function Rule({ color, title, children }: { color: string; title: string; childr
 }
 
 type Audio = ReturnType<typeof useOnlineAudio>;
+type Emotes = ReturnType<typeof useEmotes>;
+type Invite = ReturnType<typeof useOnlineGame>['invite'];
+
+/** Joueurs en ligne au format attendu par le calque d'emotes. */
+function asPublicPlayers(players: OnlinePlayerView[]): PublicPlayer[] {
+  return players.map((p) => ({ ...p, id: p.userId }) as unknown as PublicPlayer);
+}
 type Guess = ReturnType<typeof useOnlineGame>['guess'];
 
 function GameScreen({
@@ -168,6 +245,8 @@ function GameScreen({
   me,
   clockOffset,
   audio,
+  emotes,
+  onInvite,
   onLeave,
   onGuess,
   onAgain,
@@ -176,14 +255,19 @@ function GameScreen({
   me: OnlineMyState | null;
   clockOffset: number;
   audio: Audio;
+  emotes: Emotes;
+  onInvite: Invite;
   onLeave: () => void;
   onGuess: Guess;
   onAgain: () => void;
 }) {
   const remaining = useRemaining(state.phaseEndsAt, clockOffset, 200);
   const myId = me?.userId;
+  const players = useMemo(() => asPublicPlayers(state.players), [state.players]);
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
+      {state.phase !== 'finished' && !emotes.hidden && <EmoteLayer items={emotes.items} players={players} variant="phone" />}
+      {state.phase !== 'finished' && <EmotePicker emotes={emotes} isHost={false} canSend />}
       {state.phase !== 'finished' && (
         <div className="flex items-center justify-between gap-3 text-sm">
           <span className="font-semibold">
@@ -205,12 +289,12 @@ function GameScreen({
         </div>
       )}
       <Players state={state} myId={myId} />
-      {state.phase === 'lobby' && <Lobby state={state} remaining={remaining} />}
+      {state.phase === 'lobby' && <Lobby state={state} me={me} remaining={remaining} onInvite={onInvite} />}
       {state.phase === 'intro' && (
         <Card className="flex flex-col items-center gap-2 py-10 text-center">
           <p className="text-sm text-muted">{state.ranked ? 'Partie classée' : 'Partie en solo'}</p>
           <p className="text-3xl font-black">Premier extrait dans {Math.ceil(remaining / 1000)} s</p>
-          <p className="text-muted">Titre ou artiste : une seule bonne réponse suffit.</p>
+          <p className="text-muted">Le titre gagne la carte. L’artiste rapporte des Disques d’or.</p>
         </Card>
       )}
       {state.phase === 'playing' && (
@@ -227,16 +311,19 @@ function Players({ state, myId }: { state: OnlineRoomState; myId: string | undef
   return (
     <ul className="flex flex-wrap justify-center gap-3" aria-label="Joueurs">
       {state.players.map((p) => (
-        <li key={p.userId} className={`flex w-16 flex-col items-center gap-1 text-center text-xs ${p.connected ? '' : 'opacity-40'}`}>
+        <li key={p.userId} className={`flex w-20 flex-col items-center gap-1 text-center text-xs ${p.connected ? '' : 'opacity-40'}`}>
           <span className="relative">
-            <Avatar nickname={p.nickname} photoUrl={p.photoUrl} composition={p.composition} size={48} />
+            <Avatar nickname={p.nickname} photoUrl={p.photoUrl} composition={p.composition} size={48} frame={p.frame} liteFrame />
             {p.foundCurrent && (
               <span className="absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full bg-success text-bg" aria-label="a trouvé">
                 <CheckIcon className="size-3.5" />
               </span>
             )}
           </span>
-          <span className={`w-full truncate ${p.userId === myId ? 'font-bold' : ''}`}>{p.nickname}</span>
+          <span className={`w-full truncate ${p.userId === myId ? 'font-bold' : ''}`}>
+            <StyledName nickname={p.nickname} effect={p.nameEffect} />
+          </span>
+          {p.title && <TitleTag titleKey={p.title} />}
           {state.phase !== 'lobby' && <span className="font-semibold tabular-nums text-muted">{p.correct}</span>}
         </li>
       ))}
@@ -251,8 +338,9 @@ function Players({ state, myId }: { state: OnlineRoomState; myId: string | undef
   );
 }
 
-function Lobby({ state, remaining }: { state: OnlineRoomState; remaining: number }) {
+function Lobby({ state, me, remaining, onInvite }: { state: OnlineRoomState; me: OnlineMyState | null; remaining: number; onInvite: Invite }) {
   return (
+    <>
     <Card className="flex flex-col items-center gap-2 py-8 text-center">
       <p className="text-sm text-muted">Recherche de joueurs</p>
       <p className="text-5xl font-black tabular-nums">{Math.ceil(remaining / 1000)}</p>
@@ -260,6 +348,54 @@ function Lobby({ state, remaining }: { state: OnlineRoomState; remaining: number
         {state.players.length < 2 ? 'Personne d’autre pour l’instant. La partie part quand même.' : `${state.players.length} joueurs prêts.`}
       </p>
       <p className="text-xs text-muted">Garde la page ouverte : la quitter, c’est quitter la partie.</p>
+    </Card>
+    {state.players.length < ONLINE_RULES.maxPlayers && <InviteFriends state={state} me={me} onInvite={onInvite} />}
+    </>
+  );
+}
+
+/** Inviter ses amis dans la salle d'attente (la partie attend un peu plus). */
+function InviteFriends({ state, me, onInvite }: { state: OnlineRoomState; me: OnlineMyState | null; onInvite: Invite }) {
+  const { data } = useFriends();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const inRoom = new Set(state.players.map((p) => p.userId));
+  const friends = (data?.friends ?? []).filter((f) => !inRoom.has(f.userId));
+  if (!data || friends.length === 0) return null;
+  const invited = new Set(me?.invited ?? []);
+  const order = { online: 0, in_game: 1, offline: 2 } as const;
+  friends.sort((a, b) => order[a.presence] - order[b.presence] || a.nickname.localeCompare(b.nickname, 'fr'));
+  return (
+    <Card className="flex flex-col gap-3">
+      <div>
+        <h2 className="font-bold">Inviter des amis</h2>
+        <p className="text-sm text-muted">Ils reçoivent une invitation (et une notification s’ils l’ont activée). La partie les attend un peu.</p>
+      </div>
+      <ul className="flex flex-col gap-2">
+        {friends.slice(0, 12).map((f) => (
+          <li key={f.userId} className="flex items-center gap-3">
+            <Avatar nickname={f.nickname} photoUrl={f.photoUrl} size={36} frame={f.equipped.frame} liteFrame />
+            <span className="min-w-0 flex-1 truncate">
+              <StyledName nickname={f.nickname} effect={f.equipped.nameEffect} />
+              <span className="block text-xs text-muted">{f.presence === 'online' ? 'En ligne' : f.presence === 'in_game' ? 'En partie' : 'Hors ligne'}</span>
+            </span>
+            <button
+              type="button"
+              disabled={invited.has(f.userId) || busy === f.userId}
+              onClick={async () => {
+                setBusy(f.userId);
+                const res = await onInvite(f.userId);
+                setBusy(null);
+                setMessage(res.ok ? null : res.message);
+              }}
+              className="min-h-10 rounded-full border border-line px-4 text-sm font-medium hover:bg-surface disabled:opacity-60"
+            >
+              {invited.has(f.userId) ? 'Invité' : 'Inviter'}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {message && <p className="text-sm text-danger">{message}</p>}
     </Card>
   );
 }
@@ -278,12 +414,16 @@ function Playing({
   onGuess: Guess;
 }) {
   const [text, setText] = useState('');
-  const [feedback, setFeedback] = useState<{ tone: 'error' | 'info'; text: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ tone: 'error' | 'info' | 'gold'; text: string } | null>(null);
   const [shake, setShake] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [won, setWon] = useState<{ card: CardView; count: number; gold: number; by: 'title' | 'artist' } | null>(null);
+  const [won, setWon] = useState<{ card: CardView; count: number; gold: number } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const found = won ?? (me?.found && me.roundNumber === state.roundNumber ? me.cards.at(-1) : null);
+  const sameRound = me?.roundNumber === state.roundNumber;
+  const lastCard = me?.cards.at(-1);
+  const found = won ?? (me?.found && sameRound && lastCard?.roundNumber === state.roundNumber ? { card: lastCard.card, count: lastCard.count, gold: lastCard.duplicateGold } : null);
+  const artistFound = sameRound ? me?.artistFound : null;
+  const done = !!found && !!artistFound;
   const fraction = Math.min(1, remaining / ONLINE_RULES.snippetMs);
 
   useEffect(() => inputRef.current?.focus({ preventScroll: true }), []);
@@ -296,14 +436,20 @@ function Playing({
     const res = await onGuess(value);
     setBusy(false);
     if (!res.ok) return setFeedback({ tone: 'error', text: res.message });
+    setText('');
     if (res.correct) {
-      setWon({ card: res.card, count: res.count, gold: res.duplicateGold, by: res.by });
-      setFeedback(null);
+      setWon({ card: res.card, count: res.count, gold: res.duplicateGold });
+      setFeedback(artistFound ? null : { tone: 'info', text: 'Bonus : tape aussi l’artiste pour gagner des Disques d’or.' });
+    } else if (res.artist) {
+      setFeedback({
+        tone: 'gold',
+        text: found ? `Bon artiste ! +${res.artist.gold} Disques d’or.` : `Bon artiste ! +${res.artist.gold} Disques d’or. Trouve le titre pour gagner la carte.`,
+      });
     } else {
-      setText('');
       setShake((n) => n + 1);
       setFeedback({ tone: 'info', text: res.guessesLeft > 0 ? 'Non, essaie encore.' : 'Plus d’essais pour ce morceau.' });
     }
+    inputRef.current?.focus({ preventScroll: true });
   }
 
   return (
@@ -311,29 +457,32 @@ function Playing({
       <div className="gv-timebar" aria-hidden>
         <span style={{ transform: `scaleX(${fraction})`, transition: 'transform 0.2s linear' }} />
       </div>
+      {me?.peek && <Peek peek={me.peek} />}
       {!state.audioUrl && <Notice>Pas d’extrait audio en mode démonstration.</Notice>}
       {audio.blocked && (
         <Button type="button" variant="secondary" onClick={audio.retry}>
           Activer le son
         </Button>
       )}
-      {won || found ? (
+      {found && (
         <div className="flex flex-col items-center gap-3 text-center">
           <p className="text-2xl font-black text-success">Trouvé !</p>
-          {won && (
-            <>
-              <p className="text-sm text-muted">{won.by === 'title' ? 'Bon titre.' : 'Bon artiste.'} Carte ajoutée à ta collection.</p>
-              <TrackCard card={won.card} count={won.count} size="md" reveal animated />
-              {won.gold > 0 && <DuplicateGain gold={won.gold} />}
-            </>
-          )}
-          <p className="text-sm text-muted">Les autres cherchent encore…</p>
+          {won && <p className="text-sm text-muted">Carte ajoutée à ta collection.</p>}
+          <TrackCard card={found.card} count={found.count} size="md" reveal animated={!!won} />
+          {found.gold > 0 && <DuplicateGain gold={found.gold} />}
+          {done && <p className="text-sm text-muted">Les autres cherchent encore…</p>}
         </div>
-      ) : (
+      )}
+      {!done && (
         <form onSubmit={submit} className={`flex flex-col gap-3 ${shake ? 'gv-shake' : ''}`} key={shake}>
           <label htmlFor="online-guess" className="text-center text-lg font-semibold">
-            Titre ou artiste ?
+            {found ? 'Bonus : l’artiste ?' : 'Quel est le titre ?'}
           </label>
+          {!found && (
+            <p className="-mt-2 text-center text-xs text-muted">
+              {artistFound ? `Artiste trouvé : +${artistFound.gold} Disques d’or.` : 'L’artiste rapporte aussi des Disques d’or.'}
+            </p>
+          )}
           <input
             ref={inputRef}
             id="online-guess"
@@ -344,18 +493,47 @@ function Playing({
             autoCorrect="off"
             spellCheck={false}
             enterKeyHint="send"
-            placeholder="Tape ta réponse"
+            placeholder={found ? 'Nom de l’artiste' : 'Titre de la musique'}
             className="min-h-14 rounded-2xl border border-line bg-surface px-5 text-center text-lg outline-none focus:border-accent"
           />
-          <Button type="submit" busy={busy}>
+          <Button type="submit" busy={busy} variant={found ? 'secondary' : undefined}>
             Valider
           </Button>
-          {feedback && (
-            <p role="status" className={`text-center text-sm ${feedback.tone === 'error' ? 'text-danger' : 'text-muted'}`}>
-              {feedback.text}
-            </p>
-          )}
         </form>
+      )}
+      {feedback && (
+        <p
+          role="status"
+          className={`flex items-center justify-center gap-1.5 text-center text-sm ${
+            feedback.tone === 'error' ? 'text-danger' : feedback.tone === 'gold' ? 'font-semibold text-[#fbbf24]' : 'text-muted'
+          }`}
+        >
+          {feedback.tone === 'gold' && <CurrencyIcon currency="gold" size={16} />}
+          {feedback.text}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Compte de test uniquement (le serveur n'envoie `peek` qu'à lui) : morceau en cours, masqué par défaut. */
+function Peek({ peek }: { peek: { title: string; artist: string } }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="flex items-center justify-center gap-2 text-xs text-muted">
+      <button
+        type="button"
+        onClick={() => setShown((v) => !v)}
+        aria-label={shown ? 'Masquer la réponse' : 'Voir la réponse (compte de test)'}
+        title="Compte de test"
+        className="flex size-8 items-center justify-center rounded-full border border-line hover:bg-surface"
+      >
+        {shown ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />}
+      </button>
+      {shown && (
+        <span>
+          <strong className="text-fg">{peek.title}</strong> · {peek.artist}
+        </span>
       )}
     </div>
   );
@@ -378,6 +556,7 @@ function Reveal({ card, me, remaining }: { card: CardView; me: OnlineMyState | n
         {mine ? 'Dans ta collection' : 'À retenir pour la prochaine fois'}
       </p>
       <div className="relative" style={{ '--gv-c': def.color } as CSSProperties}>
+        {cardRarityRank(card.rarity) >= 3 && <span className="gv-reveal-rays" aria-hidden />}
         {card.rarity !== 'faceb' && <span className="gv-reveal-burst" aria-hidden />}
         <div className={mine ? '' : 'opacity-80 grayscale-[35%]'}>
           <TrackCard card={card} count={mine?.count ?? 1} size="lg" reveal animated />

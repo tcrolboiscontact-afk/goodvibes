@@ -1,11 +1,23 @@
 import {
+  EMOTE_PLAYER_LIMIT,
+  EMOTE_ROOM_LIMIT,
+  emoteSendSchema,
+  fullBucket,
+  isBaseEmote,
   onlineGuessSchema,
+  onlineInviteSchema,
+  onlineJoinSchema,
+  takeToken,
+  type EmoteAck,
+  type TokenBucket,
   type OnlineClientToServer,
   type OnlineServerToClient,
 } from '@musicover/shared';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Namespace, Server, Socket } from 'socket.io';
+import { randomUUID } from 'node:crypto';
 import type { AccountService } from '../accounts/accountService.js';
+import { equippedFromProfile } from '../accounts/achievementService.js';
 import { SESSION_COOKIE } from '../accounts/accountRoutes.js';
 import { DomainError } from '../errors.js';
 import type { OnlineEngine, OnlineUser } from './onlineEngine.js';
@@ -53,7 +65,15 @@ export function originAllowed(origin: string | undefined, host: string | undefin
  */
 export function attachOnlineSocket(
   io: Server,
-  deps: { accounts: AccountService; engine: OnlineEngine; corsOrigins: readonly string[]; log: FastifyBaseLogger },
+  deps: {
+    accounts: AccountService;
+    engine: OnlineEngine;
+    corsOrigins: readonly string[];
+    log: FastifyBaseLogger;
+    isTester: (userId: string) => Promise<boolean>;
+    ownedEmotes: (userId: string) => Promise<Set<string>>;
+    requireFriend: (userId: string, friendId: string) => Promise<void>;
+  },
 ) {
   const nsp = io.of('/online') as unknown as OnlineNamespace;
   /** Connexion en cours par compte. */
@@ -64,7 +84,7 @@ export function attachOnlineSocket(
     if (!originAllowed(headers.origin, headers.host, deps.corsOrigins)) return next(new Error('FORBIDDEN'));
     deps.accounts
       .fromSession(readCookie(headers.cookie, SESSION_COOKIE))
-      .then((row) => {
+      .then(async (row) => {
         if (!row) return next(new Error('UNAUTHORIZED'));
         if (sockets.has(row.user.id)) return next(new Error('ALREADY_CONNECTED'));
         socket.data.user = {
@@ -72,6 +92,9 @@ export function attachOnlineSocket(
           nickname: row.profile.nickname,
           photoUrl: row.profile.photoData ? `/api/online/players/${row.user.id}/photo?v=${row.profile.photoVersion}` : null,
           composition: row.profile.composition,
+          // Cosmétiques équipés, visibles par les autres joueurs comme entre amis.
+          ...equippedFromProfile(row.profile),
+          tester: await deps.isTester(row.user.id),
         };
         sockets.set(row.user.id, socket.id);
         next();
@@ -84,10 +107,83 @@ export function attachOnlineSocket(
       ? { ok: false as const, error: err.code, message: err.message }
       : { ok: false as const, error: 'INTERNAL', message: 'Erreur interne.' };
 
+  /** Débit des emotes par partie (en mémoire, comme entre amis). */
+  const roomBuckets = new Map<string, TokenBucket>();
+  const ownedCache = new Map<string, { keys: Set<string>; at: number }>();
+
+  async function sendEmote(userId: string, payload: unknown, bucket: { value: TokenBucket }): Promise<EmoteAck> {
+    const parsed = emoteSendSchema.safeParse(payload);
+    if (!parsed.success) return { ok: false, error: 'VALIDATION', message: 'Emote inconnue.' };
+    const room = deps.engine.roomOf(userId);
+    if (!room || room.phase === 'finished') return { ok: false, error: 'INVALID_STATE', message: 'Les emotes sont disponibles pendant la partie.' };
+    const t = Date.now();
+    const mine = takeToken(bucket.value, EMOTE_PLAYER_LIMIT, t);
+    bucket.value = mine.bucket;
+    if (!mine.ok) return { ok: false, error: 'RATE_LIMITED', message: 'Doucement ! Attends un instant.', retryAfterMs: mine.retryAfterMs };
+    const shared = takeToken(roomBuckets.get(room.id) ?? fullBucket(EMOTE_ROOM_LIMIT, t), EMOTE_ROOM_LIMIT, t);
+    if (!shared.ok) {
+      roomBuckets.set(room.id, shared.bucket);
+      return { ok: false, error: 'RATE_LIMITED', message: 'Trop d’emotes en même temps, réessaie.', retryAfterMs: shared.retryAfterMs };
+    }
+    if (!isBaseEmote(parsed.data.emote)) {
+      let owned = ownedCache.get(userId);
+      if (!owned || t - owned.at > 30_000) {
+        owned = { keys: await deps.ownedEmotes(userId), at: t };
+        ownedCache.set(userId, owned);
+      }
+      if (!owned.keys.has(parsed.data.emote)) return { ok: false, error: 'FORBIDDEN', message: 'Cette emote n’est pas à toi.' };
+    }
+    roomBuckets.set(room.id, shared.bucket);
+    const shown = { id: randomUUID(), playerId: userId, emote: parsed.data.emote };
+    for (const id of deps.engine.roomMates(userId)) nsp.to(userChannel(id)).emit('emote.shown', shown);
+    return { ok: true };
+  }
+
   nsp.on('connection', (socket: OnlineSocket) => {
     const { user } = socket.data;
     void socket.join(userChannel(user.userId));
     let lastGuess = 0;
+    const emoteBucket = { value: fullBucket(EMOTE_PLAYER_LIMIT, Date.now()) };
+    socket.emit('emote.config', { enabled: true });
+
+    socket.on('emote.send', (payload, ack) => {
+      if (typeof ack !== 'function') return;
+      sendEmote(user.userId, payload, emoteBucket)
+        .then(ack)
+        .catch((err: unknown) => {
+          deps.log.error({ err }, 'online emote failed');
+          ack({ ok: false, error: 'INTERNAL', message: 'Erreur interne.' });
+        });
+    });
+
+    socket.on('online.join', (payload, ack) => {
+      if (typeof ack !== 'function') return;
+      const parsed = onlineJoinSchema.safeParse(payload);
+      if (!parsed.success) return ack({ ok: false, error: 'VALIDATION', message: 'Invitation invalide.' });
+      deps.engine
+        .join(user, parsed.data.inviteId)
+        .then(() => ack({ ok: true }))
+        .catch((err: unknown) => {
+          if (!(err instanceof DomainError)) deps.log.error({ err }, 'online join failed');
+          ack(fail(err));
+        });
+    });
+
+    socket.on('online.invite', (payload, ack) => {
+      if (typeof ack !== 'function') return;
+      const parsed = onlineInviteSchema.safeParse(payload);
+      if (!parsed.success) return ack({ ok: false, error: 'VALIDATION', message: 'Ami invalide.' });
+      deps
+        .requireFriend(user.userId, parsed.data.userId)
+        .then(() => {
+          deps.engine.invite(user.userId, parsed.data.userId);
+          ack({ ok: true });
+        })
+        .catch((err: unknown) => {
+          if (!(err instanceof DomainError)) deps.log.error({ err }, 'online invite failed');
+          ack(fail(err));
+        });
+    });
 
     socket.on('online.search', (ack) => {
       if (typeof ack !== 'function') return;
@@ -127,6 +223,9 @@ export function attachOnlineSocket(
 
     socket.on('disconnect', () => {
       if (sockets.get(user.userId) === socket.id) sockets.delete(user.userId);
+      ownedCache.delete(user.userId);
+      const room = deps.engine.roomOf(user.userId);
+      if (room && deps.engine.roomMates(user.userId).length <= 1) roomBuckets.delete(room.id);
       // Quitter la page ou l'appli = quitter la partie (seule la suite est perdue).
       void deps.engine.leave(user.userId).catch((err: unknown) => deps.log.error({ err }, 'online leave failed'));
     });

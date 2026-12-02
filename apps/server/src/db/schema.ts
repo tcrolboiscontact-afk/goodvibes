@@ -500,7 +500,12 @@ export const onlineTracks = pgTable(
     appleMusicUrl: text('apple_music_url'),
     genre: varchar('genre', { length: 80 }),
     releaseYear: integer('release_year'),
+    /** Rang Deezer : null = pas encore noté (ou échec, à refaire), -1 = introuvable sur Deezer. */
     deezerRank: integer('deezer_rank'),
+    deezerArtistId: varchar('deezer_artist_id', { length: 20 }),
+    /** Fans Deezer de l'artiste (bonus « artiste reconnu »), null si inconnu. */
+    artistFans: integer('artist_fans'),
+    artistPictureUrl: text('artist_picture_url'),
     rarity: varchar('rarity', { length: 12 }).notNull().default('faceb'),
     /** Thèmes (collections thématiques), ex. « minecraft ». */
     themes: jsonb('themes').$type<string[]>().notNull().default([]),
@@ -512,6 +517,17 @@ export const onlineTracks = pgTable(
   },
   (t) => [index('online_tracks_rarity_idx').on(t.rarity), index('online_tracks_artist_idx').on(t.artistId)],
 );
+
+/**
+ * Constructions du catalogue en ligne : permet de reprendre une construction interrompue (serveur
+ * endormi) sans refaire les sources déjà traitées.
+ */
+export const onlinePoolBuilds = pgTable('online_pool_builds', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+  finishedAt: timestamp('finished_at', { withTimezone: true }),
+  doneSources: jsonb('done_sources').$type<string[]>().notNull().default([]),
+});
 
 /** Cartes possédées : un morceau trouvé en ligne, avec le nombre d'exemplaires (doublons gardés). */
 export const userCards = pgTable(
@@ -543,11 +559,34 @@ export const onlineParticipations = pgTable(
     correct: integer('correct').notNull().default(0),
     rank: integer('rank'),
     finishedAt: timestamp('finished_at', { withTimezone: true }),
+    /** Notification « partie en ligne de nouveau disponible » envoyée (une fois par partie). */
+    readyNotifiedAt: timestamp('ready_notified_at', { withTimezone: true }),
   },
   (t) => [
     index('online_participations_user_idx').on(t.userId, t.startedAt),
     uniqueIndex('online_participations_game_user_uq').on(t.gameId, t.userId),
   ],
+);
+
+/**
+ * Abonnements aux notifications (Web Push, demande de Tim, 02/12/2026) : un par appareil, choisi
+ * par le joueur dans Mon compte. Supprimés avec le compte, ou quand le navigateur les révoque.
+ */
+export const pushSubscriptions = pgTable(
+  'push_subscriptions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    endpoint: text('endpoint').notNull(),
+    p256dh: varchar('p256dh', { length: 200 }).notNull(),
+    auth: varchar('auth', { length: 100 }).notNull(),
+    onlineReady: boolean('online_ready').notNull().default(true),
+    friendInvites: boolean('friend_invites').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('push_subscriptions_endpoint_uq').on(t.endpoint), index('push_subscriptions_user_idx').on(t.userId)],
 );
 
 export const schema = {
@@ -574,6 +613,8 @@ export const schema = {
   onlineTracks,
   userCards,
   onlineParticipations,
+  onlinePoolBuilds,
+  pushSubscriptions,
 };
 export type UserRow = typeof users.$inferSelect;
 export type FriendshipRow = typeof friendships.$inferSelect;

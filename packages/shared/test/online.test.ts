@@ -5,7 +5,9 @@ import {
   matchGuess,
   podiumReward,
   rankOnline,
-  rarityFromDeezerRank,
+  raritiesByPopularity,
+  artistBonusGold,
+  matchTitle,
   simplifyTitle,
 } from '../src/index.js';
 
@@ -59,14 +61,42 @@ describe('réponses du blindtest en ligne', () => {
 });
 
 describe('raretés', () => {
-  it('suivent le rang Deezer', () => {
-    expect(rarityFromDeezerRank(null)).toBe('faceb');
-    expect(rarityFromDeezerRank(100_000)).toBe('faceb');
-    expect(rarityFromDeezerRank(500_000)).toBe('single');
-    expect(rarityFromDeezerRank(700_000)).toBe('hit');
-    expect(rarityFromDeezerRank(800_000)).toBe('tube');
-    expect(rarityFromDeezerRank(900_000)).toBe('classique');
-    expect(rarityFromDeezerRank(990_000)).toBe('legende');
+  it('se répartissent selon la popularité dans le catalogue', () => {
+    const ranks = new Map<string, number | null>();
+    for (let i = 0; i < 1000; i++) ranks.set(`t${i}`, 300_000 + i * 600);
+    ranks.set('inconnu', null);
+    ranks.set('introuvable', -1);
+    const r = raritiesByPopularity(ranks);
+    const count = (k: string) => [...r.values()].filter((v) => v === k).length;
+    expect(count('legende')).toBe(30);
+    expect(count('classique')).toBe(60);
+    expect(count('tube')).toBe(110);
+    expect(count('hit')).toBe(180);
+    expect(count('single')).toBe(271);
+    expect(r.get('t999')).toBe('legende');
+    expect(r.get('t0')).toBe('faceb');
+    expect(r.get('inconnu')).toBe('faceb');
+    expect(r.get('introuvable')).toBe('faceb');
+  });
+
+  it('des rangs Deezer tous très hauts ne donnent pas que des Face B (ni que des Légende)', () => {
+    const ranks = new Map<string, number | null>();
+    for (let i = 0; i < 200; i++) ranks.set(`t${i}`, 900_000 + i);
+    const r = raritiesByPopularity(ranks);
+    expect(new Set(r.values()).size).toBe(6);
+  });
+
+  it('bonus artiste : 2 à 15 Disques selon la notoriété', () => {
+    expect(artistBonusGold(30_000_000)).toBe(2);
+    expect(artistBonusGold(5_000)).toBe(15);
+    expect(artistBonusGold(500_000)).toBeGreaterThan(2);
+    expect(artistBonusGold(500_000)).toBeLessThan(15);
+    expect(artistBonusGold(null)).toBe(6);
+  });
+
+  it('seul le titre débloque', () => {
+    expect(matchTitle('alors on danse', 'Alors on danse')).toBe(true);
+    expect(matchTitle('stromae', 'Alors on danse')).toBe(false);
   });
 });
 
