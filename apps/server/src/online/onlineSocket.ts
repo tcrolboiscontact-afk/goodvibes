@@ -16,6 +16,7 @@ import {
   type OnlineServerToClient,
 } from '@musicover/shared';
 import type { FastifyBaseLogger } from 'fastify';
+import { profilePicture, showsAvatar } from '../accounts/avatar.js';
 import type { Namespace, Server, Socket } from 'socket.io';
 import { randomUUID } from 'node:crypto';
 import type { AccountService } from '../accounts/accountService.js';
@@ -92,8 +93,10 @@ export function attachOnlineSocket(
         socket.data.user = {
           userId: row.user.id,
           nickname: row.profile.nickname,
-          photoUrl: row.profile.photoData ? `/api/online/players/${row.user.id}/photo?v=${row.profile.photoVersion}` : null,
-          composition: row.profile.composition,
+          // Photo, ou avatar en couches (au choix du joueur, et toujours faute de photo).
+          photoUrl: profilePicture(row.profile, `/api/online/players/${row.user.id}/photo?v=${row.profile.photoVersion}`),
+          // Les accessoires sont placés sur la photo : pas sur l'avatar.
+          composition: showsAvatar(row.profile) ? [] : row.profile.composition,
           // Cosmétiques équipés, visibles par les autres joueurs comme entre amis.
           ...equippedFromProfile(row.profile),
           tester: await deps.isTester(row.user.id),

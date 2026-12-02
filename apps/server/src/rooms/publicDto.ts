@@ -14,6 +14,9 @@ import {
   type PublicPlayer,
   type PublicRoomState,
   type RoomPreview,
+  avatarUrl,
+  decodeAvatar,
+  seededAvatar,
 } from '@musicover/shared';
 import type { CompositionItemRow, PlayerRow, RoomRow, SongSelectionRow } from '../db/schema.js';
 
@@ -47,7 +50,8 @@ export function toPublicPlayer(
     isHost: p.isHost,
     connected: p.status === 'CONNECTED',
     status: p.status,
-    photoUrl: photoUrl(p.photoAssetId),
+    // Sans photo : avatar du compte lié, ou avatar tiré de l'identifiant (photo facultative depuis le 02/12/2026).
+    photoUrl: photoUrl(p.photoAssetId) ?? avatarUrl((p.avatarCode && decodeAvatar(p.avatarCode)) || seededAvatar(p.id)),
     composition: toCompositionItems(composition),
     selectionComplete: isSelectionComplete(p, selectedCount),
     isPlaying: hostPlays || !p.isHost,

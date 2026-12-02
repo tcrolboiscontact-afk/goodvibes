@@ -8,6 +8,8 @@ import { hashToken } from '../security/tokens.js';
 import { dummyHash, hashPassword, needsRehash, verifyPassword } from '../security/passwords.js';
 import type { GoogleIdentity } from './google.js';
 import { equippedFromProfile } from './achievementService.js';
+import { profilePicture } from './avatar.js';
+import type { PictureMode } from '@musicover/shared';
 
 /** Durée d'une session de compte. */
 export const ACCOUNT_SESSION_TTL_MS = 30 * 24 * 3600_000;
@@ -24,6 +26,9 @@ export interface AccountView {
   username: string | null;
   hasPassword: boolean;
   googleLinked: boolean;
+  /** Image vue par les autres : la photo, ou l'avatar (choisi, ou faute de photo). */
+  pictureUrl: string;
+  picture: PictureMode;
 }
 
 export function toAccountView(user: UserRow, profile: UserProfileRow): AccountView {
@@ -37,6 +42,8 @@ export function toAccountView(user: UserRow, profile: UserProfileRow): AccountVi
     username: user.username,
     hasPassword: user.passwordHash !== null,
     googleLinked: user.googleSub !== null,
+    pictureUrl: profilePicture(profile, `/api/account/photo?v=${profile.photoVersion}`),
+    picture: profile.picture,
   };
 }
 

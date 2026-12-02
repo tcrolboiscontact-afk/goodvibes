@@ -10,6 +10,7 @@ import {
   type FriendSummary,
 } from '@musicover/shared';
 import { and, eq, gt, inArray, lt, ne, or } from 'drizzle-orm';
+import { profilePicture } from './avatar.js';
 import { friendships, players, roomInvitations, rooms, userProfiles, users, type FriendshipRow } from '../db/schema.js';
 import type { Db } from '../db/types.js';
 import { DomainError } from '../errors.js';
@@ -84,7 +85,8 @@ export function createFriendService(
       out.set(user.id, {
         userId: user.id,
         nickname: profile.nickname,
-        photoUrl: profile.photoData ? `/api/friends/${user.id}/photo?v=${profile.photoVersion}` : null,
+        // Photo, ou avatar (choisi, ou faute de photo : plus de pastille vide).
+        photoUrl: profilePicture(profile, `/api/friends/${user.id}/photo?v=${profile.photoVersion}`, now()),
         equipped: equippedFromProfile(profile),
         presence: room ? 'in_game' : online ? 'online' : 'offline',
         room: room ? { code: room.code, joinable: room.status === 'LOBBY' } : null,

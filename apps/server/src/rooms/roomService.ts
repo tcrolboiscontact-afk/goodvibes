@@ -379,8 +379,14 @@ export function createRoomService(db: Db, opts: RoomServiceOptions) {
     await db.update(players).set({ userId }).where(eq(players.id, playerId));
   }
 
+  /** Avatar du compte lié, montré quand le joueur n'a pas de photo dans la ROOM. */
+  async function setAvatar(playerId: string, avatarCode: string): Promise<void> {
+    await db.update(players).set({ avatarCode }).where(eq(players.id, playerId));
+  }
+
   return {
     linkAccount,
+    setAvatar,
     createRoom,
     joinRoom,
     authenticate,

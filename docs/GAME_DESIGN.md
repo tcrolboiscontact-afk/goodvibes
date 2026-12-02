@@ -18,7 +18,7 @@
 ### Joueur
 
 -   Rejoint une ROOM via QR code ou code à 6 caractères.
--   Choisit un pseudo et une photo obligatoire.
+-   Choisit un pseudo et, s'il le veut, une photo (facultative depuis le 02/12/2026 : sans photo, son avatar s'affiche).
 -   Sélectionne ses morceaux.
 -   Écoute les extraits diffusés par le MDJ.
 -   Vote pour le propriétaire supposé de chaque morceau.
@@ -96,7 +96,10 @@ Les identités, photos et données de session sont temporaires.
 
 ## 3. Personnalisation photo
 
--   Photo réelle obligatoire ; pas d'avatars prédéfinis.
+-   Photo facultative (changement demandé par Tim le 02/12/2026, auparavant obligatoire) :
+    sans photo, l'avatar en couches du compte s'affiche, ou un avatar tiré au hasard pour un
+    invité. Un compte peut aussi choisir de montrer son avatar à la place de sa photo
+    (voir docs/MA_SALLE.md).
 -   Import ou prise de photo directe.
 -   Recadrage et ajustement.
 -   Bibliothèque initiale envisagée : environ 30 à 50 accessoires

@@ -9,7 +9,7 @@ import { accountApi, useAccount } from '../lib/account.js';
 import { api, errorMessage } from '../lib/api.js';
 import { useRoom } from './RoomLayout.js';
 
-/** Profil temporaire du joueur dans la ROOM : pseudo, photo obligatoire, accessoires. */
+/** Profil temporaire du joueur dans la ROOM : pseudo, photo facultative (avatar sinon, 02/12/2026), accessoires. */
 export function ProfilePage() {
   const { code, session, me, state } = useRoom();
   const [nickname, setNickname] = useState<string | null>(null);
@@ -63,9 +63,9 @@ export function ProfilePage() {
           </Card>
 
           <Card className="flex flex-col gap-3">
-            <h2 className="text-sm font-medium">Photo {me.photoUrl ? '' : '(obligatoire)'}</h2>
+            <h2 className="text-sm font-medium">Photo (facultative)</h2>
             <p className="text-xs text-muted">
-              Ta photo est visible des autres joueurs de la ROOM uniquement, et supprimée à la fermeture de la ROOM.
+              Sans photo, ton avatar s’affiche. Ta photo est visible des autres joueurs de la ROOM uniquement, et supprimée à la fermeture de la ROOM.
             </p>
             <PhotoCropper
               onCropped={async (blob) => {

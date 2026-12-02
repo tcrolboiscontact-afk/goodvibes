@@ -44,7 +44,8 @@ describe('API ROOM', () => {
         isHost: true,
         connected: false,
         status: 'DISCONNECTED',
-        photoUrl: null,
+        // Sans photo : avatar tiré de l'identifiant du joueur (02/12/2026).
+        photoUrl: expect.stringMatching(/^\/api\/avatar\/[a-z0-9_.-]+\.svg$/),
         composition: [],
         selectionComplete: false,
         isPlaying: true,

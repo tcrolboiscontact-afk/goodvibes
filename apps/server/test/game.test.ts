@@ -130,11 +130,11 @@ describe('lancement', () => {
     expect((await post(t, t.players[1]!, '/start')).statusCode).toBe(403);
   });
 
-  it('refuse si une photo manque', async () => {
+  it('photo facultative (Tim, 02/12/2026) : sans photo, avatar tiré du joueur, et la partie se lance', async () => {
     const t = await setup(3, 1, { photos: false });
-    const r = await post(t, t.host, '/start');
-    expect(r.statusCode).toBe(409);
-    expect(r.json().error).toBe('START_CONDITIONS');
+    const last = t.players[t.players.length - 1]!;
+    for (const p of last.room.players) expect(p.photoUrl).toMatch(/^\/api\/avatar\/.+\.svg$/);
+    expect((await post(t, t.host, '/start')).statusCode).toBe(200);
   });
 
   it('refuse si une sélection est incomplète', async () => {

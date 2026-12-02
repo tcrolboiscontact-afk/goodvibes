@@ -65,8 +65,8 @@ export function SiteHeader({ account, loading }: Props) {
             >
               <Avatar
                 nickname={account.nickname}
-                photoUrl={account.photoUrl}
-                composition={account.composition}
+                photoUrl={account.pictureUrl}
+                composition={account.picture === 'photo' && account.photoUrl ? account.composition : []}
                 size={28}
               />
               <span aria-hidden className="hidden sm:inline">Mon compte</span>

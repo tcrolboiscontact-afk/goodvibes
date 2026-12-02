@@ -12,6 +12,7 @@ import {
   isValidRoomCode,
   normalizeRoomCode,
   updateProfileBodySchema,
+  encodeAvatar,
   type OnlineInvitation,
 } from '@musicover/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -25,6 +26,7 @@ import type { AchievementService } from './achievementService.js';
 import type { HistoryService } from './historyService.js';
 import type { GoogleAuth } from './google.js';
 import type { FriendService } from './friendService.js';
+import { profileAvatar, showsAvatar } from './avatar.js';
 
 export const SESSION_COOKIE = 'mc_session';
 const OAUTH_COOKIE = 'mc_oauth';
@@ -293,12 +295,14 @@ export async function registerAccountRoutes(app: FastifyInstance, deps: AccountR
     const { room, player } = await requirePlayer(deps, req);
     await deps.rooms.linkAccount(player.id, row.user.id);
     await deps.friends.clearInvitations(row.user.id, room.id);
-    let applied = false;
-    if (row.profile.photoData) {
+    // Avatar du compte : montré à la place de la photo si le joueur l'a choisi ou n'a pas de photo
+    // (photo facultative depuis le 02/12/2026) : le profil est donc toujours appliqué.
+    await deps.rooms.setAvatar(player.id, encodeAvatar(profileAvatar(row.profile)));
+    if (row.profile.photoData && !showsAvatar(row.profile)) {
       await deps.photos.uploadPhoto(room.id, player.id, row.profile.photoData);
       if (row.profile.composition.length) await deps.photos.setComposition(room.id, player.id, row.profile.composition);
-      applied = true;
     }
+    const applied = true;
     await deps.syncRoom(room.id);
     return { ok: true, applied };
   });

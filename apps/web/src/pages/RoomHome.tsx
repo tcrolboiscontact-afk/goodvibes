@@ -65,14 +65,6 @@ export function RoomHome() {
         ROOM <span className="font-mono tracking-widest">{code}</span>
       </Title>
 
-      {me && me.isPlaying && !me.photoUrl && (
-        <Notice tone="error">
-          La photo est obligatoire.{' '}
-          <Link to="profil" className="underline">
-            Ajouter ma photo
-          </Link>
-        </Notice>
-      )}
       {me?.photoUrl && (
         <Link to="profil" className="text-sm text-muted underline">
           Modifier mon pseudo, ma photo, mes accessoires

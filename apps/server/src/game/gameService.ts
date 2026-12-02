@@ -291,7 +291,6 @@ export function createGameService(db: Db, opts: GameServiceOptions) {
       const problems: string[] = [];
       for (const p of list) {
         const count = selections.filter((s) => s.ownerPlayerId === p.id).length;
-        if (!p.photoAssetId) problems.push(`${p.nickname} n’a pas de photo`);
         if (count !== p.requiredSongCount) problems.push(`${p.nickname} n’a pas terminé sa sélection`);
       }
       // Chaque sélection doit toujours avoir un extrait disponible.

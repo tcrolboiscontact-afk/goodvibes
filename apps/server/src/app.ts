@@ -49,6 +49,7 @@ import { registerAdminRoutes } from './accounts/adminRoutes.js';
 import { createVipPerks } from './accounts/vipPerks.js';
 import { createLoungeService } from './lounge/loungeService.js';
 import { registerLoungeRoutes } from './lounge/loungeRoutes.js';
+import { registerAvatarRoutes } from './accounts/avatar.js';
 import { ownedEmoteKeys } from './realtime/emotes.js';
 import { createPushService, type PushSender } from './push/pushService.js';
 import { registerPushRoutes } from './push/pushRoutes.js';
@@ -259,6 +260,7 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
     now: overrides.now,
   });
   await registerLoungeRoutes(app, { accounts, lounge, requireFriend: (a, b) => friends.requireFriend(a, b) });
+  await registerAvatarRoutes(app, { db, accounts, ownedCosmetics: (userId) => achievements.ownedIds(userId), now: overrides.now });
   // ---------- Mode en ligne et collection (demande de Tim, 02/12/2026) ----------
   const onlineStore = createOnlineStore(db, {
     now: overrides.now,

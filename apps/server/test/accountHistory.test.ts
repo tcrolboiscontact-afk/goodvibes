@@ -1,4 +1,5 @@
 import {
+  starterCosmeticIds,
   computeAccountStats,
   ACHIEVEMENT_CURRENCY,
   DAILY_GAME_CAP,
@@ -369,8 +370,8 @@ describe('boutique et Disques (demande de Tim, 01/12/2026)', () => {
     const tim = await login('tim');
     const s = await shopOf(tim);
     expect(s.wallet).toEqual({ gold: 0, diamond: 0 });
-    // Seul le décor offert de Ma salle (02/12/2026).
-    expect(s.owned).toEqual(['decor:club']);
+    // Seulement les cadeaux de départ : décor de Ma salle et pièces d'avatar offertes (02/12/2026).
+    expect(s.owned).toEqual(starterCosmeticIds().sort());
     expect(s.daily.cap).toEqual(DAILY_GAME_CAP);
     const r = await buy(tim, 'banner', 'dusk');
     expect(r.statusCode).toBe(409);

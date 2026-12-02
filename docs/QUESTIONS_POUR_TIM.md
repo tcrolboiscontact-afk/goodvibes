@@ -70,3 +70,4 @@ comportement par défaut (PROPOSITION) en attendant ; voir aussi
 ## Ma salle, avatar et coffres (02/12/2026, docs/MA_SALLE.md)
 
 41. Ma salle : Disquaire à 400 Disques dorés, 6 cadres pour tous et 2 de plus pour les VIP, visite réservée aux amis, pas de notification quand on reçoit un j'aime. OK ?
+42. Avatar : pièces offertes à tous (6 teintes de peau, 3 visages, 4 coiffures, couleur de cheveux libre parmi 12, T-shirt et sweat), les autres en boutique au barème habituel (150 / 400 / 1 000 dorés, 25 / 60 diamants). Les accessoires emoji posés sur la photo ne s'appliquent pas à l'avatar. OK ?

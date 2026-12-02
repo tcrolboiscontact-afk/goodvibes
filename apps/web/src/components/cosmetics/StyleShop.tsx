@@ -1,5 +1,7 @@
 import {
   COSMETIC_KINDS,
+  DEFAULT_AVATAR,
+  avatarDataUri,
   CURRENCY_LABEL,
   EQUIPPABLE_KINDS,
   KIND_LABEL,
@@ -42,7 +44,7 @@ import { safeLazy } from '../../lib/safeLazy.js';
 
 const PodiumEffect = safeLazy(() => import('./PodiumEffect.js'));
 
-const KINDS: CosmeticKind[] = ['banner', 'frame', 'podium', 'emote', 'nameEffect', 'title', 'decor'];
+const KINDS: CosmeticKind[] = ['banner', 'frame', 'podium', 'emote', 'nameEffect', 'title', 'decor', 'avatar'];
 
 type KindFilter = CosmeticKind | 'all';
 type OwnFilter = 'all' | 'mine' | 'forSale' | 'locked';
@@ -148,6 +150,11 @@ function Preview({ c, me, big = false }: { c: AnyCosmetic; me: Me; big?: boolean
       return <Avatar nickname={me.nickname} photoUrl={me.photoUrl} composition={me.composition} size={big ? 120 : 56} frame={c.key} />;
     case 'emote':
       return <EmoteArt emoteKey={c.key} size={big ? 72 : 36} loop />;
+    case 'avatar': {
+      // La pièce essayée sur l'avatar par défaut (aperçu immédiat, généré dans la page).
+      const cfg = { ...DEFAULT_AVATAR, [c.layer]: c.key };
+      return <img src={avatarDataUri(cfg, big ? 'full' : 'head')} alt="" className={big ? 'h-56 w-auto' : 'size-20 rounded-full'} loading="lazy" />;
+    }
     case 'decor':
       // Vignette figée (aucune animation) ; en grand, le décor vit.
       return <LoungeScene decor={c.key} cards={[]} vip={false} still={!big} className="w-full" />;
@@ -541,6 +548,10 @@ export default function StyleShop({ me, onEquipped, friend, mode }: Props) {
               >
                 {status.kind === 'equipped' ? 'Retirer' : 'Équiper'}
               </button>
+            ) : open.kind === 'avatar' ? (
+              <Link to="/avatar" className="flex min-h-12 items-center justify-center rounded-xl bg-fg px-4 font-semibold text-bg">
+                L’essayer sur mon avatar
+              </Link>
             ) : open.kind === 'decor' ? (
               <Link to="/salle" className="flex min-h-12 items-center justify-center rounded-xl bg-fg px-4 font-semibold text-bg">
                 L’installer dans Ma salle

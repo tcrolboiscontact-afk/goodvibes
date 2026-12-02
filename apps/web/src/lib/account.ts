@@ -16,6 +16,9 @@ export interface Account {
   username: string | null;
   hasPassword: boolean;
   googleLinked: boolean;
+  /** Image vue par les autres : la photo, ou l'avatar (choisi, ou faute de photo). */
+  pictureUrl: string;
+  picture: 'photo' | 'avatar';
 }
 
 /** Jeton CSRF de la session de compte (en mémoire uniquement). */

@@ -47,7 +47,8 @@ describe('catalogue de la boutique', () => {
 
   it('chaque cosmétique visuel a un rendu connu, et une image si son rendu en demande une', () => {
     for (const c of allCosmetics()) {
-      if (!('preset' in c)) continue;
+      // Les pièces d'avatar ont leurs propres dessins par couche (test/avatar.test.ts).
+      if (!('preset' in c) || c.kind === 'avatar') continue;
       expect(PRESETS[c.kind], `${c.kind}:${c.key}`).toContain(c.preset);
       if (c.preset === 'image') expect(c.asset, c.key).toMatch(/^[a-z0-9_/-]+\.(webp|png|svg|avif)$/);
       if (['gradient', 'ring', 'spin', 'pulse', 'confetti', 'fireworks', 'balloons', 'broadcast', 'cards', 'signal'].includes(c.preset)) {

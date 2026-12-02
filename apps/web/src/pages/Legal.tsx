@@ -83,7 +83,7 @@ export function TermsPage() {
       <S title="4. Le compte">
         <p>
           Le compte garde ton pseudo, ta photo et tes accessoires par défaut, ainsi que l’historique de tes parties
-          terminées pour tes statistiques, ta collection de cartes du mode en ligne et ta salle. Tu peux ajouter des amis avec leur code : ils voient alors ta présence, tes
+          terminées pour tes statistiques, ta collection de cartes du mode en ligne, ton avatar et ta salle. Tu peux ajouter des amis avec leur code : ils voient alors ta présence, tes
           statistiques, tes succès, tes cartes et ta salle. Tu peux effacer ton historique ou supprimer ton compte à tout moment depuis
           la page « Mon compte » ; la suppression est définitive. Tu es responsable de l’accès à ton compte : garde ton mot de passe
           secret (il ne peut pas être récupéré sans compte Google lié) et l’accès à ton compte Google.

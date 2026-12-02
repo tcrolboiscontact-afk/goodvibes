@@ -5,6 +5,9 @@ musical, où il expose ses cartes du mode en ligne. Ses amis la visitent depuis 
 peuvent laisser un « j'aime ». Ordre de réalisation : 1) Ma salle, 2) avatar, 3) coffres,
 4) meubles et contenu VIP.
 
+Sommaire : 1. Choix techniques · 2. Ma salle · 3. Avatar · 4. Ajouter un habit · 5. Ajouter un
+décor · 6. Valeurs par défaut.
+
 ## 1. Choix techniques et budget de fluidité
 
 Contrainte de Tim : « 3D très légère, rien de laggy ni de lourd, surtout sur téléphone ».
@@ -63,7 +66,57 @@ Données (migration 0016) : `user_lounges` (décor, cartes posées en JSON, son 
 `lounge_likes` (un j'aime par couple propriétaire / visiteur). Routes : `GET/PUT /api/lounge`,
 `GET /api/friends/:id/lounge`, `POST/DELETE /api/friends/:id/lounge/like`.
 
-## 3. Ajouter un décor
+## 3. Avatar en couches (étape 2, 02/12/2026)
+
+- **Page** `/avatar` (bouton « Mon avatar » dans Mon compte ; toucher l'avatar dans Ma salle).
+- **7 couches** : peau, visage, coiffure (+ 12 couleurs au choix, gratuites), tenue, bijoux,
+  lunettes, casque et chapeau. Les trois dernières peuvent rester vides.
+- **Aperçu immédiat** : on peut essayer une pièce qu'on n'a pas ; il faut l'acheter pour
+  enregistrer (bouton prix sous la pièce, ou boutique, catégorie « Avatar »).
+- **Photo ou avatar** : le joueur choisit ce que voient les autres (en ligne, amis, salle
+  d'attente, podium, parties entre amis). **Sans photo, l'avatar la remplace toujours** : la
+  photo n'est plus obligatoire pour jouer entre amis. Un invité sans compte et sans photo reçoit
+  un avatar tiré au hasard (toujours le même pour lui dans la ROOM).
+- **Dans Ma salle**, l'avatar est debout au premier plan.
+- **Légèreté** : l'avatar est un dessin SVG généré par le code (2 à 4 Ko), sans animation. Son
+  image a une adresse qui décrit les pièces (`/api/avatar/<code>.svg`) : le navigateur la garde
+  en cache un an et ne la retélécharge jamais. Les pièces exclusives VIP (étape 4) disparaissent de
+  l'affichage quand le statut expire.
+
+Données (migration 0017) : `user_profiles.avatar` (pièces choisies), `user_profiles.picture`
+(`photo` ou `avatar`), `players.avatar_code` (avatar du compte copié à l'entrée dans une ROOM).
+
+## 4. Ajouter un habit (ou toute pièce d'avatar)
+
+### Même dessin, autres couleurs (une ligne, aucun code)
+
+Dans `packages/shared/src/avatar/catalog.ts`, liste `AVATAR_ITEMS` :
+
+```ts
+item('outfit', { key: 'hoodie_pink', label: 'Sweat rose', rarity: 'rare', preset: 'hoodie', colors: ['#ec4899', '#1f2937', '#ffffff'], description: 'Sweat à capuche rose' }),
+```
+
+- 1er argument : la couche (`body`, `face`, `hair`, `outfit`, `jewelry`, `glasses`, `headwear`).
+- `preset` : le dessin, parmi ceux de la couche (`AVATAR_PRESETS`) : par exemple pour les tenues
+  `tee`, `hoodie`, `band_tee`, `jacket`, `tracksuit`, `dress`, `suit`, `sequin`.
+- `colors` : tenues = haut, bas, détail ; lunettes et casques = couleur principale, accent ;
+  bijoux = métal (+ disque pour le médaillon) ; peau = teinte.
+- `starter: true` : offert à tous ; `vip: true` : exclusivité VIP ; `forSale: false` : seulement
+  dans les coffres.
+- **Ne jamais changer une clé une fois en ligne.**
+
+### Nouveau dessin
+
+Le dessin est du SVG dans `packages/shared/src/avatar/render.ts` (une fonction par couche, cadre
+de 200 × 300 : tête centrée en 100, 86, épaules vers y = 150, pieds vers y = 285). Si tu dessines
+une pièce toi-même (Figma, Inkscape…), exporte-la **en SVG simple** (formes pleines, sans
+image intégrée, sans texte), dans ce même cadre de 200 × 300, et je l'intègre : elle restera
+aussi légère.
+
+Les tests vérifient chaque pièce : clé unique, dessin connu, couleurs valides, SVG sans script ni
+lien, moins de 6 Ko.
+
+## 5. Ajouter un décor
 
 ### Même dessin, autres couleurs (une ligne, aucun code)
 
@@ -98,9 +151,11 @@ cadres. Le sol commence à 74 % de la hauteur. Dépose-la dans
 Les tests (`pnpm test`) vérifient chaque décor : 4 couleurs, emplacements dans le mur, mêmes
 identifiants partout, emplacements VIP g et h.
 
-## 4. Valeurs par défaut (PROPOSITION, à valider par Tim)
+## 6. Valeurs par défaut (PROPOSITION, à valider par Tim)
 
 - Disquaire : rareté Rare, **400 Disques dorés** (barème habituel).
 - 6 emplacements de cartes pour tous, **+2 pour les VIP**.
 - Un j'aime par ami, retirable ; pas de notification quand on reçoit un j'aime.
 - Seuls les amis visitent une salle (pas de visite publique).
+- Avatar : 6 teintes, 3 visages, 4 coiffures, 2 tenues offerts ; le reste au barème habituel
+  (question 42).

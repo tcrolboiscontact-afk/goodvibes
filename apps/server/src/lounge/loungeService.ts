@@ -1,5 +1,6 @@
 import {
   DEFAULT_DECOR,
+  avatarUrl,
   findDecor,
   usableSlots,
   type LoungeCard,
@@ -13,6 +14,7 @@ import { loungeLikes, onlineTracks, userCards, userLounges, userProfiles, type O
 import type { Db } from '../db/types.js';
 import { DomainError } from '../errors.js';
 import { toCardView } from '../online/collections.js';
+import { profileAvatar } from '../accounts/avatar.js';
 
 export interface LoungeServiceDeps {
   /** Cosmétiques possédés (« kind:key »), offerts et VIP compris. */
@@ -57,7 +59,14 @@ export function createLoungeService(db: Db, deps: LoungeServiceDeps) {
     const [[row], [profile], owned, vip] = await Promise.all([
       db.select().from(userLounges).where(eq(userLounges.userId, ownerId)).limit(1),
       db
-        .select({ nickname: userProfiles.nickname, nameEffect: userProfiles.equippedNameEffect, title: userProfiles.equippedTitle })
+        .select({
+          nickname: userProfiles.nickname,
+          nameEffect: userProfiles.equippedNameEffect,
+          title: userProfiles.equippedTitle,
+          avatar: userProfiles.avatar,
+          vipSince: userProfiles.vipSince,
+          vipUntil: userProfiles.vipUntil,
+        })
         .from(userProfiles)
         .where(eq(userProfiles.userId, ownerId))
         .limit(1),
@@ -82,6 +91,7 @@ export function createLoungeService(db: Db, deps: LoungeServiceDeps) {
       nameEffect: owned.has(`nameEffect:${profile.nameEffect}`) ? profile.nameEffect : null,
       title: owned.has(`title:${profile.title}`) ? profile.title : null,
       vip,
+      avatarUrl: avatarUrl(profileAvatar(profile, now()), 'full'),
       mine: ownerId === viewerId,
       decor,
       cards,

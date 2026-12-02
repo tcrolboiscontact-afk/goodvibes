@@ -15,7 +15,7 @@ import {
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
-import type { PlayerStatus, RoomStatus } from '@musicover/shared';
+import type { AvatarConfig, PictureMode, PlayerStatus, RoomStatus } from '@musicover/shared';
 
 const bytea = customType<{ data: Buffer; driverData: Buffer | Uint8Array }>({
   dataType: () => 'bytea',
@@ -72,6 +72,11 @@ export const players = pgTable(
     joinedAt: timestamp('joined_at', { withTimezone: true }).notNull().defaultNow(),
     lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
     photoAssetId: uuid('photo_asset_id'),
+    /**
+     * Avatar affiché à la place de la photo (demande de Tim, 02/12/2026) : code de l'avatar du
+     * compte lié, copié à l'entrée dans la ROOM. Sans photo ni compte : avatar tiré de l'identifiant.
+     */
+    avatarCode: varchar('avatar_code', { length: 200 }),
     /** Nombre de musiques à choisir (réglage MDJ + bonus Malicieux). */
     requiredSongCount: integer('required_song_count').notNull().default(0),
     /** Privé : tiré au sort en mode Malicieux. Jamais exposé aux autres joueurs. */
@@ -297,6 +302,13 @@ export const userProfiles = pgTable('user_profiles', {
   vipSince: timestamp('vip_since', { withTimezone: true }),
   vipUntil: timestamp('vip_until', { withTimezone: true }),
   vipSource: varchar('vip_source', { length: 10 }).$type<'admin' | 'stripe'>(),
+  /**
+   * Avatar en couches (demande de Tim, 02/12/2026) : pièces choisies (clés de avatar/catalog.ts),
+   * null = avatar par défaut. `picture` : image montrée aux autres (photo ou avatar ; l'avatar
+   * remplace toujours une photo absente).
+   */
+  avatar: jsonb('avatar').$type<AvatarConfig>(),
+  picture: varchar('picture', { length: 10 }).$type<PictureMode>().notNull().default('photo'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 

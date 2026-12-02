@@ -30,6 +30,8 @@ export interface LoungeView {
   nameEffect: string | null;
   title: string | null;
   vip: boolean;
+  /** Avatar en pied du propriétaire, debout dans sa salle. */
+  avatarUrl: string;
   /** true : c'est ma salle (édition possible). */
   mine: boolean;
   decor: string;
