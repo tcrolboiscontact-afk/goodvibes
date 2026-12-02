@@ -63,8 +63,32 @@ export async function enablePush(publicKey: string, prefs: PushPrefs): Promise<P
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') throw new Error('Notifications refusées. Autorise-les dans les réglages du navigateur.');
   const reg = await registration();
-  const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) }));
+  const subscribe = () => reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) });
+  let sub = await reg.pushManager.getSubscription();
+  try {
+    sub ??= await subscribe();
+  } catch (err) {
+    // Abonnement créé avec d'anciennes clés du serveur : on le remplace une fois.
+    const old = await reg.pushManager.getSubscription();
+    if (!old) throw pushError(err);
+    await old.unsubscribe().catch(() => false);
+    sub = await subscribe().catch((e: unknown) => {
+      throw pushError(e);
+    });
+  }
   return (await api.save(sub.toJSON(), prefs)).subscription;
+}
+
+/** Erreurs du navigateur traduites (« push service error » : service de notifications du navigateur injoignable). */
+function pushError(err: unknown): Error {
+  const msg = err instanceof Error ? err.message : String(err);
+  if (/push service|AbortError|registration failed/i.test(msg)) {
+    return new Error(
+      'Ton navigateur n’arrive pas à joindre son service de notifications. Sur Brave : active « Utiliser les services Google pour la messagerie push » dans les réglages (Confidentialité). Coupe aussi ton VPN ou bloqueur le temps de l’activation, puis réessaie.',
+    );
+  }
+  if (/applicationServerKey|not valid/i.test(msg)) return new Error('Clé de notifications du serveur invalide : vérifie VAPID_PUBLIC_KEY sur Render.');
+  return err instanceof Error ? err : new Error(msg);
 }
 
 export async function disablePush(): Promise<void> {

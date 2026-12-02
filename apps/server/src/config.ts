@@ -78,8 +78,9 @@ export function loadEnv(env: NodeJS.ProcessEnv = process.env): ServerEnv {
     vapid:
       e.VAPID_PUBLIC_KEY && e.VAPID_PRIVATE_KEY
         ? {
-            publicKey: e.VAPID_PUBLIC_KEY,
-            privateKey: e.VAPID_PRIVATE_KEY,
+            // Copier-coller : espaces et guillemets autour de la clé retirés.
+            publicKey: e.VAPID_PUBLIC_KEY.trim().replace(/^["']|["']$/g, ''),
+            privateKey: e.VAPID_PRIVATE_KEY.trim().replace(/^["']|["']$/g, ''),
             // Contact exigé par les services de push : adresse du site par défaut.
             subject: e.VAPID_SUBJECT || (e.PUBLIC_BASE_URL ? e.PUBLIC_BASE_URL.replace(/\/+$/, '') : 'mailto:contact@goodvibes.invalid'),
           }
