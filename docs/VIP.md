@@ -21,7 +21,7 @@ Les comptes administrateurs gardent leur délai spécial (30 s ou 1 min) même s
 | Avantage | Détail | Où |
 |---|---|---|
 | Partie bonus du jour | Une toutes les 24 h (délai glissant depuis la dernière), possible même quand les 3 parties de l'heure sont jouées. Comptée seulement si la partie démarre | bouton « Jouer ma partie bonus du jour » ; `vipPerks.dailyGameReadyAt` |
-| Carte offerte du mois | Une carte manquante au choix (touche une silhouette) dans une collection possédée à **80 %** au moins et pas terminée. Une par mois, heure de Paris | `POST /api/collection/:key/gift` |
+| Carte offerte du mois | VALIDÉ par Tim (02/12/2026) : une carte manquante au choix (touche une silhouette) dans une collection possédée à **80 %** au moins et pas terminée. Une par mois, heure de Paris | `POST /api/collection/:key/gift` |
 | Indices sur les silhouettes | Style musical et année de sortie des cartes manquantes (jamais le titre ni l'artiste) | `detail(…, hints)` |
 | Partie au style choisi | Une par jour (heure de Paris) : partie 100 % dans un style. La salle ne réunit que ceux qui ont choisi ce style, ou les amis invités. Si le catalogue manque de morceaux dans ce style, la partie est complétée avec d'autres styles | `drawTracks(…, { style })` |
 
@@ -29,7 +29,6 @@ Les usages sont enregistrés dans `vip_perk_uses` (migration 0015), de façon un
 
 ## Valeurs par défaut (PROPOSITION, à valider)
 
-- Carte offerte : collection possédée à 80 % au moins, carte choisie librement (même une Légende).
 
 - **Diamants x1,5 arrondis au plus proche** : 1 donne 2, 2 donne 3, 3 donne 5 (4,5 arrondi), 4 donne 6.
 - **Manches bonus hors classement** : la carte est gagnée et l'artiste rapporte ses Disques d'or, mais le podium ne compte que les 8 manches normales. Cela reste juste pour les joueurs non VIP de la salle.
