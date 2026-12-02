@@ -10,6 +10,7 @@ import { Notice, Screen, Tabs } from '../components/ui.js';
 import { useAccount } from '../lib/account.js';
 import { errorMessage } from '../lib/api.js';
 import { friendsApi, useFriends } from '../lib/friends.js';
+import { FriendCollection } from './Collection.js';
 
 import { safeLazy } from '../lib/safeLazy.js';
 
@@ -18,10 +19,11 @@ const StyleShop = safeLazy(() => import('../components/cosmetics/StyleShop.js'))
 const TABS = [
   { id: 'stats', label: 'Stats' },
   { id: 'succes', label: 'Succès' },
-  { id: 'collection', label: 'Collection' },
+  { id: 'cartes', label: 'Cartes' },
+  { id: 'collection', label: 'Cosmétiques' },
 ] as const;
 
-/** Profil d'un ami : stats, succès et cosmétiques débloqués, en lecture seule (demandes de Tim, 01/12/2026). */
+/** Profil d'un ami : stats, succès, cartes du mode en ligne et cosmétiques débloqués, en lecture seule (demandes de Tim, 01 et 02/12/2026). */
 export function FriendProfilePage() {
   const userId = useParams().id ?? '';
   const { account, googleEnabled, loading } = useAccount();
@@ -91,6 +93,10 @@ export function FriendProfilePage() {
               </div>
             ) : tab === 'succes' ? (
               <Wardrobe view="achievements" nickname={profile.friend.nickname} source={achievements} friend />
+            ) : tab === 'cartes' ? (
+              <div className="lg:col-span-2">
+                <FriendCollection friend={{ id: userId, nickname: profile.friend.nickname }} />
+              </div>
             ) : (
               <Suspense fallback={<Notice>Chargement de la collection…</Notice>}>
                 <StyleShop

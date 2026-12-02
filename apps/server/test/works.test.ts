@@ -1,6 +1,6 @@
 import { matchWork } from '@musicover/shared';
 import { describe, expect, it } from 'vitest';
-import { isWorkTrack, workNamesOf } from '../src/online/works.js';
+import { isWorkTrack, rarityUniverse, workNamesOf } from '../src/online/works.js';
 
 const base = { title: 'Main Theme', artist: 'Nintendo Sound Team', genre: 'Soundtrack', themes: [] as string[] };
 
@@ -20,5 +20,14 @@ describe('nom de l’œuvre pour les bandes originales', () => {
     const t = { title: 'Bad Guy', artist: 'Billie Eilish', genre: 'Alternative', themes: [], album: 'When We All Fall Asleep, Where Do We Go?' };
     expect(isWorkTrack(t)).toBe(false);
     expect(workNamesOf(t)).toEqual([]);
+  });
+});
+
+describe('univers de rareté', () => {
+  it('jeux vidéo, films & séries, ou catalogue général', () => {
+    expect(rarityUniverse({ themes: ['minecraft'], genre: null })).toBe('jeux-video');
+    expect(rarityUniverse({ themes: ['anime'], genre: 'Pop' })).toBe('films');
+    expect(rarityUniverse({ themes: [], genre: 'Soundtrack' })).toBe('films');
+    expect(rarityUniverse({ themes: [], genre: 'Pop' })).toBeNull();
   });
 });

@@ -12,6 +12,17 @@ export function isWorkTrack(t: Pick<OnlineTrackRow, 'themes' | 'genre'>): boolea
 }
 
 /**
+ * Univers qui a sa propre répartition des raretés (choix de Tim, 02/12/2026) : jeux vidéo, ou
+ * films & séries (animés et Disney compris). null : catalogue général.
+ */
+export function rarityUniverse(t: Pick<OnlineTrackRow, 'themes' | 'genre'>): 'jeux-video' | 'films' | null {
+  if (t.themes.includes('jeux-video') || t.themes.includes('minecraft')) return 'jeux-video';
+  if (t.themes.some((x) => x === 'films-series' || x === 'anime' || x === 'disney')) return 'films';
+  const style = musicStyleOf(t.genre, t.themes);
+  return style === 'jeux-video' || style === 'films' ? style : null;
+}
+
+/**
  * Noms d'œuvre acceptés pour un morceau (demande de Tim, 02/12/2026) : nom de l'album sans
  * mentions de bande originale, plus le nom du jeu vidéo reconnu dans nos sources (« Zelda »).
  */

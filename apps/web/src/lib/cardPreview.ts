@@ -28,14 +28,15 @@ function element(): HTMLAudioElement {
 }
 
 export const cardPreview = {
-  toggle(trackId: string) {
+  /** `url` : extrait d'une carte d'un ami (sinon, sa propre carte). */
+  toggle(trackId: string, url?: string) {
     const a = element();
     if (state.trackId === trackId && state.status === 'playing') {
       a.pause();
       return;
     }
     if (state.trackId !== trackId) {
-      a.src = cardAudioUrl(trackId);
+      a.src = url ?? cardAudioUrl(trackId);
       set({ trackId, status: 'loading' });
     } else set({ trackId, status: 'loading' });
     a.play().catch(() => set({ trackId, status: 'error' }));

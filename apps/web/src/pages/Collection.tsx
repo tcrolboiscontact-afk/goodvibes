@@ -12,7 +12,7 @@ import {
   type CollectionSummary,
   type OwnedCard,
 } from '@musicover/shared';
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { SiteHeader } from '../components/SiteHeader.js';
 import { CurrencyIcon } from '../components/cosmetics/Currency.js';
@@ -21,7 +21,7 @@ import { Card, Notice, Screen, Tabs } from '../components/ui.js';
 import { useAccount } from '../lib/account.js';
 import { errorMessage } from '../lib/api.js';
 import { cardPreview, useCardPreview } from '../lib/cardPreview.js';
-import { onlineApi } from '../lib/online.js';
+import { friendCardAudioUrl, onlineApi } from '../lib/online.js';
 import { PauseIcon, PlayIcon, TrophyIcon } from '../components/game/icons.js';
 
 const KIND_LABEL: Record<CollectionKind, string> = { theme: 'Thèmes', artist: 'Artistes', album: 'Albums', genre: 'Styles' };
@@ -46,6 +46,49 @@ function SearchBox({ value, onChange, placeholder }: { value: string; onChange: 
   );
 }
 const PAGE = 24;
+
+/**
+ * Collection d'un ami (demande de Tim, 02/12/2026) : mêmes vues, en lecture seule. Sans ami
+ * dans le contexte, c'est sa propre collection.
+ */
+type Friend = { id: string; nickname: string };
+const FriendCtx = createContext<Friend | null>(null);
+const collectionPath = (friend: Friend | null, key: string) =>
+  friend ? `/amis/${friend.id}/collection/${encodeURIComponent(key)}` : `/collection/${encodeURIComponent(key)}`;
+
+/** Onglets « Cartes » et « Collections » d'un ami, pour son profil. */
+export function FriendCollection({ friend }: { friend: Friend }) {
+  const [data, setData] = useState<CollectionOverview | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<'cards' | 'collections'>('cards');
+  useEffect(() => {
+    onlineApi
+      .friendCollection(friend.id)
+      .then(setData)
+      .catch((err: unknown) => setError(errorMessage(err)));
+  }, [friend.id]);
+  if (error) return <Notice tone="error">{error}</Notice>;
+  if (!data) return <Notice>Chargement des cartes…</Notice>;
+  return (
+    <FriendCtx.Provider value={friend}>
+      <div className="flex flex-col gap-4">
+        <p className="text-muted">
+          {data.cards.length} carte{data.cards.length > 1 ? 's' : ''} découverte{data.cards.length > 1 ? 's' : ''} sur {data.totalTracks}
+        </p>
+        <Tabs
+          label={`Collection de ${friend.nickname}`}
+          active={tab}
+          onChange={setTab}
+          tabs={[
+            { id: 'cards', label: 'Ses cartes' },
+            { id: 'collections', label: 'Collections' },
+          ]}
+        />
+        {tab === 'cards' ? <CardsTab cards={data.cards} /> : <CollectionsTab collections={data.collections} />}
+      </div>
+    </FriendCtx.Provider>
+  );
+}
 
 /**
  * Collection du mode en ligne (demande de Tim, 02/12/2026) : cartes gagnées et collections
@@ -143,6 +186,10 @@ function CardsTab({ cards }: { cards: OwnedCard[] }) {
     return list;
   }, [cards, rarity, style, query, sort]);
 
+  const friend = useContext(FriendCtx);
+  if (cards.length === 0 && friend) {
+    return <Card className="py-10 text-center text-muted">{friend.nickname} n’a pas encore de carte.</Card>;
+  }
   if (cards.length === 0) {
     return (
       <Card className="flex flex-col items-center gap-3 py-10 text-center">
@@ -214,6 +261,8 @@ function CardsTab({ cards }: { cards: OwnedCard[] }) {
 }
 
 function CardModal({ card, onClose }: { card: OwnedCard; onClose: () => void }) {
+  const friend = useContext(FriendCtx);
+  const audioUrl = friend ? friendCardAudioUrl(friend.id, card.trackId) : undefined;
   const preview = useCardPreview();
   const mine = preview.trackId === card.trackId;
   const playing = mine && preview.status === 'playing';
@@ -221,19 +270,19 @@ function CardModal({ card, onClose }: { card: OwnedCard; onClose: () => void }) 
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
     // Ouverture au toucher : l'extrait démarre tout de suite.
-    cardPreview.toggle(card.trackId);
+    cardPreview.toggle(card.trackId, audioUrl);
     return () => {
       window.removeEventListener('keydown', onKey);
       cardPreview.stop();
     };
-  }, [card.trackId, onClose]);
+  }, [card.trackId, audioUrl, onClose]);
   return (
     <div role="dialog" aria-modal="true" aria-label={card.title} className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-6 backdrop-blur-sm" onClick={onClose}>
       <div className="flex flex-col items-center gap-4" onClick={(e) => e.stopPropagation()}>
         <TrackCard card={card} count={card.count} size="lg" animated reveal />
         <button
           type="button"
-          onClick={() => cardPreview.toggle(card.trackId)}
+          onClick={() => cardPreview.toggle(card.trackId, audioUrl)}
           className="flex min-h-12 items-center gap-2 rounded-full px-6 font-semibold text-black shadow-lg"
           style={{ background: CARD_RARITY_DEFS[card.rarity].color }}
           aria-label={playing ? 'Mettre en pause' : 'Écouter l’extrait'}
@@ -242,7 +291,7 @@ function CardModal({ card, onClose }: { card: OwnedCard; onClose: () => void }) 
           {playing ? 'Pause' : mine && preview.status === 'loading' ? 'Chargement…' : 'Écouter l’extrait'}
         </button>
         {mine && preview.status === 'error' && <p className="text-sm text-white/80">Extrait indisponible pour le moment.</p>}
-        <VictoryButton trackId={card.trackId} />
+        {!friend && <VictoryButton trackId={card.trackId} />}
         <p className="text-sm text-white/70">Découverte le {new Date(card.firstFoundAt).toLocaleDateString('fr-FR')}</p>
         {card.appleMusicUrl && (
           <a href={card.appleMusicUrl} target="_blank" rel="noreferrer" className="text-sm text-white underline">
@@ -373,6 +422,7 @@ function Ring({ owned, total, size = 44 }: { owned: number; total: number; size?
 }
 
 function CollectionsTab({ collections }: { collections: CollectionSummary[] }) {
+  const friend = useContext(FriendCtx);
   // Un type de collection à la fois (rangement demandé par Tim, 02/12/2026).
   const kinds = (['artist', 'album', 'genre', 'theme'] as const).filter((k) => collections.some((c) => c.kind === k));
   const [kind, setKind] = useState<CollectionKind>(kinds[0] ?? 'artist');
@@ -394,7 +444,7 @@ function CollectionsTab({ collections }: { collections: CollectionSummary[] }) {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted">
-        {done} collection{done > 1 ? 's' : ''} complétée{done > 1 ? 's' : ''} sur {collections.length}. Complète-les pour gagner des Disques.
+        {done} collection{done > 1 ? 's' : ''} complétée{done > 1 ? 's' : ''} sur {collections.length}. {friend ? '' : 'Complète-les pour gagner des Disques.'}
       </p>
       <div className="grid grid-cols-2 gap-1 rounded-2xl border border-line bg-surface p-1 sm:inline-grid sm:grid-cols-4 sm:self-start" role="tablist" aria-label="Type de collection">
         {kinds.map((k) => (
@@ -430,7 +480,7 @@ function CollectionsTab({ collections }: { collections: CollectionSummary[] }) {
           {list.slice(0, limit).map((c) => (
             <li key={c.key} className="min-w-0">
               <Link
-                to={`/collection/${encodeURIComponent(c.key)}`}
+                to={collectionPath(friend, c.key)}
                 className={`gv-coll-tile ${c.completed ? 'gv-coll-done' : ''}`}
                 style={{ '--gv-bg': c.coverUrls[0] || c.artistPictureUrl ? `url("${c.artistPictureUrl ?? c.coverUrls[0]}")` : 'none' } as CSSProperties}
               >
@@ -460,7 +510,7 @@ function CollectionsTab({ collections }: { collections: CollectionSummary[] }) {
 }
 
 export function CollectionDetailPage() {
-  const { key = '' } = useParams();
+  const { key = '', id: friendId } = useParams();
   const navigate = useNavigate();
   const { account, googleEnabled, loading } = useAccount();
   const [data, setData] = useState<CollectionDetail | null>(null);
@@ -468,16 +518,17 @@ export function CollectionDetailPage() {
   const [open, setOpen] = useState<OwnedCard | null>(null);
   useEffect(() => {
     if (!account) return;
-    onlineApi
-      .collectionDetail(key)
+    (friendId ? onlineApi.friendCollectionDetail(friendId, key) : onlineApi.collectionDetail(key))
       .then(setData)
       .catch((err: unknown) => setError(errorMessage(err)));
-  }, [account, key]);
+  }, [account, key, friendId]);
+  // Collection d'un ami : lecture seule (pas de musique de victoire), écoute via ses cartes.
+  const friend = useMemo(() => (friendId ? { id: friendId, nickname: '' } : null), [friendId]);
   return (
     <Screen width="wide">
       <SiteHeader account={account} googleEnabled={googleEnabled} loading={loading} />
-      <button type="button" onClick={() => navigate('/collection')} className="self-start text-sm text-muted hover:text-fg">
-        ← Ma collection
+      <button type="button" onClick={() => navigate(friendId ? `/amis/${friendId}` : '/collection')} className="self-start text-sm text-muted hover:text-fg">
+        {friendId ? '← Profil de ton ami' : '← Ma collection'}
       </button>
       {error && <Notice tone="error">{error}</Notice>}
       {data && (
@@ -532,7 +583,11 @@ export function CollectionDetailPage() {
               ),
             )}
           </div>
-          {open && <CardModal card={open} onClose={() => setOpen(null)} />}
+          {open && (
+            <FriendCtx.Provider value={friend}>
+              <CardModal card={open} onClose={() => setOpen(null)} />
+            </FriendCtx.Provider>
+          )}
         </>
       )}
     </Screen>

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAccountService } from '../src/accounts/accountService.js';
 import { readWallet } from '../src/accounts/wallet.js';
 import { buildApp, type BuiltApp } from '../src/app.js';
-import { onlineParticipations, onlineTracks, pushSubscriptions, userAchievements, userCards, users, walletTransactions } from '../src/db/schema.js';
+import { friendships, onlineParticipations, onlineTracks, pushSubscriptions, userAchievements, userCards, users, walletTransactions } from '../src/db/schema.js';
 import type { Db } from '../src/db/types.js';
 import type { OnlineUser } from '../src/online/onlineEngine.js';
 import { parseRange } from '../src/online/onlineRoutes.js';
@@ -683,6 +683,25 @@ describe('notifications et écoute de la collection', () => {
     expect(own.statusCode).toBe(200);
     const other = await app.inject({ method: 'GET', url: '/api/collection/cards/t3/audio', cookies: { mc_session: b.session } });
     expect(other.statusCode).toBe(404);
+  });
+
+  it('collection d’un ami : visible et écoutable entre amis seulement', async () => {
+    await seed();
+    const [a, b, c] = await Promise.all([makeUser(1), makeUser(2), makeUser(3)]);
+    const [track] = await db.select().from(onlineTracks).where(eq(onlineTracks.id, 't3'));
+    await built.online.store.grantCard(a.userId, track!, 'g:1');
+    await db.insert(friendships).values({ requesterId: a.userId, addresseeId: b.userId, status: 'ACCEPTED' });
+    const get = (who: { session: string }, url: string) => app.inject({ method: 'GET', url, cookies: { mc_session: who.session } });
+    const overview = await get(b, `/api/friends/${a.userId}/cards`);
+    expect(overview.statusCode).toBe(200);
+    expect(overview.json().cards.map((x: { trackId: string }) => x.trackId)).toEqual(['t3']);
+    expect((await get(b, `/api/friends/${a.userId}/cards/collections/artist%3Aartiste-alpha`)).statusCode).toBe(200);
+    expect((await get(b, `/api/friends/${a.userId}/cards/t3/audio`)).statusCode).toBe(200);
+    expect((await get(b, `/api/friends/${a.userId}/cards/t4/audio`)).statusCode).toBe(404);
+    // Pas ami : refusé.
+    expect((await get(c, `/api/friends/${a.userId}/cards`)).statusCode).toBe(403);
+    expect((await get(c, `/api/friends/${a.userId}/cards/t3/audio`)).statusCode).toBe(403);
+    expect((await app.inject({ method: 'GET', url: `/api/friends/${a.userId}/cards` })).statusCode).toBe(401);
   });
 
   it('résumé des collections : pochettes des cartes possédées seulement, répartition des raretés', async () => {

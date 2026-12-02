@@ -18,6 +18,8 @@ export interface OnlineRoutesDeps {
   /** Téléchargement d'un extrait (injectable en test). */
   fetchAudio?: (url: string) => Promise<{ body: Buffer; contentType: string } | null>;
   now?: () => Date;
+  /** Refuse (403) si les deux comptes ne sont pas amis. */
+  requireFriend?: (userId: string, friendId: string) => Promise<void>;
 }
 
 /** Extraits Apple autorisés (pas de proxy ouvert vers n'importe quelle adresse). */
@@ -169,6 +171,40 @@ export async function registerOnlineRoutes(app: FastifyInstance, deps: OnlineRou
     const { trackId } = z.object({ trackId: z.string().min(1).max(40).nullable() }).strict().parse(req.body);
     await deps.store.setVictoryTrack(row.user.id, trackId);
     return { victoryTrackId: trackId };
+  });
+
+  /**
+   * Collection de cartes d'un ami, en lecture seule (demande de Tim, 02/12/2026) : seulement entre
+   * amis ; mêmes données que sa propre collection (silhouettes sans indice pour les cartes manquantes).
+   */
+  async function requireFriendOf(req: FastifyRequest): Promise<string> {
+    const row = await requireUser(req);
+    const { userId } = z.object({ userId: z.string().uuid() }).parse(req.params);
+    if (!deps.requireFriend) throw new DomainError('FORBIDDEN', 'Réservé à tes amis.');
+    await deps.requireFriend(row.user.id, userId);
+    return userId;
+  }
+
+  app.get('/api/friends/:userId/cards', async (req) => {
+    const friendId = await requireFriendOf(req);
+    return deps.store.overview(friendId);
+  });
+
+  app.get('/api/friends/:userId/cards/collections/:key', async (req) => {
+    const friendId = await requireFriendOf(req);
+    const { key } = z.object({ key: z.string().min(3).max(140) }).parse({ key: (req.params as { key?: string }).key });
+    const detail = await deps.store.detail(friendId, key);
+    if (!detail) throw new DomainError('NOT_FOUND', 'Collection introuvable.');
+    return detail;
+  });
+
+  /** Écoute d'une carte d'un ami : seulement une carte qu'il possède. */
+  app.get('/api/friends/:userId/cards/:trackId/audio', async (req, reply) => {
+    const friendId = await requireFriendOf(req);
+    const { trackId } = z.object({ trackId: z.string().min(1).max(40) }).parse({ trackId: (req.params as { trackId?: string }).trackId });
+    const previewUrl = await deps.store.ownedPreview(friendId, trackId);
+    if (!previewUrl) throw new DomainError('NOT_FOUND', 'Extrait indisponible.');
+    return sendAudio(req, reply, previewUrl);
   });
 
   app.get('/api/collection', async (req) => {

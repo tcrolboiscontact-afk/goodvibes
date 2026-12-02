@@ -19,11 +19,18 @@ export const onlineApi = {
   setVictoryTrack: (trackId: string | null) =>
     call<{ victoryTrackId: string | null }>('PUT', '/api/collection/victory-track', JSON.stringify({ trackId }), 'application/json'),
   collectionDetail: (key: string) => call<CollectionDetail>('GET', `/api/collection/${encodeURIComponent(key)}`),
+  friendCollection: (userId: string) => call<CollectionOverview>('GET', `/api/friends/${encodeURIComponent(userId)}/cards`),
+  friendCollectionDetail: (userId: string, key: string) =>
+    call<CollectionDetail>('GET', `/api/friends/${encodeURIComponent(userId)}/cards/collections/${encodeURIComponent(key)}`),
   dismissInvitation: (id: string) => call<{ ok: true }>('POST', `/api/online/invitations/${id}/dismiss`),
 };
 
 /** Extrait d'une carte possédée (écoute dans la Collection). */
 export const cardAudioUrl = (trackId: string) => `/api/collection/cards/${encodeURIComponent(trackId)}/audio`;
+
+/** Extrait d'une carte d'un ami (réservé aux amis, revérifié par le serveur). */
+export const friendCardAudioUrl = (userId: string, trackId: string) =>
+  `/api/friends/${encodeURIComponent(userId)}/cards/${encodeURIComponent(trackId)}/audio`;
 
 type OnlineSocket = Socket<OnlineServerToClient, OnlineClientToServer>;
 

@@ -1,10 +1,11 @@
-import { artistVariants, normalizeText, raritiesByPopularity, simplifyTitle, type CardRarity } from '@musicover/shared';
+import { artistVariants, normalizeText, raritiesByUniverse, simplifyTitle, type CardRarity } from '@musicover/shared';
 import { and, desc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { DEMO_CATALOG_DATA } from '../apple-music/demoCatalogData.js';
 import { enlargeArtwork } from '../apple-music/itunesCatalog.js';
 import { onlinePoolBuilds, onlineTracks } from '../db/schema.js';
 import type { Db } from '../db/types.js';
 import { ARTIST_SEEDS, CHART_COUNTRIES, EXTRA_TRACKS, THEME_SEEDS, TRACKS_PER_ARTIST } from './poolSources.js';
+import { rarityUniverse } from './works.js';
 
 /**
  * Construction du catalogue du mode en ligne, côté serveur uniquement :
@@ -448,10 +449,17 @@ export function createPoolBuilder(db: Db, opts: PoolBuildOptions = {}) {
   return { build, collect, save, rate, rateArtists, recomputeRarities, deezerTrack, deezerArtist, chartIds, search, sourceKeys };
 }
 
-/** Recalcule la rareté de tout le catalogue selon la popularité Deezer (répartition fixe). */
-export async function recomputeRaritiesIn(db: Db): Promise<void> {
-  const rows = await db.select({ id: onlineTracks.id, rank: onlineTracks.deezerRank, rarity: onlineTracks.rarity }).from(onlineTracks);
-  const next = raritiesByPopularity(new Map(rows.map((r) => [r.id, r.rank])));
+/**
+ * Recalcule la rareté de tout le catalogue selon la popularité Deezer (répartition fixe), à part
+ * pour les univers films & séries et jeux vidéo (choix de Tim, 02/12/2026). Retourne le nombre de
+ * cartes changées.
+ */
+export async function recomputeRaritiesIn(db: Db): Promise<number> {
+  const rows = await db
+    .select({ id: onlineTracks.id, rank: onlineTracks.deezerRank, rarity: onlineTracks.rarity, themes: onlineTracks.themes, genre: onlineTracks.genre })
+    .from(onlineTracks);
+  const next = raritiesByUniverse(new Map(rows.map((r) => [r.id, { rank: r.rank, universe: rarityUniverse(r) }])));
+  let changed = 0;
   const changes = new Map<CardRarity, string[]>();
   for (const r of rows) {
     const rarity = next.get(r.id) ?? 'faceb';
@@ -459,12 +467,14 @@ export async function recomputeRaritiesIn(db: Db): Promise<void> {
     let ids = changes.get(rarity);
     if (!ids) changes.set(rarity, (ids = []));
     ids.push(r.id);
+    changed++;
   }
   for (const [rarity, ids] of changes) {
     for (let i = 0; i < ids.length; i += 500) {
       await db.update(onlineTracks).set({ rarity }).where(inArray(onlineTracks.id, ids.slice(i, i + 500)));
     }
   }
+  return changed;
 }
 
 /** Rang Deezer fictif mais stable (démonstration hors ligne). */

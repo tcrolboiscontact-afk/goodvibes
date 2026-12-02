@@ -43,6 +43,7 @@ createRoot(root).render(
           <Route path="/collection/:key" element={<CollectionDetailPage />} />
           <Route path="/amis" element={<FriendsPage />} />
           <Route path="/amis/:id" element={<FriendProfilePage />} />
+          <Route path="/amis/:id/collection/:key" element={<CollectionDetailPage />} />
           <Route path="/ami/:code" element={<AddFriendPage />} />
           <Route path="/CGU" element={<TermsPage />} />
           <Route path="/confidentialites" element={<PrivacyPage />} />

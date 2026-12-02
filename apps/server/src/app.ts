@@ -42,7 +42,7 @@ import { createOnlineEngine, type OnlineEngine } from './online/onlineEngine.js'
 import { attachOnlineSocket } from './online/onlineSocket.js';
 import { registerOnlineRoutes } from './online/onlineRoutes.js';
 import { createOnlineStore, type OnlineStore } from './online/onlineStore.js';
-import { createPoolBuilder, poolNeedsBuild, seedDemoPool } from './online/poolBuilder.js';
+import { createPoolBuilder, poolNeedsBuild, recomputeRaritiesIn, seedDemoPool } from './online/poolBuilder.js';
 import { isOnlineTester, onlineCooldownOverride } from './accounts/creators.js';
 import { ownedEmoteKeys } from './realtime/emotes.js';
 import { createPushService, type PushSender } from './push/pushService.js';
@@ -299,14 +299,22 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
   });
   emit.state = onlineIo.emitState;
   emit.me = onlineIo.emitMe;
-  await registerOnlineRoutes(app, { db, accounts, engine: onlineEngine, store: onlineStore, fetchAudio: overrides.onlineFetchAudio, now: overrides.now });
+  await registerOnlineRoutes(app, { db, accounts, engine: onlineEngine, store: onlineStore, fetchAudio: overrides.onlineFetchAudio, now: overrides.now, requireFriend: (a, b) => friends.requireFriend(a, b) });
   const onlineTimers: NodeJS.Timeout[] = [];
   let building = false;
+  let raritiesChecked = false;
   /** Catalogue réel : construit (ou repris) en arrière-plan s'il le faut. */
   async function buildPoolIfNeeded(): Promise<void> {
     if (building || catalog.mode === 'demo') return;
     const builder = createPoolBuilder(db, { log: app.log });
-    if (!(await poolNeedsBuild(db, new Date(), builder.sourceKeys()))) return;
+    if (!(await poolNeedsBuild(db, new Date(), builder.sourceKeys()))) {
+      // Règle de rareté changée depuis le dernier calcul (ex. univers à part) : appliquée au démarrage.
+      if (!raritiesChecked) {
+        raritiesChecked = true;
+        if ((await recomputeRaritiesIn(db).catch(() => 0)) > 0) onlineStore.invalidate();
+      }
+      return;
+    }
     building = true;
     try {
       await builder.build();

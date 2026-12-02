@@ -70,6 +70,25 @@ export function raritiesByPopularity(ranks: ReadonlyMap<string, number | null>):
   return out;
 }
 
+/**
+ * Rareté calculée par univers (choix de Tim, 02/12/2026) : les musiques de films & séries et de
+ * jeux vidéo, peu écoutées comparées aux tubes, ont leur propre répartition (3 % Légende, 6 %
+ * Classique…) ; les plus écoutées de leur univers deviennent Légende. `universe` null : catalogue
+ * général.
+ */
+export function raritiesByUniverse(entries: ReadonlyMap<string, { rank: number | null; universe: string | null }>): Map<string, CardRarity> {
+  const groups = new Map<string, Map<string, number | null>>();
+  for (const [id, e] of entries) {
+    const key = e.universe ?? '';
+    let g = groups.get(key);
+    if (!g) groups.set(key, (g = new Map()));
+    g.set(id, e.rank);
+  }
+  const out = new Map<string, CardRarity>();
+  for (const g of groups.values()) for (const [id, r] of raritiesByPopularity(g)) out.set(id, r);
+  return out;
+}
+
 /** Popularité affichée (0 à 5 barres) selon le rang Deezer. */
 export function popularityBars(rank: number | null | undefined): number {
   if (!rank || rank <= 0) return 0;

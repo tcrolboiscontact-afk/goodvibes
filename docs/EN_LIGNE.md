@@ -22,6 +22,7 @@ Mode demandé par Tim le 02/12/2026. Le mode « Entre amis » est inchangé.
 - Collection rangée : cartes filtrables par style musical et triables, collections par type (artistes, albums, styles, thèmes) avec recherche (02/12/2026).
 - Cosmétiques équipés visibles et emotes actives en partie en ligne, comme entre amis (bannière, contour, pseudo, titre ; podium du gagnant joué pour toute la salle ). Succès dédiés : voir docs/COSMETIQUES.md section 7.
 - Un ami peut t'inviter dans sa partie en ligne (même limite d'une heure, 5 joueurs au plus).
+- Collection d'un ami (demande de Tim, 02/12/2026) : onglet « Cartes » de son profil, ses cartes et ses collections en lecture seule (silhouettes sans indice pour les cartes qu'il n'a pas), extraits écoutables. Routes `/api/friends/:userId/cards…`, amitié vérifiée par le serveur.
 - Notifications sur téléphone (au choix dans Mon compte) : partie en ligne de nouveau disponible, invitation d'un ami (en ligne ou entre amis).
 - Collection : toucher une carte possédée fait écouter son extrait (lecture / pause, un seul à la fois).
 - Compte de test (code ami 7E09-5153, celui de Tim) : 30 s entre deux parties et un petit œil qui affiche titre et artiste du morceau en cours. Codes 7E4K-NRGJ et F03B-6785 : 1 min entre deux parties, sans l'œil (02/12/2026). Décidé côté serveur (`apps/server/src/accounts/creators.ts`), invisible pour les autres.
@@ -37,7 +38,7 @@ Toutes réglables à un seul endroit :
 | Sujet | Valeur | Fichier |
 | --- | --- | --- |
 | Raretés | Face B, Single, Hit, Tube, Classique, Légende | `packages/shared/src/online/rarity.ts` |
-| Répartition des raretés | selon le classement de popularité Deezer **dans le catalogue** : les 3 % les plus écoutés en Légende, puis 6 % Classique, 11 % Tube, 18 % Hit, 27 % Single, 35 % Face B (recalculé après chaque notation) | idem |
+| Répartition des raretés | selon le classement de popularité Deezer **dans le catalogue** : les 3 % les plus écoutés en Légende, puis 6 % Classique, 11 % Tube, 18 % Hit, 27 % Single, 35 % Face B (recalculé après chaque notation). **Par univers (Tim, 02/12/2026)** : les musiques de jeux vidéo et de films & séries (animés, Disney compris) ont leur propre classement avec la même répartition, les plus écoutées de leur univers deviennent Légende (`rarityUniverse` dans `apps/server/src/online/works.ts`, appliqué au démarrage du serveur) | idem |
 | Tirage | 1 carte Tube ou plus garantie (Tube 94 %, Classique 5 %, Légende 1 %), 2 cartes Single ou Hit garanties (Single 84 %, Hit 16 %), les 5 autres selon les poids Face B 60,6 / Single 30,9 / Hit 6 / Tube 1,75 / Classique 0,6 / Légende 0,15 % ; ordre mélangé ; pas deux fois le même artiste | idem |
 | Série de jours | +5 % par jour d'affilée à partir du 2e jour, plafond +30 % (7 jours) ; multiplie les chances de Tube, Classique et Légende (cartes libres et carte garantie) ; jour = date à Paris du début de la partie ; un jour sans partie remet la série à zéro ; à plusieurs, moyenne des bonus des joueurs | `STREAK_RULES` dans `rarity.ts`, `streak.ts` |
 | Bonus artiste | 15 dorés (moins de 20 000 fans Deezer) à 2 dorés (15 millions de fans et plus), échelle logarithmique ; 6 si inconnu | idem |

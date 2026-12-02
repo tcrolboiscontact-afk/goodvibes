@@ -6,6 +6,7 @@ import {
   podiumReward,
   rankOnline,
   raritiesByPopularity,
+  raritiesByUniverse,
   artistBonusGold,
   matchTitle,
   simplifyTitle,
@@ -82,6 +83,22 @@ describe('raretés', () => {
     expect(r.get('t0')).toBe('faceb');
     expect(r.get('inconnu')).toBe('faceb');
     expect(r.get('introuvable')).toBe('faceb');
+  });
+
+  it('rareté par univers : une BO peu écoutée mais la plus populaire de son univers devient Légende', () => {
+    const entries = new Map<string, { rank: number | null; universe: string | null }>();
+    // Catalogue général très écouté, films bien moins écoutés.
+    for (let i = 0; i < 100; i++) entries.set(`pop${i}`, { rank: 800_000 + i * 1000, universe: null });
+    for (let i = 0; i < 100; i++) entries.set(`film${i}`, { rank: 100_000 + i * 100, universe: 'films' });
+    const r = raritiesByUniverse(entries);
+    expect(r.get('film99')).toBe('legende');
+    expect(r.get('pop99')).toBe('legende');
+    const count = (prefix: string, k: string) => [...r].filter(([id, v]) => id.startsWith(prefix) && v === k).length;
+    expect(count('film', 'legende')).toBe(3);
+    expect(count('pop', 'legende')).toBe(3);
+    // Sans univers à part, la meilleure BO ne serait qu’un Single.
+    const flat = raritiesByPopularity(new Map([...entries].map(([id, e]) => [id, e.rank])));
+    expect(flat.get('film99')).toBe('single');
   });
 
   it('des rangs Deezer tous très hauts ne donnent pas que des Face B (ni que des Légende)', () => {
