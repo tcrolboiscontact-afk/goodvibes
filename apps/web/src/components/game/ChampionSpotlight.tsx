@@ -1,13 +1,20 @@
 import { findPodium, type LeaderboardEntry, type PublicPlayer } from '@musicover/shared';
-import { Suspense, lazy } from 'react';
+import { Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { Avatar } from '../Avatar.js';
 import { CrownIcon, DrumIcon } from './icons.js';
 import { Confetti } from './Confetti.js';
+import { ErrorBoundary } from '../ErrorBoundary.js';
 import { StyledName, TitleTag } from '../PlayerName.js';
 
 // Animations de podium (boutique) : chargées seulement si un champion en a une.
-const PodiumEffect = lazy(() => import('../cosmetics/PodiumEffect.js'));
+import { preload, safeLazy } from '../../lib/safeLazy.js';
+
+const loadPodium = () => import('../cosmetics/PodiumEffect.js');
+// Repli si le fichier ne charge pas (site mis à jour pendant la partie) : confettis, jamais d'écran noir.
+const PodiumEffect = safeLazy(loadPodium, () => <Confetti count={320} durationMs={5000} />);
+// Chargé tôt, avant la fin de la partie (et avant une éventuelle mise à jour du site).
+if (typeof window !== 'undefined') setTimeout(() => preload(loadPodium), 4000);
 /** Au plus deux animations de podium simultanées (ex aequo), pour rester fluide. */
 const MAX_PODIUM_EFFECTS = 2;
 
@@ -59,11 +66,13 @@ export function ChampionSpotlight({ champions, players, suspense, main }: Props)
           {effects.length === 0 ? (
             <Confetti count={320} durationMs={5000} />
           ) : (
-            <Suspense fallback={<Confetti count={320} durationMs={5000} />}>
-              {effects.map((k) => (
-                <PodiumEffect key={k} podiumKey={k} durationMs={5500} />
-              ))}
-            </Suspense>
+            <ErrorBoundary fallback={<Confetti count={320} durationMs={5000} />}>
+              <Suspense fallback={<Confetti count={320} durationMs={5000} />}>
+                {effects.map((k) => (
+                  <PodiumEffect key={k} podiumKey={k} durationMs={5500} />
+                ))}
+              </Suspense>
+            </ErrorBoundary>
           )}
           <div
             aria-hidden

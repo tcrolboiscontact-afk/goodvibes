@@ -6,6 +6,7 @@ import './cosmetics.css';
 import './online.css';
 import './cosmetics-online.css';
 import './name-effects.css';
+import { ErrorBoundary } from './components/ErrorBoundary.js';
 import { InvitationBanner } from './components/InvitationBanner.js';
 import { FriendsProvider } from './lib/friends.js';
 import { setupInstallApp } from './lib/installApp.js';
@@ -30,6 +31,7 @@ if (!root) throw new Error('#root manquant');
 
 createRoot(root).render(
   <StrictMode>
+    <ErrorBoundary>
     <BrowserRouter>
       <FriendsProvider>
         <Routes>
@@ -54,5 +56,6 @@ createRoot(root).render(
         <InvitationBanner />
       </FriendsProvider>
     </BrowserRouter>
+    </ErrorBoundary>
   </StrictMode>,
 );

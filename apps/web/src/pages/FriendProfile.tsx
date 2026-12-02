@@ -1,5 +1,5 @@
 import type { FriendProfile } from '@musicover/shared';
-import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { AccountStatsPanel } from '../components/AccountStatsPanel.js';
 import { FriendAvatar, presenceLabel } from '../components/FriendRow.js';
@@ -11,7 +11,9 @@ import { useAccount } from '../lib/account.js';
 import { errorMessage } from '../lib/api.js';
 import { friendsApi, useFriends } from '../lib/friends.js';
 
-const StyleShop = lazy(() => import('../components/cosmetics/StyleShop.js'));
+import { safeLazy } from '../lib/safeLazy.js';
+
+const StyleShop = safeLazy(() => import('../components/cosmetics/StyleShop.js'));
 
 const TABS = [
   { id: 'stats', label: 'Stats' },

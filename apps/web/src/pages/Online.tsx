@@ -17,6 +17,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Avatar } from '../components/Avatar.js';
+import { ErrorBoundary } from '../components/ErrorBoundary.js';
 import { StyledName, TitleTag } from '../components/PlayerName.js';
 import { EmoteLayer } from '../components/emotes/EmoteLayer.js';
 import { EmotePicker } from '../components/emotes/EmotePicker.js';
@@ -676,7 +677,9 @@ function Results({ state, me, myId, onAgain }: { state: OnlineRoomState; me: Onl
   const champions = state.ranked ? results.filter((r) => !r.left && r.rank === 1 && r.reward).map((r) => byId.get(r.userId)).filter((p) => !!p) : [];
   return (
     <div className="flex flex-col gap-6">
-      <OnlineWinnerEffect podiums={champions.map((p) => p.podium)} fallback={!!won} />
+      <ErrorBoundary fallback={null}>
+        <OnlineWinnerEffect podiums={champions.map((p) => p.podium)} fallback={!!won} />
+      </ErrorBoundary>
       <header className="flex flex-col items-center gap-1 text-center">
         <h1 className="text-3xl font-black">{won ? 'Victoire !' : 'Partie terminée'}</h1>
         <p className="text-muted">

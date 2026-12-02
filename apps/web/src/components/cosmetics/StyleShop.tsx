@@ -21,7 +21,7 @@ import {
   type Rarity,
   type ShopState,
 } from '@musicover/shared';
-import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { accountApi } from '../../lib/account.js';
 import { errorMessage } from '../../lib/api.js';
 import { useInView } from '../../lib/inView.js';
@@ -35,7 +35,9 @@ import { Amount, CurrencyIcon } from './Currency.js';
 import { EmoteArt } from './EmoteArt.js';
 
 // Les animations de podium (canvas) ne se chargent qu'à la première ouverture d'un aperçu.
-const PodiumEffect = lazy(() => import('./PodiumEffect.js'));
+import { safeLazy } from '../../lib/safeLazy.js';
+
+const PodiumEffect = safeLazy(() => import('./PodiumEffect.js'));
 
 const KINDS: CosmeticKind[] = ['banner', 'frame', 'podium', 'emote', 'nameEffect', 'title'];
 

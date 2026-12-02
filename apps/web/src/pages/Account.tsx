@@ -1,5 +1,5 @@
 import { formatFriendCode, nicknameSchema } from '@musicover/shared';
-import { Suspense, lazy, useEffect, useState, type FormEvent } from 'react';
+import { Suspense, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { AccessoryEditor } from '../components/AccessoryEditor.js';
 import { AccountStatsPanel } from '../components/AccountStatsPanel.js';
@@ -16,7 +16,9 @@ import { StyledName, TitleTag } from '../components/PlayerName.js';
 import { Wardrobe } from '../components/Wardrobe.js';
 
 // Boutique chargée à la demande (aperçus animés) : la page du compte reste légère.
-const StyleShop = lazy(() => import('../components/cosmetics/StyleShop.js'));
+import { safeLazy } from '../lib/safeLazy.js';
+
+const StyleShop = safeLazy(() => import('../components/cosmetics/StyleShop.js'));
 import { accountApi, useAccount } from '../lib/account.js';
 import { errorMessage } from '../lib/api.js';
 

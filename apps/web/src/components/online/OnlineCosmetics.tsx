@@ -1,12 +1,16 @@
 import { findPodium } from '@musicover/shared';
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { accountApi } from '../../lib/account.js';
 import { Confetti } from '../game/Confetti.js';
 import { NewAchievements } from '../NewAchievements.js';
 
 // Animations de podium (canvas) : chargées seulement si un champion en a une.
-const PodiumEffect = lazy(() => import('../cosmetics/PodiumEffect.js'));
+import { preload, safeLazy } from '../../lib/safeLazy.js';
+
+const loadPodium = () => import('../cosmetics/PodiumEffect.js');
+const PodiumEffect = safeLazy(loadPodium);
+if (typeof window !== 'undefined') setTimeout(() => preload(loadPodium), 4000);
 /** Au plus deux animations simultanées (ex aequo), pour rester fluide. */
 const MAX_EFFECTS = 2;
 
