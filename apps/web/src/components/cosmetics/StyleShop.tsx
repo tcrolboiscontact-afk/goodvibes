@@ -13,6 +13,7 @@ import {
   rarityRank,
   visibleCosmetics,
   type AccountAchievements,
+  type CardView,
   type AnyCosmetic,
   type CompositionItem,
   type CosmeticKind,
@@ -33,11 +34,29 @@ import { Card, Notice } from '../ui.js';
 import { BannerRow, colorVars } from './Banner.js';
 import { Amount, CurrencyIcon } from './Currency.js';
 import { EmoteArt } from './EmoteArt.js';
+import { CardFrame } from './CardFrame.js';
+import { TrackCard } from '../online/TrackCard.js';
 
 // Les animations de podium (canvas) ne se chargent qu'à la première ouverture d'un aperçu.
 const PodiumEffect = lazy(() => import('./PodiumEffect.js'));
 
-const KINDS: CosmeticKind[] = ['banner', 'frame', 'podium', 'emote', 'nameEffect', 'title'];
+const KINDS: CosmeticKind[] = ['banner', 'frame', 'podium', 'emote', 'nameEffect', 'title', 'cardFrame'];
+
+/** Carte d'exemple pour l'aperçu des cadres de carte. */
+const sampleCard = (artist: string): CardView => ({
+  trackId: 'apercu',
+  title: 'Ton morceau',
+  artist,
+  album: null,
+  artworkUrl: null,
+  genre: null,
+  releaseYear: 2026,
+  rarity: 'hit',
+  popularity: 600_000,
+  appleMusicUrl: null,
+  artistFans: null,
+  style: 'autres',
+});
 type KindFilter = CosmeticKind | 'all';
 type OwnFilter = 'all' | 'mine' | 'forSale' | 'locked';
 
@@ -142,6 +161,20 @@ function Preview({ c, me, big = false }: { c: AnyCosmetic; me: Me; big?: boolean
       return <Avatar nickname={me.nickname} photoUrl={me.photoUrl} composition={me.composition} size={big ? 120 : 56} frame={c.key} />;
     case 'emote':
       return <EmoteArt emoteKey={c.key} size={big ? 72 : 36} loop />;
+    case 'cardFrame':
+      return big ? (
+        <CardFrame frameKey={c.key} animated size="md">
+          <TrackCard card={sampleCard(me.nickname)} size="md" />
+        </CardFrame>
+      ) : (
+        <span className="pointer-events-none flex h-full w-[60px] items-center justify-center">
+          <span className="block w-[120px] shrink-0 scale-50">
+            <CardFrame frameKey={c.key} size="sm">
+              <TrackCard card={sampleCard(me.nickname)} size="sm" />
+            </CardFrame>
+          </span>
+        </span>
+      );
     case 'podium': {
       const p = findPodium(c.key);
       return (
@@ -440,6 +473,7 @@ export default function StyleShop({ me, onEquipped, friend }: Props) {
         {items.length} affichés · {ownedCount} / {pool.length} {friend ? 'débloqués' : 'à toi'}
         {!friend && kind === 'emote' ? ' · tes emotes s’ajoutent au bouton Réagir en partie' : ''}
         {kind === 'podium' ? ' · jouée quand on est champion' : ''}
+        {kind === 'cardFrame' ? ' · autour de tes cartes, en collection et en partie en ligne' : ''}
       </p>
 
       {items.length === 0 && <p className="py-6 text-center text-sm text-muted">Rien avec ces filtres.</p>}

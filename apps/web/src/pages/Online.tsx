@@ -21,7 +21,9 @@ import { EmoteLayer } from '../components/emotes/EmoteLayer.js';
 import { EmotePicker } from '../components/emotes/EmotePicker.js';
 import { SiteHeader } from '../components/SiteHeader.js';
 import { CurrencyIcon } from '../components/cosmetics/Currency.js';
-import { Confetti } from '../components/game/Confetti.js';
+import { BannerBackdrop } from '../components/cosmetics/Banner.js';
+import { CardFrame } from '../components/cosmetics/CardFrame.js';
+import { OnlineNewAchievements, OnlineWinnerEffect } from '../components/online/OnlineCosmetics.js';
 import { CheckIcon, EyeIcon, EyeOffIcon, SpeakerIcon, SpeakerOffIcon } from '../components/game/icons.js';
 import { TrackCard } from '../components/online/TrackCard.js';
 import { Button, Card, Notice, Screen } from '../components/ui.js';
@@ -327,7 +329,7 @@ function GameScreen({
       {state.phase === 'playing' && (
         <Playing key={state.roundNumber} state={state} me={me} remaining={remaining} audio={audio} onGuess={onGuess} />
       )}
-      {state.phase === 'reveal' && state.reveal && <Reveal key={state.roundNumber} card={state.reveal} me={me} remaining={remaining} />}
+      {state.phase === 'reveal' && state.reveal && <Reveal key={state.roundNumber} card={state.reveal} me={me} remaining={remaining} cardFrame={myCardFrame(state, me)} />}
       {state.phase === 'finished' && <Results state={state} me={me} myId={myId} onAgain={onAgain} />}
     </div>
   );
@@ -338,7 +340,11 @@ function Players({ state, myId }: { state: OnlineRoomState; myId: string | undef
   return (
     <ul className="flex flex-wrap justify-center gap-3" aria-label="Joueurs">
       {state.players.map((p) => (
-        <li key={p.userId} className={`flex w-20 flex-col items-center gap-1 text-center text-xs ${p.connected ? '' : 'opacity-40'}`}>
+        <li
+          key={p.userId}
+          className={`relative isolate flex w-20 flex-col items-center gap-1 overflow-hidden rounded-xl text-center text-xs ${p.banner ? 'px-1 py-1.5 text-white' : ''} ${p.connected ? '' : 'opacity-40'}`}
+        >
+          {p.banner && <BannerBackdrop bannerKey={p.banner} />}
           <span className="relative">
             <Avatar nickname={p.nickname} photoUrl={p.photoUrl} composition={p.composition} size={48} frame={p.frame} liteFrame />
             {p.foundCurrent && (
@@ -351,7 +357,7 @@ function Players({ state, myId }: { state: OnlineRoomState; myId: string | undef
             <StyledName nickname={p.nickname} effect={p.nameEffect} />
           </span>
           {p.title && <TitleTag titleKey={p.title} />}
-          {state.phase !== 'lobby' && <span className="font-semibold tabular-nums text-muted">{p.correct}</span>}
+          {state.phase !== 'lobby' && <span className={`font-semibold tabular-nums ${p.banner ? '' : 'text-muted'}`}>{p.correct}</span>}
         </li>
       ))}
       {state.phase === 'lobby' &&
@@ -497,7 +503,9 @@ function Playing({
         <div className="flex flex-col items-center gap-3 text-center">
           <p className="text-2xl font-black text-success">Trouvé !</p>
           {won && <p className="text-sm text-muted">Carte ajoutée à ta collection.</p>}
-          <TrackCard card={found.card} count={found.count} size="md" reveal animated={!!won} />
+          <CardFrame frameKey={myCardFrame(state, me)} size="md" animated>
+            <TrackCard card={found.card} count={found.count} size="md" reveal animated={!!won} />
+          </CardFrame>
           {found.gold > 0 && <DuplicateGain gold={found.gold} />}
           {done && <p className="text-sm text-muted">Les autres cherchent encore…</p>}
         </div>
@@ -577,7 +585,12 @@ function DuplicateGain({ gold }: { gold: number }) {
   );
 }
 
-function Reveal({ card, me, remaining }: { card: CardView; me: OnlineMyState | null; remaining: number }) {
+/** Cadre de carte équipé par le joueur (posé sur ses propres cartes seulement). */
+function myCardFrame(state: OnlineRoomState, me: OnlineMyState | null): string | null {
+  return state.players.find((p) => p.userId === me?.userId)?.cardFrame ?? null;
+}
+
+function Reveal({ card, me, remaining, cardFrame }: { card: CardView; me: OnlineMyState | null; remaining: number; cardFrame: string | null }) {
   const mine = me?.cards.find((c) => c.card.trackId === card.trackId);
   const def = CARD_RARITY_DEFS[card.rarity];
   return (
@@ -589,7 +602,9 @@ function Reveal({ card, me, remaining }: { card: CardView; me: OnlineMyState | n
         {cardRarityRank(card.rarity) >= 3 && <span className="gv-reveal-rays" aria-hidden />}
         {card.rarity !== 'faceb' && <span className="gv-reveal-burst" aria-hidden />}
         <div className={mine ? '' : 'opacity-80 grayscale-[35%]'}>
-          <TrackCard card={card} count={mine?.count ?? 1} size="lg" reveal animated />
+          <CardFrame frameKey={mine ? cardFrame : null} size="lg" animated>
+            <TrackCard card={card} count={mine?.count ?? 1} size="lg" reveal animated />
+          </CardFrame>
         </div>
       </div>
       {mine && mine.duplicateGold > 0 && <DuplicateGain gold={mine.duplicateGold} />}
@@ -615,9 +630,12 @@ function Results({ state, me, myId, onAgain }: { state: OnlineRoomState; me: Onl
   const results = state.results ?? [];
   const mine = results.find((r) => r.userId === myId);
   const won = mine && !mine.left && mine.rank === 1 && state.ranked;
+  const byId = new Map(state.players.map((p) => [p.userId, p]));
+  // Champion(s) de la salle : leur animation de podium est jouée pour tout le monde.
+  const champions = state.ranked ? results.filter((r) => !r.left && r.rank === 1 && r.reward).map((r) => byId.get(r.userId)).filter((p) => !!p) : [];
   return (
     <div className="flex flex-col gap-6">
-      {won && <Confetti />}
+      <OnlineWinnerEffect podiums={champions.map((p) => p.podium)} fallback={!!won} />
       <header className="flex flex-col items-center gap-1 text-center">
         <h1 className="text-3xl font-black">{won ? 'Victoire !' : 'Partie terminée'}</h1>
         <p className="text-muted">
@@ -630,14 +648,26 @@ function Results({ state, me, myId, onAgain }: { state: OnlineRoomState; me: Onl
           <h2 className="font-bold">Classement</h2>
           <ol className="flex flex-col gap-2">
             {results.map((r) => (
-              <li key={r.userId} className={`flex items-center justify-between gap-3 rounded-xl px-3 py-2 ${r.userId === myId ? 'bg-accent/15' : ''}`}>
-                <span className="flex items-center gap-3">
+              <li
+                key={r.userId}
+                className={`relative isolate flex items-center justify-between gap-3 overflow-hidden rounded-xl px-3 py-2 ${byId.get(r.userId)?.banner ? 'text-white' : ''} ${r.userId === myId ? 'bg-accent/15 ring-2 ring-accent/60' : ''}`}
+              >
+                {byId.get(r.userId)?.banner && <BannerBackdrop bannerKey={byId.get(r.userId)?.banner} />}
+                <span className="flex min-w-0 items-center gap-3">
                   <span className="w-6 text-center font-black tabular-nums">{r.left ? '-' : r.rank}</span>
-                  <span className="font-medium">{r.nickname}</span>
-                  {r.left && <span className="text-xs text-muted">a quitté</span>}
+                  {byId.get(r.userId) && (
+                    <Avatar nickname={r.nickname} photoUrl={byId.get(r.userId)!.photoUrl} composition={byId.get(r.userId)!.composition} size={36} frame={byId.get(r.userId)!.frame} liteFrame />
+                  )}
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate font-medium">
+                      <StyledName nickname={r.nickname} effect={byId.get(r.userId)?.nameEffect} />
+                    </span>
+                    {byId.get(r.userId)?.title && <TitleTag titleKey={byId.get(r.userId)?.title} />}
+                  </span>
+                  {r.left && <span className="text-xs opacity-75">a quitté</span>}
                 </span>
                 <span className="flex items-center gap-3">
-                  <span className="text-sm text-muted tabular-nums">
+                  <span className="text-sm tabular-nums opacity-75">
                     {r.correct} · {(r.totalMs / 1000).toFixed(1)} s
                   </span>
                   {r.reward && <RewardLine reward={r.reward} />}
@@ -647,12 +677,15 @@ function Results({ state, me, myId, onAgain }: { state: OnlineRoomState; me: Onl
           </ol>
         </Card>
       )}
+      <OnlineNewAchievements />
       {me && me.cards.length > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="font-bold">Cartes gagnées</h2>
           <div className="gv-grid">
             {me.cards.map((c) => (
-              <TrackCard key={c.roundNumber} card={c.card} count={c.count} size="sm" />
+              <CardFrame key={c.roundNumber} frameKey={myCardFrame(state, me)} size="sm">
+                <TrackCard card={c.card} count={c.count} size="sm" />
+              </CardFrame>
             ))}
           </div>
         </section>

@@ -81,10 +81,60 @@ function BannerLayers({ b }: { b: BannerCosmetic }) {
           <span className="mc-b-shoot mc-b-shoot-2" />
         </>
       );
+    case 'broadcast':
+      return (
+        <>
+          <span className="mc-b-radio mc-b-radio-0" />
+          <span className="mc-b-radio mc-b-radio-1" />
+          <span className="mc-b-radio mc-b-radio-2" />
+          <span className="mc-b-antenna" />
+          <span className="mc-b-meter">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <i key={i} style={{ '--i': i } as CSSProperties} />
+            ))}
+          </span>
+        </>
+      );
+    case 'cards': {
+      const colors = b.colors?.slice(1) ?? [];
+      return (
+        <>
+          {FLYING_CARDS.map((c, i) => (
+            <span
+              key={i}
+              className="mc-b-card"
+              style={
+                {
+                  '--x': `${c.x}%`,
+                  '--dx': `${c.dx}px`,
+                  '--r0': `${c.r0}deg`,
+                  '--r1': `${c.r1}deg`,
+                  '--s': c.s,
+                  '--d': `${c.d}s`,
+                  '--delay': `${-c.d * c.phase}s`,
+                  '--cc': colors[i % Math.max(1, colors.length)] ?? '#a78bfa',
+                } as CSSProperties
+              }
+            />
+          ))}
+        </>
+      );
+    }
     default:
       return null;
   }
 }
+
+/** Cartes de la bannière « cards » : positions fixes (pas de hasard au rendu), 7 au plus. */
+const FLYING_CARDS = [
+  { x: 6, dx: 18, r0: -20, r1: 160, s: 0.9, d: 6.2, phase: 0.1 },
+  { x: 20, dx: -12, r0: 15, r1: -200, s: 1.1, d: 7.4, phase: 0.55 },
+  { x: 35, dx: 24, r0: -5, r1: 220, s: 0.8, d: 5.6, phase: 0.3 },
+  { x: 50, dx: -20, r0: 25, r1: -150, s: 1, d: 6.8, phase: 0.8 },
+  { x: 64, dx: 14, r0: -30, r1: 190, s: 1.2, d: 7.9, phase: 0.42 },
+  { x: 78, dx: -16, r0: 10, r1: -230, s: 0.85, d: 6, phase: 0.68 },
+  { x: 90, dx: 10, r0: -15, r1: 170, s: 1, d: 7.1, phase: 0.2 },
+];
 
 /**
  * Bannière en fond d'une ligne (salon d'attente, classements, profil). Placée en `absolute inset-0`

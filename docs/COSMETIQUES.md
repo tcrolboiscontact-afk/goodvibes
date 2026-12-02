@@ -46,11 +46,12 @@ couleurs présentes, image au bon format.
 
 | Catégorie | Rendus | Ce que tu fournis |
 | --- | --- | --- |
-| Bannière | `gradient` (dégradé fixe), `waves`, `checker`, `equalizer`, `synthwave`, `aurora`, `galaxy` | des couleurs |
+| Bannière | `gradient` (dégradé fixe), `waves`, `checker`, `equalizer`, `synthwave`, `aurora`, `galaxy`, `broadcast` (ondes radio), `cards` (cartes qui volent) | des couleurs |
 | Bannière | `image` | une image |
-| Contour | `ring` (anneau fixe), `spin` (anneau qui tourne), `pulse`, `vinyl`, `flames`, `orbit`, `diamond` | des couleurs (`orbit` : un emoji en `glyph`) |
+| Contour | `ring` (anneau fixe), `spin` (anneau qui tourne), `pulse`, `vinyl`, `flames`, `orbit`, `diamond`, `signal` (ondes), `cards` (cartes en orbite) | des couleurs (`orbit` : un emoji en `glyph`) |
 | Contour | `image` | une image |
-| Podium | `confetti`, `balloons`, `fireworks`, `lightning`, `supernova` | des couleurs |
+| Podium | `confetti`, `balloons`, `fireworks`, `lightning`, `supernova`, `cards` (cartes qui tombent en se retournant ; légendaire : explosion au centre) | des couleurs |
+| Cadre de carte | `solid`, `foil` (métal + reflet), `neon`, `holo` (arc-en-ciel qui tourne), `flames`, `aurora`, `legend`, `cosmic` | des couleurs |
 | Podium | `rain` | un emoji (`glyph`) ou une image de particule (`asset`) |
 | Emote | `pop`, `bounce`, `spin`, `shake`, `drop`, `launch`, `disco`, `burst` | un emoji (`glyph`), et une image si tu veux |
 
@@ -89,3 +90,28 @@ storyboard de 3 ou 4 images : il faudra un peu de code (CSS dans
 - Peu d'éléments animés par cosmétique (une quinzaine au plus).
 - Les particules passent par le canvas de `PodiumEffect`, plafonnées.
 - Tout s'arrête hors écran et avec le réglage « réduire les animations ».
+
+## 7. Cosmétiques et succès du mode en ligne (02/12/2026)
+
+Nouvelle catégorie **Cadre de carte** (`CARD_FRAMES` dans `catalog.ts`) : posé
+autour de tes cartes, dans ta collection et quand tu gagnes une carte en partie
+en ligne. Dans une grille il reste fixe ; il ne s'anime (reflet, braises,
+paillettes, éclats en orbite) que sur une carte mise en avant, pour rester fluide.
+
+En partie en ligne, les autres voient ta bannière (derrière ta vignette et ta
+ligne du classement), ton contour, ton pseudo stylé, ton titre et tes emotes.
+L'animation de podium du gagnant est jouée pour toute la salle.
+
+24 succès « En ligne » (liste dans `achievements.ts`, repérés par `mode: 'online'`) :
+parties jouées, cartes différentes, cartes Tube / Classique / Légende, nuancier
+des 6 raretés, collections complétées, doublons, exemplaires d'une même carte,
+artistes reconnus, victoires, podiums, séries et partie parfaite (8/8). Ils se
+calculent côté serveur à la fin de chaque partie en ligne
+(`apps/server/src/accounts/onlineStats.ts`) et s'affichent sur l'écran de fin.
+Une victoire ou un podium ne compte qu'à 2 joueurs ou plus.
+
+Nouveautés en boutique : bannières Fréquence et Main gagnante, contours Onde
+radio et Quinte royale, podium Averse de cartes, emotes Casque, Joker, Poste
+radio et Boule de cristal, titres Animateur radio et Requin des cartes, effet
+Coucher de soleil, 8 cadres de carte (du Liseré menthe au Cosmique mythique).
+Objectifs, récompenses et prix : PROPOSITION (question 38 de QUESTIONS_POUR_TIM.md).

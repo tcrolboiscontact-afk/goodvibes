@@ -2,7 +2,7 @@ import { RARITY_LABEL, findNameEffect, findTitle } from '@musicover/shared';
 import type { CSSProperties } from 'react';
 
 /** Effets rendus par un dégradé découpé dans le texte. */
-const CLIPPED = new Set(['gold', 'ember', 'holo', 'rainbow', 'frost', 'cosmic']);
+const CLIPPED = new Set(['gold', 'ember', 'holo', 'rainbow', 'frost', 'cosmic', 'sunset', 'signal', 'jackpot']);
 
 /**
  * Pseudo avec son effet équipé (compte Google, voir achievements.ts). Sans effet : texte brut.
@@ -20,6 +20,19 @@ export function StyledName({ nickname, effect }: { nickname: string; effect: str
             <span key={i} style={{ '--i': i } as CSSProperties}>
               {ch === ' ' ? ' ' : ch}
             </span>
+          ))}
+        </span>
+      </span>
+    );
+  }
+  if (fx.key === 'airwave') {
+    // Sur les ondes (légendaire, mode en ligne) : reflet, dégradé et mini-égaliseur sous le pseudo.
+    return (
+      <span className="mc-fx-airwave-wrap">
+        <span className="mc-fx mc-fx-airwave mc-fx-clip">{nickname}</span>
+        <span aria-hidden className="mc-fx-eq">
+          {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+            <i key={i} style={{ '--i': i } as CSSProperties} />
           ))}
         </span>
       </span>

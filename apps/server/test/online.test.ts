@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAccountService } from '../src/accounts/accountService.js';
 import { readWallet } from '../src/accounts/wallet.js';
 import { buildApp, type BuiltApp } from '../src/app.js';
-import { onlineParticipations, onlineTracks, pushSubscriptions, userCards, users, walletTransactions } from '../src/db/schema.js';
+import { onlineParticipations, onlineTracks, pushSubscriptions, userAchievements, userCards, users, walletTransactions } from '../src/db/schema.js';
 import type { Db } from '../src/db/types.js';
 import type { OnlineUser } from '../src/online/onlineEngine.js';
 import { parseRange } from '../src/online/onlineRoutes.js';
@@ -247,6 +247,15 @@ describe('mode en ligne : partie', () => {
     const parts = await db.select().from(onlineParticipations);
     expect(parts.find((p) => p.userId === a.userId)).toMatchObject({ correct: 8, rank: 1 });
     expect(parts.find((p) => p.userId === b.userId)).toMatchObject({ correct: 3, rank: 2 });
+    // Succès du mode en ligne (02/12/2026) : vérifiés juste après la fin, sans bloquer le moteur.
+    const keysOf = async (userId: string) =>
+      (await db.select().from(userAchievements).where(eq(userAchievements.userId, userId))).map((x) => x.achievementKey);
+    for (let i = 0; i < 50 && !(await keysOf(b.userId)).includes('online_first'); i++) await new Promise((r) => setTimeout(r, 20));
+    expect(await keysOf(a.userId)).toEqual(expect.arrayContaining(['online_first', 'online_win', 'online_perfect']));
+    const kb = await keysOf(b.userId);
+    expect(kb).toContain('online_first');
+    expect(kb).not.toContain('online_win');
+    expect(kb).not.toContain('online_perfect');
   });
 
   it('collection complétée : récompense versée une seule fois', async () => {

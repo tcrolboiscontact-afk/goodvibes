@@ -99,6 +99,8 @@ export interface OnlineEngineDeps {
   log?: { error: (obj: unknown, msg?: string) => void };
   /** Nombre minimal de morceaux jouables pour ouvrir le mode. */
   minPool?: number;
+  /** Partie terminée : débloque les succès du compte (calculés après coup, sans retarder les autres parties). */
+  syncAchievements?: (userId: string, gameId: string) => Promise<unknown>;
 }
 
 /**
@@ -149,6 +151,7 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
           banner: p.banner,
           frame: p.frame,
           podium: p.podium,
+          cardFrame: p.cardFrame,
           connected: p.connected && !p.left,
           correct: p.correct,
           foundCurrent: r.round > 0 && p.found.has(r.round),
@@ -455,6 +458,19 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
     for (const p of r.players.values()) if (userRoom.get(p.userId) === r.id) userRoom.delete(p.userId);
     for (const token of r.audioTokens.values()) audio.delete(token);
     rooms.delete(r.id);
+    void unlockAchievements(r);
+  }
+
+  /**
+   * Succès du mode en ligne : vérifiés à la fin de la partie pour chaque joueur (même parti), après
+   * coup pour ne pas retarder les autres parties. L'écran de fin les relit par l'API des succès.
+   */
+  async function unlockAchievements(r: Room): Promise<void> {
+    const sync = deps.syncAchievements;
+    if (!sync) return;
+    for (const p of r.players.values()) {
+      await sync(p.userId, r.id).catch((err: unknown) => deps.log?.error({ err }, 'online achievements sync failed'));
+    }
   }
 
   async function advance(r: Room): Promise<void> {

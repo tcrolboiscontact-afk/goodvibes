@@ -4,6 +4,7 @@ import { BrowserRouter, Route, Routes } from 'react-router';
 import './index.css';
 import './cosmetics.css';
 import './online.css';
+import './cosmetics-online.css';
 import { InvitationBanner } from './components/InvitationBanner.js';
 import { FriendsProvider } from './lib/friends.js';
 import { setupInstallApp } from './lib/installApp.js';

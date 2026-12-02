@@ -17,6 +17,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { SiteHeader } from '../components/SiteHeader.js';
 import { CurrencyIcon } from '../components/cosmetics/Currency.js';
 import { SilhouetteCard, TrackCard } from '../components/online/TrackCard.js';
+import { MyCardFrameContext, OwnCardFrame } from '../components/cosmetics/CardFrame.js';
 import { Card, Notice, Screen, Tabs } from '../components/ui.js';
 import { useAccount } from '../lib/account.js';
 import { errorMessage } from '../lib/api.js';
@@ -66,6 +67,7 @@ export function CollectionPage() {
   }, [account]);
 
   return (
+    <MyCardFrameContext.Provider value={account?.equipped.cardFrame ?? null}>
     <Screen width="wide">
       <SiteHeader account={account} googleEnabled={googleEnabled} loading={loading} />
       <header className="flex flex-wrap items-end justify-between gap-3">
@@ -107,6 +109,7 @@ export function CollectionPage() {
         </>
       )}
     </Screen>
+    </MyCardFrameContext.Provider>
   );
 }
 
@@ -198,7 +201,9 @@ function CardsTab({ cards }: { cards: OwnedCard[] }) {
         <div className="gv-grid">
           {shown.slice(0, limit).map((c) => (
             <button key={c.trackId} type="button" onClick={() => setOpen(c)} className="text-left">
-              <TrackCard card={c} count={c.count} size="sm" />
+              <OwnCardFrame size="sm">
+                <TrackCard card={c} count={c.count} size="sm" />
+              </OwnCardFrame>
             </button>
           ))}
         </div>
@@ -230,7 +235,9 @@ function CardModal({ card, onClose }: { card: OwnedCard; onClose: () => void }) 
   return (
     <div role="dialog" aria-modal="true" aria-label={card.title} className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-6 backdrop-blur-sm" onClick={onClose}>
       <div className="flex flex-col items-center gap-4" onClick={(e) => e.stopPropagation()}>
-        <TrackCard card={card} count={card.count} size="lg" animated reveal />
+        <OwnCardFrame size="lg" animated>
+          <TrackCard card={card} count={card.count} size="lg" animated reveal />
+        </OwnCardFrame>
         <button
           type="button"
           onClick={() => cardPreview.toggle(card.trackId)}
@@ -426,6 +433,7 @@ export function CollectionDetailPage() {
       .catch((err: unknown) => setError(errorMessage(err)));
   }, [account, key]);
   return (
+    <MyCardFrameContext.Provider value={account?.equipped.cardFrame ?? null}>
     <Screen width="wide">
       <SiteHeader account={account} googleEnabled={googleEnabled} loading={loading} />
       <button type="button" onClick={() => navigate('/collection')} className="self-start text-sm text-muted hover:text-fg">
@@ -477,7 +485,9 @@ export function CollectionDetailPage() {
             {data.cards.map((c) =>
               c.owned ? (
                 <button key={c.card.trackId} type="button" onClick={() => setOpen(c.card)} className="text-left">
-                  <TrackCard card={c.card} count={c.card.count} size="sm" />
+                  <OwnCardFrame size="sm">
+                    <TrackCard card={c.card} count={c.card.count} size="sm" />
+                  </OwnCardFrame>
                 </button>
               ) : (
                 <SilhouetteCard key={`s-${c.card.slot}`} card={c.card} />
@@ -488,5 +498,6 @@ export function CollectionDetailPage() {
         </>
       )}
     </Screen>
+    </MyCardFrameContext.Provider>
   );
 }

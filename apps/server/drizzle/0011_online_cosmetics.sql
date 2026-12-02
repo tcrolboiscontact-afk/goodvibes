@@ -1,0 +1,1 @@
+ALTER TABLE "user_profiles" ADD COLUMN "equipped_card_frame" varchar(40);

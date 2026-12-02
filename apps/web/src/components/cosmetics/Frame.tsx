@@ -52,6 +52,28 @@ function Extras({ f, size }: { f: FrameCosmetic; size: number }) {
           </span>
         </>
       );
+    case 'signal':
+      return (
+        <>
+          <span className="mc-f-ping" />
+          <span className="mc-f-ping mc-f-ping-2" />
+        </>
+      );
+    case 'cards': {
+      const colors = f.colors ?? [];
+      const n = rarityRank(f.rarity) >= 3 ? 5 : 4;
+      return (
+        <span className="mc-f-orbit" style={{ '--r': `${Math.round(size * 0.6)}px` } as CSSProperties}>
+          {Array.from({ length: n }, (_, i) => (
+            <span
+              key={i}
+              className="mc-f-card"
+              style={{ '--a': `${(i * 360) / n}deg`, '--cc': colors[i % Math.max(1, colors.length)] ?? '#fbbf24' } as CSSProperties}
+            />
+          ))}
+        </span>
+      );
+    }
     default:
       return null;
   }
@@ -65,14 +87,14 @@ export function FrameOverlay({ frameKey, size, lite }: { frameKey: string | null
   const t = Math.max(2, Math.round(size * 0.07));
   const small = lite ?? size < LITE_BELOW;
   const ringBg =
-    f.preset === 'ring' || f.preset === 'pulse'
+    f.preset === 'ring' || f.preset === 'pulse' || f.preset === 'signal'
       ? 'linear-gradient(135deg, var(--c1), var(--c2))'
       : f.preset === 'vinyl'
         ? 'repeating-radial-gradient(circle, var(--c1) 0 1.5px, var(--c2) 1.5px 3px)'
         : f.preset === 'flames'
           ? 'linear-gradient(0deg, var(--c1), var(--c2), var(--c3))'
           : conic(f.colors);
-  const spins = f.preset === 'spin' || f.preset === 'vinyl' || f.preset === 'orbit' || f.preset === 'diamond';
+  const spins = f.preset === 'spin' || f.preset === 'vinyl' || f.preset === 'orbit' || f.preset === 'diamond' || f.preset === 'cards';
   return (
     <span
       ref={ref}
@@ -90,7 +112,7 @@ export function FrameOverlay({ frameKey, size, lite }: { frameKey: string | null
       )}
       {!small && rarityRank(f.rarity) >= 2 && f.preset !== 'diamond' && <span className="mc-f-glow mc-f-aura" />}
       {!small && <Extras f={f} size={size} />}
-      {!small && rarityRank(f.rarity) === 3 && f.preset !== 'orbit' && (
+      {!small && rarityRank(f.rarity) === 3 && f.preset !== 'orbit' && f.preset !== 'cards' && (
         <span className="mc-f-orbit mc-f-orbit-fast" style={{ '--r': `${Math.round(size * 0.6)}px` } as CSSProperties}>
           {[0, 1, 2].map((i) => (
             <span key={i} className="mc-f-spark" style={{ '--a': `${i * 120}deg` } as CSSProperties} />

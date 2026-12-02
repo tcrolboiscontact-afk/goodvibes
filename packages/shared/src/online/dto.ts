@@ -113,6 +113,7 @@ export interface OnlinePlayerView {
   banner: string | null;
   frame: string | null;
   podium: string | null;
+  cardFrame: string | null;
 }
 
 export type OnlinePhase = 'lobby' | 'intro' | 'playing' | 'reveal' | 'finished';

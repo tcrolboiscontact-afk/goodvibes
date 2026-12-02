@@ -15,7 +15,7 @@ export const RARITY_LABEL: Record<Rarity, string> = {
 };
 
 /** Catégories de cosmétiques. Les titres et effets de pseudo existaient avant la boutique. */
-export const COSMETIC_KINDS = ['title', 'nameEffect', 'banner', 'frame', 'podium', 'emote'] as const;
+export const COSMETIC_KINDS = ['title', 'nameEffect', 'banner', 'frame', 'podium', 'emote', 'cardFrame'] as const;
 export type CosmeticKind = (typeof COSMETIC_KINDS)[number];
 
 export const KIND_LABEL: Record<CosmeticKind, { one: string; many: string }> = {
@@ -25,10 +25,11 @@ export const KIND_LABEL: Record<CosmeticKind, { one: string; many: string }> = {
   frame: { one: 'Contour', many: 'Contours' },
   podium: { one: 'Animation de podium', many: 'Podiums' },
   emote: { one: 'Emote', many: 'Emotes' },
+  cardFrame: { one: 'Cadre de carte', many: 'Cadres de carte' },
 };
 
 /** Catégories qu'on équipe (une seule à la fois). Les emotes possédées sont toutes disponibles en partie. */
-export const EQUIPPABLE_KINDS = ['title', 'nameEffect', 'banner', 'frame', 'podium'] as const;
+export const EQUIPPABLE_KINDS = ['title', 'nameEffect', 'banner', 'frame', 'podium', 'cardFrame'] as const;
 export type EquippableKind = (typeof EQUIPPABLE_KINDS)[number];
 
 export const CURRENCIES = ['gold', 'diamond'] as const;

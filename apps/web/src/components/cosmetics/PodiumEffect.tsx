@@ -335,6 +335,70 @@ function supernova(colors: string[], scale: number, W: number, H: number, dpr: n
   };
 }
 
+/**
+ * Pluie de cartes (mode en ligne) : des cartes tombent en se retournant (largeur = cos de l'angle,
+ * recto coloré, verso sombre avec un disque). Les plus rares partent d'une explosion au centre.
+ */
+function cards(colors: string[], n: number, burst: boolean, W: number, H: number, dpr: number): Step {
+  const ps = Array.from({ length: n }, (_, i) => {
+    const fromCenter = burst && i < n * 0.45;
+    const a = Math.random() * Math.PI * 2;
+    const v = rand(5, 13) * dpr;
+    return {
+      x: fromCenter ? W / 2 : Math.random() * W,
+      y: fromCenter ? H * 0.42 : -Math.random() * H * 0.9 - 30 * dpr,
+      vx: fromCenter ? Math.cos(a) * v : rand(-0.6, 0.6) * dpr,
+      vy: fromCenter ? Math.sin(a) * v : rand(2.2, 4.6) * dpr,
+      flip: rand(0, Math.PI * 2),
+      vf: rand(0.05, 0.12),
+      r: rand(-0.4, 0.4),
+      vr: rand(-0.03, 0.03),
+      w: rand(22, 34) * dpr,
+      c: pick(colors),
+      sway: rand(0, 6),
+    };
+  });
+  return (ctx, _W, _H, _dt, t) => {
+    for (const p of ps) {
+      // Après l'explosion, freinage puis chute normale.
+      p.vx *= 0.985;
+      p.vy = Math.min(p.vy * 0.985 + 0.12 * dpr, 5 * dpr);
+      p.x += p.vx + Math.sin(t / 700 + p.sway) * 0.4 * dpr;
+      p.y += p.vy;
+      p.flip += p.vf;
+      p.r += p.vr;
+      if (p.y > H + 60 * dpr) {
+        p.y = -50 * dpr;
+        p.x = Math.random() * W;
+        p.vx = rand(-0.6, 0.6) * dpr;
+        p.vy = rand(2.2, 4.6) * dpr;
+      }
+      const cos = Math.cos(p.flip);
+      const w = p.w * Math.max(0.08, Math.abs(cos));
+      const h = p.w * 1.4;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.r);
+      const front = cos > 0;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-w / 2 - dpr, -h / 2 - dpr, w + 2 * dpr, h + 2 * dpr);
+      ctx.fillStyle = front ? p.c : '#1e1b2e';
+      ctx.fillRect(-w / 2, -h / 2, w, h);
+      if (front) {
+        // Pochette stylisée : bandeau clair en haut.
+        ctx.fillStyle = 'rgba(255,255,255,0.35)';
+        ctx.fillRect(-w / 2, -h / 2, w, h * 0.55);
+      } else if (w > 6 * dpr) {
+        ctx.fillStyle = p.c;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, w * 0.3, h * 0.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  };
+}
+
 interface Props {
   podiumKey: string | null | undefined;
   /** Durée de la boucle de particules (ms). */
@@ -372,7 +436,9 @@ export function PodiumEffect({ podiumKey, durationMs = 6500, contained = false }
               ? fireworks(colors, scale, W, H, dpr)
               : p.preset === 'lightning'
                 ? lightning(colors, scale, W, H, dpr)
-                : supernova(colors, scale, W, H, dpr);
+                : p.preset === 'cards'
+                  ? cards(colors, Math.round([30, 30, 45, 70, 90][rarityRank(p.rarity)]! * scale), rarityRank(p.rarity) >= 3, W, H, dpr)
+                  : supernova(colors, scale, W, H, dpr);
 
     const t0 = performance.now();
     let last = t0;
@@ -413,6 +479,12 @@ export function PodiumEffect({ podiumKey, durationMs = 6500, contained = false }
         <>
           <span className="mc-p-clouds" />
           <span className="mc-p-flash" />
+        </>
+      )}
+      {p.preset === 'cards' && rarityRank(p.rarity) >= 3 && (
+        <>
+          <span className="mc-p-core" />
+          <span className="mc-p-wave mc-p-wave-1" />
         </>
       )}
       {p.preset === 'supernova' && (

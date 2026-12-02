@@ -1,0 +1,374 @@
+/*
+ * Cosmétiques du mode en ligne (demande de Tim, 02/12/2026) : bannières « Fréquence » et
+ * « cartes », contours « signal » et « cartes », effets de pseudo, cadres de carte.
+ *
+ * Mêmes règles de performance que cosmetics.css : seulement transform et opacity (et
+ * background-position sur du texte découpé), pause hors écran (data-paused), rien avec
+ * prefers-reduced-motion (règle globale de index.css). Les cadres de carte ne s'animent que sur
+ * une carte mise en avant (classe gv-cf-anim), jamais dans une grille.
+ */
+
+/* ---------- Bannière « broadcast » : antenne et ondes radio qui s'étendent ---------- */
+.mc-banner-broadcast {
+  background: radial-gradient(ellipse 60% 120% at 12% 50%, color-mix(in srgb, var(--c2) 30%, var(--c1)), var(--c1) 70%);
+}
+@keyframes mc-radio-wave {
+  0% { transform: translate(-50%, -50%) scale(0.15); opacity: 0; }
+  12% { opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
+}
+.mc-b-antenna {
+  left: 12%;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: var(--c2);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c2) 35%, transparent);
+}
+.mc-b-radio {
+  left: 12%;
+  top: 50%;
+  width: 260%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid var(--c2);
+  animation: mc-radio-wave 3.6s cubic-bezier(0.2, 0.6, 0.4, 1) infinite;
+  will-change: transform, opacity;
+}
+.mc-b-radio-1 { animation-delay: -1.2s; border-color: var(--c3); }
+.mc-b-radio-2 { animation-delay: -2.4s; }
+/* Égaliseur discret à droite. */
+.mc-b-meter {
+  right: 4%;
+  bottom: 18%;
+  height: 46%;
+  width: 18%;
+  display: flex;
+  align-items: flex-end;
+  gap: 12%;
+}
+.mc-b-meter > i {
+  flex: 1;
+  height: 100%;
+  border-radius: 2px;
+  background: linear-gradient(0deg, var(--c2), var(--c3));
+  transform-origin: bottom;
+  animation: mc-eq-bar 0.9s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -0.21s);
+  opacity: 0.75;
+}
+
+/* ---------- Bannière « cards » : cartes qui volent en tournoyant ---------- */
+.mc-banner-cards {
+  background: linear-gradient(110deg, var(--c1), color-mix(in srgb, var(--c2) 35%, var(--c1)) 55%, var(--c1));
+}
+@keyframes mc-card-fly {
+  0% { transform: translate(0, 140%) rotate(var(--r0)) scale(var(--s)); opacity: 0; }
+  12% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translate(var(--dx), -170%) rotate(var(--r1)) scale(var(--s)); opacity: 0; }
+}
+.mc-b-card {
+  left: var(--x);
+  bottom: 0;
+  width: 13%;
+  max-width: 34px;
+  aspect-ratio: 5 / 7;
+  border-radius: 4px;
+  border: 1.5px solid rgb(255 255 255 / 0.85);
+  background:
+    radial-gradient(circle at 50% 42%, rgb(255 255 255 / 0.85) 0 14%, transparent 15%),
+    linear-gradient(160deg, var(--cc), color-mix(in srgb, var(--cc) 45%, #000));
+  animation: mc-card-fly var(--d) linear infinite;
+  animation-delay: var(--delay);
+  will-change: transform, opacity;
+}
+
+/* ---------- Contour « signal » : arcs d'ondes qui partent de la photo ---------- */
+@keyframes mc-f-ping {
+  0% { transform: scale(0.92); opacity: 0.9; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+.mc-f-ping {
+  inset: 0;
+  border: max(2px, calc(var(--t) * 0.55)) solid var(--c1);
+  animation: mc-f-ping 2.2s cubic-bezier(0.2, 0.6, 0.4, 1) infinite;
+  will-change: transform, opacity;
+}
+.mc-f-ping-2 { animation-delay: -1.1s; border-color: var(--c2); }
+
+/* ---------- Contour « cards » : petites cartes en orbite ---------- */
+.mc-f-orbit > .mc-f-card {
+  width: 20%;
+  aspect-ratio: 5 / 7;
+  border-radius: 3px;
+  border: 1px solid rgb(255 255 255 / 0.9);
+  background: linear-gradient(160deg, var(--cc), color-mix(in srgb, var(--cc) 40%, #000));
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+}
+
+/* ---------- Effets de pseudo ---------- */
+.mc-fx-sunset {
+  background-image: linear-gradient(90deg, #ea580c, #db2777, #9333ea, #db2777, #ea580c);
+  background-size: 300% 100%;
+  animation: mc-fx-pan 9s linear infinite;
+}
+.dark .mc-fx-sunset {
+  background-image: linear-gradient(90deg, #fdba74, #f9a8d4, #d8b4fe, #f9a8d4, #fdba74);
+}
+/* Signal : texte cyan traversé par une barre lumineuse de balayage. */
+.mc-fx-signal {
+  background-image: linear-gradient(90deg, #0e7490 0 40%, #ecfeff 48%, #22d3ee 52%, #0e7490 60% 100%);
+  background-size: 250% 100%;
+  animation: mc-fx-sheen 2.2s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+  filter: drop-shadow(0 0 3px rgb(34 211 238 / 0.45));
+}
+.dark .mc-fx-signal {
+  background-image: linear-gradient(90deg, #67e8f9 0 40%, #ffffff 48%, #a5f3fc 52%, #67e8f9 60% 100%);
+}
+/* Jackpot : bandes dorées et roses qui défilent verticalement comme les rouleaux d'une machine. */
+@keyframes mc-fx-reel {
+  from { background-position: 50% 0%; }
+  to { background-position: 50% 200%; }
+}
+.mc-fx-jackpot {
+  background-image: repeating-linear-gradient(180deg, #b45309 0 0.3em, #fbbf24 0.3em 0.6em, #db2777 0.6em 0.9em, #fde68a 0.9em 1.2em);
+  background-size: 100% 200%;
+  animation: mc-fx-reel 1.4s linear infinite;
+  filter: drop-shadow(0 0 2px rgb(251 191 36 / 0.55));
+}
+.dark .mc-fx-jackpot {
+  background-image: repeating-linear-gradient(180deg, #fbbf24 0 0.3em, #fde68a 0.3em 0.6em, #f472b6 0.6em 0.9em, #fff7d6 0.9em 1.2em);
+}
+/* Sur les ondes (légendaire) : dégradé qui glisse, reflet et mini-égaliseur sous le pseudo. */
+.mc-fx-airwave-wrap {
+  position: relative;
+  display: inline-block;
+  padding-bottom: 0.18em;
+}
+.mc-fx-airwave {
+  font-weight: 800;
+  background-image:
+    linear-gradient(100deg, transparent 40%, rgb(255 255 255 / 0.95) 50%, transparent 60%),
+    linear-gradient(90deg, #0891b2, #7c3aed, #db2777, #7c3aed, #0891b2);
+  background-size: 250% 100%, 300% 100%;
+  animation: mc-fx-sheen 2.8s linear infinite, mc-fx-pan 6s linear infinite;
+  filter: drop-shadow(0 0 4px rgb(124 58 237 / 0.5));
+}
+.dark .mc-fx-airwave {
+  background-image:
+    linear-gradient(100deg, transparent 40%, #fff 50%, transparent 60%),
+    linear-gradient(90deg, #67e8f9, #c4b5fd, #f9a8d4, #c4b5fd, #67e8f9);
+}
+.mc-fx-eq {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0.22em;
+  display: flex;
+  align-items: flex-end;
+  gap: 8%;
+  pointer-events: none;
+}
+.mc-fx-eq > i {
+  flex: 1;
+  height: 100%;
+  border-radius: 1px;
+  background: linear-gradient(90deg, #22d3ee, #a78bfa, #f472b6);
+  transform-origin: bottom;
+  animation: mc-eq-bar 0.8s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -0.13s);
+}
+
+/* ---------- Cadres de carte ---------- */
+.gv-cf {
+  --cf-r: 19px;
+  position: relative;
+  isolation: isolate;
+}
+.gv-cf-lg { --cf-r: 21px; }
+/* Le cadre de rareté de la carte s'efface derrière le cadre choisi (la rareté reste sur la pastille). */
+.gv-cf > .gv-card {
+  --gv-frame: transparent;
+}
+.gv-cf-ring,
+.gv-cf-fx {
+  position: absolute;
+  inset: -3px;
+  border-radius: var(--cf-r);
+  pointer-events: none;
+}
+.gv-cf-ring {
+  z-index: -1;
+  overflow: hidden;
+  background: linear-gradient(150deg, var(--c1), var(--c2));
+}
+.gv-cf-fx {
+  z-index: 1;
+  overflow: hidden;
+}
+.gv-cf-fx > *,
+.gv-cf-ring > * {
+  position: absolute;
+  pointer-events: none;
+}
+
+/* Métal (foil) : dégradé métallique ; animé, un reflet traverse le cadre. */
+.gv-cf-foil .gv-cf-ring {
+  background: linear-gradient(135deg, var(--c2), var(--c1) 25%, var(--c3) 45%, var(--c1) 55%, var(--c2) 80%, var(--c3));
+}
+/* Néon : anneau qui respire. */
+.gv-cf-neon .gv-cf-ring {
+  background: linear-gradient(150deg, var(--c1), var(--c2));
+}
+.gv-cf-neon .gv-cf-glow {
+  inset: -10px;
+  z-index: -2;
+  position: absolute;
+  border-radius: calc(var(--cf-r) + 8px);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--c2) 60%, transparent), transparent);
+  opacity: 0.45;
+  pointer-events: none;
+}
+.gv-cf-anim.gv-cf-neon .gv-cf-glow { animation: mc-breathe 1.8s ease-in-out infinite; }
+
+/* Dégradé conique (holo, légende, cosmique) : grand disque qui tourne derrière le liseré. */
+.gv-cf-spin {
+  left: 50%;
+  top: 50%;
+  width: 180%;
+  aspect-ratio: 1;
+  margin: -90% 0 0 -90%;
+  background: var(--cf-conic);
+}
+.gv-cf-anim .gv-cf-spin {
+  animation: mc-turn 4s linear infinite;
+  will-change: transform;
+}
+.gv-cf-anim.gv-cf-legend .gv-cf-spin { animation-duration: 3s; }
+.gv-cf-anim.gv-cf-cosmic .gv-cf-spin { animation-duration: 6s; }
+
+/* Feu : liseré orange, flammes qui montent le long des bords, braises. */
+.gv-cf-flames .gv-cf-ring {
+  background: linear-gradient(0deg, var(--c3), var(--c2) 40%, var(--c1));
+}
+@keyframes gv-cf-rise {
+  0% { transform: translateY(0) scale(1); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translateY(-120px) translateX(calc((var(--i) - 3) * 4px)) scale(0.2); opacity: 0; }
+}
+.gv-cf-ember {
+  bottom: 4%;
+  left: calc(6% + var(--i) * 14%);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #fff7c2, var(--c3) 45%, transparent);
+  opacity: 0;
+}
+.gv-cf-anim .gv-cf-ember { animation: gv-cf-rise 1.7s ease-out infinite; animation-delay: calc(var(--i) * -0.29s); }
+.gv-cf-heat {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 30%;
+  background: linear-gradient(0deg, color-mix(in srgb, var(--c2) 45%, transparent), transparent);
+  opacity: 0.55;
+}
+@keyframes gv-cf-heat {
+  0%, 100% { opacity: 0.35; transform: scaleY(0.9); }
+  50% { opacity: 0.7; transform: scaleY(1.1); }
+}
+.gv-cf-anim .gv-cf-heat { transform-origin: bottom; animation: gv-cf-heat 1.2s ease-in-out infinite; }
+
+/* Aurore : voiles colorés qui ondulent dans le liseré. */
+.gv-cf-aurora .gv-cf-ring { background: #04101a; }
+.gv-cf-veil {
+  inset: -20%;
+  opacity: 0.95;
+}
+.gv-cf-veil-1 { background: radial-gradient(ellipse 50% 40% at 30% 30%, var(--c1), transparent 70%); }
+.gv-cf-veil-2 { background: radial-gradient(ellipse 50% 40% at 70% 60%, var(--c2), transparent 70%); }
+.gv-cf-veil-3 { background: radial-gradient(ellipse 45% 35% at 40% 85%, var(--c3), transparent 70%); }
+.gv-cf-anim .gv-cf-veil-1 { animation: mc-aurora-1 7s ease-in-out infinite; }
+.gv-cf-anim .gv-cf-veil-2 { animation: mc-aurora-2 9s ease-in-out infinite; }
+.gv-cf-anim .gv-cf-veil-3 { animation: mc-aurora-1 11s ease-in-out infinite reverse; }
+
+/* Reflet (épique et plus, carte animée) : bande claire qui traverse toute la carte. */
+.gv-cf-sweep {
+  top: -10%;
+  bottom: -10%;
+  left: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.32), transparent);
+  transform: translateX(-160%) skewX(-18deg);
+  mix-blend-mode: overlay;
+}
+.gv-cf-anim .gv-cf-sweep { animation: mc-sweep 3.4s ease-in-out infinite; }
+
+/* Paillettes (légendaire et plus) aux quatre coins. */
+.gv-cf-glint {
+  width: 16px;
+  height: 16px;
+  background:
+    linear-gradient(0deg, transparent 44%, #fff 50%, transparent 56%),
+    linear-gradient(90deg, transparent 44%, #fff 50%, transparent 56%);
+  border-radius: 50%;
+  opacity: 0;
+}
+.gv-cf-glint:nth-child(1) { left: -2px; top: -2px; }
+.gv-cf-glint:nth-child(2) { right: -2px; top: 30%; }
+.gv-cf-glint:nth-child(3) { left: -2px; bottom: 22%; }
+.gv-cf-glint:nth-child(4) { right: -2px; bottom: -2px; }
+@keyframes gv-cf-glint {
+  0%, 70%, 100% { transform: scale(0.2) rotate(0deg); opacity: 0; }
+  80% { transform: scale(1) rotate(45deg); opacity: 1; }
+}
+.gv-cf-anim .gv-cf-glint { animation: gv-cf-glint 2.6s ease-in-out infinite; }
+.gv-cf-anim .gv-cf-glint:nth-child(2) { animation-delay: 0.65s; }
+.gv-cf-anim .gv-cf-glint:nth-child(3) { animation-delay: 1.3s; }
+.gv-cf-anim .gv-cf-glint:nth-child(4) { animation-delay: 1.95s; }
+.gv-cf-sparkles,
+.gv-cf-orbit {
+  position: absolute;
+  inset: -3px;
+  z-index: 2;
+  pointer-events: none;
+}
+.gv-cf-glint {
+  position: absolute;
+}
+
+/* Cosmique (mythique) : étoiles qui scintillent dans le liseré et éclats en orbite. */
+.gv-cf-stars {
+  inset: 0;
+  background-image:
+    radial-gradient(1.4px 1.4px at 12% 20%, #fff, transparent),
+    radial-gradient(1px 1px at 40% 70%, #fff, transparent),
+    radial-gradient(1.6px 1.6px at 70% 35%, #fde68a, transparent),
+    radial-gradient(1px 1px at 88% 80%, #e0f2fe, transparent);
+  background-size: 60px 50px;
+  mix-blend-mode: screen;
+}
+.gv-cf-anim .gv-cf-stars { animation: mc-twinkle 1.8s ease-in-out infinite; }
+.gv-cf-orbit > i {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #fff, color-mix(in srgb, var(--c3) 80%, transparent) 50%, transparent);
+  offset-path: inset(0 round var(--cf-r));
+  offset-distance: calc(var(--i) * 33%);
+  opacity: 0;
+}
+@keyframes gv-cf-orbit {
+  from { offset-distance: calc(var(--i) * 33%); }
+  to { offset-distance: calc(var(--i) * 33% + 100%); }
+}
+.gv-cf-anim .gv-cf-orbit > i {
+  opacity: 1;
+  animation: gv-cf-orbit 5s linear infinite;
+}

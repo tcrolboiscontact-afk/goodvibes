@@ -15,6 +15,7 @@ import { and, asc, desc, eq, inArray, isNotNull } from 'drizzle-orm';
 import { gameRounds, players, rooms, songSelections, userAchievements, userGameSongs, userGames, votes } from '../db/schema.js';
 import type { Db } from '../db/types.js';
 import { creditAchievements, creditGame } from './wallet.js';
+import { loadOnlineStats } from './onlineStats.js';
 
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
@@ -162,14 +163,17 @@ export function createHistoryService(opts: HistoryServiceOptions = {}) {
    * Débloque les succès dont la condition est remplie par l'historique (idempotent : un succès
    * déjà acquis garde sa date et sa partie d'origine). roomId : partie qui vient de se terminer.
    */
-  async function syncAchievements(db: Db | Tx, userId: string, roomId: string | null): Promise<void> {
-    const earned = earnedAchievementKeys(await loadRecords(db, userId));
-    if (earned.length === 0) return;
-    await db
+  async function syncAchievements(db: Db | Tx, userId: string, roomId: string | null): Promise<string[]> {
+    const [records, online] = await Promise.all([loadRecords(db, userId), loadOnlineStats(db, userId)]);
+    const earned = earnedAchievementKeys(records, online);
+    if (earned.length === 0) return [];
+    const added = await db
       .insert(userAchievements)
       .values(earned.map((achievementKey) => ({ userId, achievementKey, roomId })))
-      .onConflictDoNothing();
+      .onConflictDoNothing()
+      .returning({ key: userAchievements.achievementKey });
     await creditAchievements(db, userId);
+    return added.map((a) => a.key);
   }
 
   /** Parties terminées d'un compte, les plus récentes d'abord (bornées à MAX_HISTORY_GAMES). */

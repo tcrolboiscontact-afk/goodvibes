@@ -78,6 +78,13 @@
       "when": 1796207015337,
       "tag": "0010_online_rarity_push",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796209345194,
+      "tag": "0011_online_cosmetics",
+      "breakpoints": true
     }
   ]
 }

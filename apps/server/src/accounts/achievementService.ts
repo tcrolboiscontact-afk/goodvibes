@@ -23,6 +23,7 @@ import { DomainError } from '../errors.js';
 import type { HistoryService } from './historyService.js';
 import { gameEarningsBefore, readWallet } from './wallet.js';
 import { everyCosmeticId, grantCreatorPerks, isCreator } from './creators.js';
+import { loadOnlineStats } from './onlineStats.js';
 
 /** Colonnes de user_profiles par catégorie équipable. */
 const COLUMN = {
@@ -31,6 +32,7 @@ const COLUMN = {
   banner: 'equippedBanner',
   frame: 'equippedFrame',
   podium: 'equippedPodium',
+  cardFrame: 'equippedCardFrame',
 } as const satisfies Record<EquippableKind, keyof UserProfileRow>;
 
 /** Cosmétiques équipés lus dans le profil, clés revalidées contre le catalogue. */
@@ -81,8 +83,13 @@ export function createAchievementService(db: Db, history: HistoryService, now: (
   async function overview(userId: string): Promise<AccountAchievements> {
     if (await isCreator(db, userId)) await grantCreatorPerks(db, userId);
     await history.syncAchievements(db, userId, null);
-    const [records, unlocked, profile] = await Promise.all([history.loadRecords(db, userId), unlockedKeys(userId), profileOf(userId)]);
-    const values = achievementValues(records);
+    const [records, online, unlocked, profile] = await Promise.all([
+      history.loadRecords(db, userId),
+      loadOnlineStats(db, userId),
+      unlockedKeys(userId),
+      profileOf(userId),
+    ]);
+    const values = achievementValues(records, online);
     const owned = await ownedIds(userId, unlocked);
     return {
       achievements: ACHIEVEMENTS.map((d) => {

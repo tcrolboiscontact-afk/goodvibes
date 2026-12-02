@@ -251,7 +251,7 @@ describe('succès et garde-robe (demande de Tim, 01/12/2026)', () => {
     const a = await achievements(tim);
     expect(unlocked(a)).toEqual([]);
     expect(a.achievements.find((x) => x.key === 'games_10')).toMatchObject({ current: 0, target: 10 });
-    expect(a.equipped).toEqual({ title: null, nameEffect: null, banner: null, frame: null, podium: null });
+    expect(a.equipped).toEqual({ title: null, nameEffect: null, banner: null, frame: null, podium: null, cardFrame: null });
     expect((await equip(tim, { title: 'rookie', nameEffect: null })).statusCode).toBe(403);
   });
 
@@ -288,7 +288,7 @@ describe('succès et garde-robe (demande de Tim, 01/12/2026)', () => {
     expect((await equip(tim, { title: 'rookie', nameEffect: 'rookie' })).statusCode).toBe(400); // mauvais type
     expect((await equip(tim, { title: 'rookie', nameEffect: null, extra: 1 })).statusCode).toBe(400);
     expect((await equip(tim, { title: 'rookie', nameEffect: null })).statusCode).toBe(200);
-    expect((await achievements(tim)).equipped).toEqual({ title: 'rookie', nameEffect: null, banner: null, frame: null, podium: null });
+    expect((await achievements(tim)).equipped).toEqual({ title: 'rookie', nameEffect: null, banner: null, frame: null, podium: null, cardFrame: null });
 
     const open = await stateOf(host, host.room.code);
     expect(open.players.find((p) => p.id === host.playerId)).toMatchObject({ title: 'rookie', nameEffect: null });

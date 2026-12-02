@@ -285,6 +285,8 @@ export const userProfiles = pgTable('user_profiles', {
   equippedBanner: varchar('equipped_banner', { length: 40 }),
   equippedFrame: varchar('equipped_frame', { length: 40 }),
   equippedPodium: varchar('equipped_podium', { length: 40 }),
+  /** Cadre des cartes du mode en ligne (02/12/2026). */
+  equippedCardFrame: varchar('equipped_card_frame', { length: 40 }),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 

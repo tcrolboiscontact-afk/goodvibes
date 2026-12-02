@@ -273,6 +273,7 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
     emitMe: (id, me) => emit.me(id, me),
     log: app.log,
     isTester: (userId) => isOnlineTester(db, userId),
+    syncAchievements: (userId, gameId) => history.syncAchievements(db, userId, gameId),
     onInvite: ({ toUserId, fromNickname }) =>
       void push
         .notify(toUserId, 'friendInvites', {
