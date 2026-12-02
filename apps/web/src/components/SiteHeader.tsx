@@ -5,6 +5,7 @@ import { Avatar } from './Avatar.js';
 
 interface Props {
   account: Account | null;
+  /** Plus utilisé par l'en-tête (la page /connexion propose Google si activé). */
   googleEnabled: boolean;
   loading: boolean;
 }
@@ -13,7 +14,7 @@ interface Props {
  * En-tête du site (hors partie). Téléphone : logo + compte. Ordinateur : menu horizontal
  * (règles, modes, jouer) en plus, pour naviguer sans faire défiler.
  */
-export function SiteHeader({ account, googleEnabled, loading }: Props) {
+export function SiteHeader({ account, loading }: Props) {
   const navLink = 'rounded-full px-3 py-2 text-muted transition hover:bg-surface hover:text-fg';
   const { data } = useFriends();
   const pending = data ? data.incoming.length + data.invitations.length : 0;
@@ -64,17 +65,19 @@ export function SiteHeader({ account, googleEnabled, loading }: Props) {
               <span className="sm:hidden">Compte</span>
             </Link>
           </>
-        ) : googleEnabled ? (
-          <>
-            <a href="/api/auth/google" className="rounded-full px-3 py-2 hover:bg-surface">
-              Se connecter
-            </a>
-            <a href="/api/auth/google" className="rounded-full bg-fg px-3 py-2 font-medium text-bg hover:opacity-90">
-              Créer un compte
-            </a>
-          </>
         ) : (
-          <span className="text-muted">Mode invité</span>
+          // Comptes avec ou sans Google (demande de Tim, 02/12/2026) : toujours proposés.
+          <>
+            <Link to="/connexion" className="rounded-full px-3 py-2 whitespace-nowrap hover:bg-surface">
+              Se connecter
+            </Link>
+            <Link
+              to="/connexion?mode=inscription"
+              className="rounded-full bg-fg px-3 py-2 font-medium whitespace-nowrap text-bg hover:opacity-90"
+            >
+              Créer un compte
+            </Link>
+          </>
         )}
       </div>
     </nav>

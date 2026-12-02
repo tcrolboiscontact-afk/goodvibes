@@ -16,6 +16,7 @@ import { PrivacyPage, TermsPage } from './pages/Legal.js';
 import { ProfilePage } from './pages/Profile.js';
 import { RoomHome } from './pages/RoomHome.js';
 import { RoomLayout } from './pages/RoomLayout.js';
+import { SignInPage } from './pages/SignIn.js';
 
 setupInstallApp();
 
@@ -29,6 +30,7 @@ createRoot(root).render(
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/compte" element={<AccountPage />} />
+          <Route path="/connexion" element={<SignInPage />} />
           <Route path="/amis" element={<FriendsPage />} />
           <Route path="/amis/:id" element={<FriendProfilePage />} />
           <Route path="/ami/:code" element={<AddFriendPage />} />

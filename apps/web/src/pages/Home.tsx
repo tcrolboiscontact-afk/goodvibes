@@ -1,6 +1,6 @@
 import { normalizeRoomCode, isValidRoomCode, nicknameSchema } from '@musicover/shared';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { SiteHeader } from '../components/SiteHeader.js';
 import { GoogleSignIn, LegalLinks } from '../components/GoogleSignIn.js';
 import { accountApi, useAccount } from '../lib/account.js';
@@ -243,10 +243,20 @@ export function HomePage() {
 
       <Section title="Invité ou compte">
         <p>
-          Joue en invité, sans inscription.
-          {googleEnabled && ' Avec un compte Google, garde ta photo, tes stats et tes succès.'}
+          Joue en invité, sans inscription. Avec un compte, Google ou simple identifiant, garde ta photo, tes stats et
+          tes succès.
         </p>
-        {googleEnabled && !account && <GoogleSignIn className="mt-1 md:max-w-sm" />}
+        {!account && (
+          <div className="mt-1 flex flex-col gap-3 md:max-w-sm">
+            {googleEnabled && <GoogleSignIn />}
+            <Link
+              to="/connexion?mode=inscription"
+              className="flex min-h-12 items-center justify-center rounded-xl border border-line bg-bg px-4 text-center font-medium"
+            >
+              {googleEnabled ? 'Créer un compte sans Google' : 'Créer un compte'}
+            </Link>
+          </div>
+        )}
       </Section>
 
       <footer className="flex flex-col items-center gap-3 pt-2 pb-4 text-center">

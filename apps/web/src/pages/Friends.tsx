@@ -4,7 +4,8 @@ import { useNavigate } from 'react-router';
 import { Avatar } from '../components/Avatar.js';
 import { FriendRow } from '../components/FriendRow.js';
 import { XIcon } from '../components/game/icons.js';
-import { GoogleSignIn, LegalLinks } from '../components/GoogleSignIn.js';
+import { LegalLinks } from '../components/GoogleSignIn.js';
+import { AuthForm } from '../components/AuthForm.js';
 import { SiteHeader } from '../components/SiteHeader.js';
 import { Button, Card, Notice, Screen, TextField, Title } from '../components/ui.js';
 import { useAccount } from '../lib/account.js';
@@ -69,7 +70,9 @@ export function FriendsPage() {
         {header}
         <div className="mx-auto flex w-full max-w-md flex-col gap-6 md:pt-10">
           <Title subtitle="Ajoute tes amis, vois qui est en ligne, invite-les en un geste.">Amis</Title>
-          {googleEnabled ? <GoogleSignIn /> : <Notice>Les comptes ne sont pas encore activés.</Notice>}
+          <Card>
+            <AuthForm googleEnabled={googleEnabled} onSuccess={() => window.location.reload()} />
+          </Card>
         </div>
       </Screen>
     );

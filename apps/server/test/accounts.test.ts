@@ -64,10 +64,10 @@ async function login() {
 
 describe('comptes Google (VALIDÉ 30/11)', () => {
   it('config : bouton Google disponible seulement si configuré', async () => {
-    expect((await app.inject({ method: 'GET', url: '/api/auth/config' })).json()).toEqual({ google: true });
+    expect((await app.inject({ method: 'GET', url: '/api/auth/config' })).json()).toEqual({ google: true, password: true });
     const t = await createTestDb();
     const { app: other } = await buildApp(t.db, testConfig, { google: null, manualTimers: true });
-    expect((await other.inject({ method: 'GET', url: '/api/auth/config' })).json()).toEqual({ google: false });
+    expect((await other.inject({ method: 'GET', url: '/api/auth/config' })).json()).toEqual({ google: false, password: true });
     expect((await other.inject({ method: 'GET', url: '/api/auth/google' })).statusCode).toBe(404);
     await other.close();
     await t.close();
@@ -93,7 +93,7 @@ describe('comptes Google (VALIDÉ 30/11)', () => {
 
     const { session, me } = await login();
     expect(exchanged).toEqual([{ code: 'bon-code', verifier: 'verifier-abc' }]);
-    expect(me.json().account).toEqual({ email: 'tim@example.test', nickname: 'Tim Dupont', photoUrl: null, composition: [], equipped: { title: null, nameEffect: null, banner: null, frame: null, podium: null }, friendCode: expect.stringMatching(/^[A-Z0-9]{8}$/) });
+    expect(me.json().account).toEqual({ email: 'tim@example.test', nickname: 'Tim Dupont', photoUrl: null, composition: [], equipped: { title: null, nameEffect: null, banner: null, frame: null, podium: null }, friendCode: expect.stringMatching(/^[A-Z0-9]{8}$/), username: null, hasPassword: false, googleLinked: true });
     // Seul le hash du jeton de session est stocké.
     const rows = await db.select().from(userSessions);
     expect(rows).toHaveLength(1);

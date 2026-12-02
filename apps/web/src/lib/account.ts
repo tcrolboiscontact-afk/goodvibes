@@ -12,6 +12,10 @@ export interface Account {
   equipped: EquippedCosmetics;
   /** Code ami à partager (8 caractères). */
   friendCode: string;
+  /** Identifiant de connexion sans Google (null : pas de mot de passe). */
+  username: string | null;
+  hasPassword: boolean;
+  googleLinked: boolean;
 }
 
 /** Jeton CSRF de la session de compte (en mémoire uniquement). */
@@ -31,6 +35,17 @@ export async function call<T>(method: string, url: string, body?: BodyInit, cont
 
 export const accountApi = {
   config: () => call<{ google: boolean }>('GET', '/api/auth/config'),
+  /** Compte sans Google (identifiant + mot de passe). Ouvre la session (cookie httpOnly). */
+  register: (username: string, password: string) =>
+    call('POST', '/api/auth/register', JSON.stringify({ username, password }), 'application/json'),
+  login: (username: string, password: string) =>
+    call('POST', '/api/auth/login', JSON.stringify({ username, password }), 'application/json'),
+  /** Compte Google : ajoute un identifiant et un mot de passe. */
+  addPassword: (username: string, password: string) =>
+    call('POST', '/api/account/password', JSON.stringify({ username, password }), 'application/json'),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    call('PUT', '/api/account/password', JSON.stringify({ currentPassword, newPassword }), 'application/json'),
+  unlinkGoogle: () => call('DELETE', '/api/account/google'),
   async me(): Promise<Account | null> {
     try {
       const r = await call<{ account: Account; csrfToken: string }>('GET', '/api/account');

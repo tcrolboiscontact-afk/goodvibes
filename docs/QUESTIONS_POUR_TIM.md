@@ -45,3 +45,8 @@ comportement par défaut (PROPOSITION) en attendant ; voir aussi
 23. Conversion dorés vers diamants : aucune pour l'instant. En veux-tu une ?
 24. Les invités ne gagnent rien. OK ?
 25. (Réglé) Comptes Créateur : plus aucun script SQL à lancer, le serveur reconnaît les deux codes amis tout seul. Pour en ajouter un, il suffit de l'ajouter dans `apps/server/src/accounts/creators.ts`.
+
+## Comptes sans Google (02/12/2026)
+
+26. Compte sans Google = identifiant + mot de passe, sans e-mail (aucun service d'envoi gratuit en place). Conséquence : un mot de passe oublié ne peut pas être récupéré, sauf si un compte Google a été lié. Plus tard, on pourra ajouter un e-mail facultatif de récupération (il faudra un service d'envoi, par exemple Brevo ou Resend en offre gratuite). OK pour l'instant ?
+27. Un compte Google déjà utilisé par un autre compte Goodvibes ne peut pas être lié (pas de fusion de deux comptes). OK ?

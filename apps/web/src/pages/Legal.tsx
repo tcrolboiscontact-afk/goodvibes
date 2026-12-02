@@ -67,8 +67,9 @@ export function TermsPage() {
         <List>
           <li>Le jeu est gratuit. Il est fourni « en l’état », sans garantie de disponibilité permanente.</li>
           <li>
-            On peut jouer en <strong>invité</strong>, sans compte. Le <strong>compte</strong> est facultatif et passe
-            par une connexion Google, quand elle est proposée.
+            On peut jouer en <strong>invité</strong>, sans compte. Le <strong>compte</strong> est facultatif : il se crée
+            avec un identifiant et un mot de passe, ou par une connexion Google quand elle est proposée. Les deux peuvent
+            être liés.
           </li>
           <li>
             Un compte est réservé aux personnes d’au moins 15 ans. En dessous, l’accord d’un parent est nécessaire.
@@ -84,7 +85,8 @@ export function TermsPage() {
           Le compte garde ton pseudo, ta photo et tes accessoires par défaut, ainsi que l’historique de tes parties
           terminées pour tes statistiques. Tu peux ajouter des amis avec leur code : ils voient alors ta présence, tes
           statistiques et tes succès. Tu peux effacer ton historique ou supprimer ton compte à tout moment depuis
-          la page « Mon compte » ; la suppression est définitive. Tu es responsable de l’accès à ton compte Google.
+          la page « Mon compte » ; la suppression est définitive. Tu es responsable de l’accès à ton compte : garde ton mot de passe
+          secret (il ne peut pas être récupéré sans compte Google lié) et l’accès à ton compte Google.
         </p>
       </S>
 
@@ -199,11 +201,16 @@ export function PrivacyPage() {
           </li>
         </List>
         <p>
-          <strong>Avec un compte Google, en plus</strong>
+          <strong>Avec un compte, en plus</strong>
         </p>
         <List>
           <li>
-            l’identifiant de ton compte Google, ton adresse e-mail et ton nom affiché (qui sert de pseudo initial) ;
+            sans Google : ton identifiant de connexion et une empreinte de ton mot de passe (hash scrypt salé, jamais
+            le mot de passe lui-même), et le nombre d’échecs de connexion récents (protection contre les essais) ;
+          </li>
+          <li>
+            avec Google : l’identifiant de ton compte Google, ton adresse e-mail et ton nom affiché (qui sert de pseudo
+            initial) ;
           </li>
           <li>ton pseudo, ta photo et tes accessoires par défaut ;</li>
           <li>

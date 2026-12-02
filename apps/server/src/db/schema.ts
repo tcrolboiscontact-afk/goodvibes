@@ -246,9 +246,20 @@ export const scoreEvents = pgTable(
  */
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
-  /** Identifiant Google stable (claim « sub »). */
-  googleSub: varchar('google_sub', { length: 255 }).notNull().unique(),
+  /** Identifiant Google stable (claim « sub »). Null : compte sans Google (identifiant + mot de passe). */
+  googleSub: varchar('google_sub', { length: 255 }).unique(),
   email: varchar('email', { length: 320 }),
+  /**
+   * Connexion sans Google (demande de Tim, 02/12/2026) : identifiant tel que choisi et sa forme
+   * normalisée (minuscules) pour l'unicité. Null : pas de mot de passe sur ce compte.
+   */
+  username: varchar('username', { length: 20 }),
+  usernameKey: varchar('username_key', { length: 20 }).unique(),
+  /** Hash scrypt du mot de passe (sel inclus, voir security/passwords.ts). Jamais le mot de passe. */
+  passwordHash: text('password_hash'),
+  /** Anti-devinette : échecs de connexion consécutifs et blocage temporaire. */
+  failedLogins: integer('failed_logins').notNull().default(0),
+  lockedUntil: timestamp('locked_until', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   lastLoginAt: timestamp('last_login_at', { withTimezone: true }).notNull().defaultNow(),
   /** Code ami unique (8 caractères), partagé pour s'ajouter en ami (demande de Tim, 01/12/2026). */

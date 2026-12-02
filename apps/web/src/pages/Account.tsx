@@ -8,7 +8,9 @@ import { InstallAppCard } from '../components/InstallAppCard.js';
 import { SiteHeader } from '../components/SiteHeader.js';
 import { PhotoCropper } from '../components/PhotoCropper.js';
 import { Button, Card, Notice, Screen, Tabs, TextField, Title } from '../components/ui.js';
-import { GoogleSignIn, LegalLinks } from '../components/GoogleSignIn.js';
+import { LegalLinks } from '../components/GoogleSignIn.js';
+import { AuthForm } from '../components/AuthForm.js';
+import { SignInMethods } from '../components/SignInMethods.js';
 import { StyledName, TitleTag } from '../components/PlayerName.js';
 import { Wardrobe } from '../components/Wardrobe.js';
 
@@ -16,6 +18,14 @@ import { Wardrobe } from '../components/Wardrobe.js';
 const StyleShop = lazy(() => import('../components/cosmetics/StyleShop.js'));
 import { accountApi, useAccount } from '../lib/account.js';
 import { errorMessage } from '../lib/api.js';
+
+/** Retours de Google (?erreur=…). */
+const ERRORS: Record<string, string> = {
+  connexion: 'La connexion Google a échoué. Réessaie.',
+  liaison: 'La liaison avec Google a échoué. Réessaie.',
+  'google-deja-utilise':
+    'Ce compte Google sert déjà à un autre compte Goodvibes. Connecte-toi avec Google pour l’utiliser, ou choisis un autre compte Google.',
+};
 
 const TABS = [
   { id: 'stats', label: 'Stats' },
@@ -39,9 +49,8 @@ export function AccountPage() {
   const setTab = (id: TabId) => setParams({ onglet: id }, { replace: true });
   const navigate = useNavigate();
   const [nickname, setNickname] = useState('');
-  const [error, setError] = useState<string | null>(
-    params.get('erreur') ? 'La connexion Google a échoué. Réessaie.' : null,
-  );
+  const [error, setError] = useState<string | null>(() => ERRORS[params.get('erreur') ?? ''] ?? (params.get('erreur') ? ERRORS.connexion! : null));
+  const googleLinked = params.get('google') === 'lie';
   const [saved, setSaved] = useState(false);
   const [statsKey, setStatsKey] = useState(0);
 
@@ -89,14 +98,7 @@ export function AccountPage() {
               Retrouve ton pseudo, ta photo et tes accessoires à chaque partie. Suis tes stats et débloque des succès.
               Rien de public.
             </p>
-            {googleEnabled ? (
-              <>
-                <GoogleSignIn />
-                <p className="text-xs text-muted">Pas de compte ? Il est créé à ta première connexion.</p>
-              </>
-            ) : (
-              <Notice>La connexion Google n’est pas encore activée sur ce serveur.</Notice>
-            )}
+            <AuthForm googleEnabled={googleEnabled} onSuccess={() => void refresh()} />
           </Card>
           <Link to="/" className="text-sm text-muted underline">
             Retour à l’accueil (jouer en invité)
@@ -218,11 +220,14 @@ export function AccountPage() {
 
       {tab === 'compte' && (
         <div role="tabpanel" id="panel-compte" aria-labelledby="tab-compte" className="flex max-w-2xl flex-col gap-4">
+          {googleLinked && <Notice>Compte Google lié. Tu peux maintenant te connecter avec Google ou ton mot de passe.</Notice>}
+          <SignInMethods account={account} googleEnabled={googleEnabled} onChanged={refresh} />
           <InstallAppCard />
           <Card className="flex flex-col gap-3 text-sm">
             <h2 className="font-medium">Ce qui est conservé</h2>
             <p className="text-muted">
-              Ton identifiant Google, ton e-mail, ton pseudo, ta photo et tes accessoires par défaut, tes succès, ta
+              Ton identifiant de connexion et le hash de ton mot de passe (jamais le mot de passe lui-même), ton
+              identifiant Google et ton e-mail si tu as lié Google, ton pseudo, ta photo et tes accessoires par défaut, tes succès, ta
               garde-robe, tes Disques et tes achats, ainsi que l’historique de tes parties terminées (ton score, ton rang, tes votes et les
               morceaux que tu as apportés, rien sur les autres joueurs), tant que le compte existe. Les photos utilisées
               dans une ROOM sont des copies supprimées avec la ROOM.

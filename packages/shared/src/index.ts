@@ -5,6 +5,7 @@ export * from './nickname.js';
 export * from './moderation/nicknameModeration.js';
 export * from './roomCode.js';
 export * from './schemas.js';
+export * from './auth.js';
 export * from './catalog.js';
 export * from './cosmetics.js';
 export * from './achievements.js';

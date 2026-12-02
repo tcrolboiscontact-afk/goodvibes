@@ -116,15 +116,21 @@ export function JoinPage() {
                 Connecté avec ton compte : ta photo et tes accessoires seront repris.
               </p>
             )}
-            {/* Invitation (QR code / lien) : option Google seulement si elle est activée sur le serveur. */}
-            {!account && !accountLoading && googleEnabled && (
+            {/* Invitation (QR code / lien) : compte avec ou sans Google, retour ici ensuite. */}
+            {!account && !accountLoading && (
               <div className="flex flex-col gap-3">
                 <div className="flex items-center gap-3 text-xs text-muted">
                   <span className="h-px flex-1 bg-line" />
                   ou
                   <span className="h-px flex-1 bg-line" />
                 </div>
-                <GoogleSignIn room={code} />
+                {googleEnabled && <GoogleSignIn room={code} />}
+                <Link
+                  to={`/connexion?room=${encodeURIComponent(code)}`}
+                  className="flex min-h-12 items-center justify-center rounded-xl border border-line px-4 text-center font-medium"
+                >
+                  {googleEnabled ? 'Se connecter sans Google' : 'Se connecter ou créer un compte'}
+                </Link>
                 <p className="text-center text-xs text-muted">
                   Facultatif. Garde ta photo, tes stats et tes succès.
                 </p>

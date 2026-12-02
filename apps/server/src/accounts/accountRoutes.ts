@@ -1,5 +1,9 @@
 import {
   PHOTO_MAX_BYTES,
+  addPasswordBodySchema,
+  changePasswordBodySchema,
+  loginBodySchema,
+  registerBodySchema,
   addFriendBodySchema,
   compositionBodySchema,
   inviteFriendBodySchema,
@@ -38,6 +42,7 @@ export interface AccountRoutesDeps extends HttpDeps {
 
 /**
  * Comptes (VALIDÉ 30/11/2026) : connexion Google, profil par défaut, suppression.
+ * Comptes sans Google (02/12/2026) : identifiant + mot de passe, liaison Google dans les deux sens.
  * Session : cookie httpOnly, SameSite=Lax, Secure en production ; mutations protégées par un
  * jeton CSRF (en-tête x-csrf-token) lié à la session.
  */
@@ -63,7 +68,64 @@ export async function registerAccountRoutes(app: FastifyInstance, deps: AccountR
 
   const uuidParam = (req: FastifyRequest, key: string) => z.string().uuid().parse((req.params as Record<string, unknown>)[key]);
 
-  app.get('/api/auth/config', async () => ({ google: deps.google !== null }));
+  /** google : bouton Google ; password : comptes sans Google (toujours disponibles). */
+  app.get('/api/auth/config', async () => ({ google: deps.google !== null, password: true }));
+
+  /**
+   * Formulaires identifiant + mot de passe : JSON obligatoire. Un formulaire HTML d'un autre site
+   * ne peut pas envoyer de JSON sans requête préalable CORS (refusée) : pas de connexion forcée.
+   */
+  function requireJson(req: FastifyRequest) {
+    if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) {
+      throw new DomainError('VALIDATION', 'Requête invalide.');
+    }
+  }
+
+  async function openSession(reply: FastifyReply, userId: string) {
+    const session = await accounts.createSession(userId);
+    reply.setCookie(SESSION_COOKIE, session.token, { ...cookieBase, expires: session.expiresAt });
+  }
+
+  /** Création de compte sans Google (demande de Tim, 02/12/2026). */
+  app.post('/api/auth/register', { config: { rateLimit: { max: 10, timeWindow: '1 hour' } } }, async (req, reply) => {
+    requireJson(req);
+    const { username, password } = registerBodySchema.parse(req.body);
+    const user = await accounts.register(username, password);
+    await openSession(reply, user.id);
+    return { ok: true };
+  });
+
+  /** Connexion sans Google. Limite par adresse IP (ici) et par compte (blocage après 10 échecs). */
+  app.post('/api/auth/login', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req, reply) => {
+    requireJson(req);
+    const { username, password } = loginBodySchema.parse(req.body);
+    const user = await accounts.loginWithPassword(username, password);
+    await openSession(reply, user.id);
+    return { ok: true };
+  });
+
+  /** Compte Google : ajoute un identifiant et un mot de passe (pour se connecter sans Google). */
+  app.post('/api/account/password', { config: authLimit }, async (req) => {
+    const row = await requireAccount(req, true);
+    const { username, password } = addPasswordBodySchema.parse(req.body);
+    await accounts.addPassword(row.user.id, username, password);
+    return { ok: true };
+  });
+
+  /** Change le mot de passe ; les autres appareils sont déconnectés. */
+  app.put('/api/account/password', { config: authLimit }, async (req) => {
+    const row = await requireAccount(req, true);
+    const { currentPassword, newPassword } = changePasswordBodySchema.parse(req.body);
+    await accounts.changePassword(row.user.id, row.session.id, currentPassword, newPassword);
+    return { ok: true };
+  });
+
+  /** Délie le compte Google (seulement si un mot de passe existe). */
+  app.delete('/api/account/google', async (req) => {
+    const row = await requireAccount(req, true);
+    await accounts.unlinkGoogle(row.user.id);
+    return { ok: true };
+  });
 
   /**
    * ?room=CODE : connexion lancée depuis une invitation (QR code / lien) ; après Google, le
@@ -73,27 +135,50 @@ export async function registerAccountRoutes(app: FastifyInstance, deps: AccountR
     if (!deps.google) throw new DomainError('NOT_FOUND', 'Connexion Google non configurée.');
     const rawRoom = (req.query as { room?: unknown }).room;
     const room = typeof rawRoom === 'string' ? normalizeRoomCode(rawRoom) : '';
+    // ?lier=1 : lier Google au compte connecté (Mon compte). Le compte est revérifié au retour.
+    const link = (req.query as { lier?: unknown }).lier === '1';
+    let linkUserId = '';
+    if (link) {
+      const row = await current(req);
+      if (!row) return reply.redirect('/compte?erreur=connexion');
+      linkUserId = row.user.id;
+    }
     const { url, state, codeVerifier } = deps.google.start();
-    const value = isValidRoomCode(room) ? `${state}.${codeVerifier}.${room}` : `${state}.${codeVerifier}`;
+    const value = [state, codeVerifier, isValidRoomCode(room) ? room : '', linkUserId].join('.').replace(/\.+$/, '');
     reply.setCookie(OAUTH_COOKIE, value, { ...cookieBase, path: '/api/auth', maxAge: 600 });
     return reply.redirect(url);
   });
 
   app.get('/api/auth/google/callback', { config: authLimit }, async (req, reply: FastifyReply) => {
     const stored = req.cookies[OAUTH_COOKIE];
-    const [state, verifier, rawRoom] = stored?.split('.') ?? [];
+    const [state, verifier, rawRoom, rawLink] = stored?.split('.') ?? [];
+    const linkUserId = rawLink && z.string().uuid().safeParse(rawLink).success ? rawLink : null;
     const room = rawRoom && isValidRoomCode(rawRoom) ? rawRoom : null;
-    const fail = () =>
-      reply.clearCookie(OAUTH_COOKIE, { path: '/api/auth' }).redirect(room ? `/r/${room}?erreur=connexion` : '/compte?erreur=connexion');
+    const fail = (reason = 'connexion') =>
+      reply
+        .clearCookie(OAUTH_COOKIE, { path: '/api/auth' })
+        .redirect(room ? `/r/${room}?erreur=${reason}` : linkUserId ? `/compte?onglet=compte&erreur=${reason}` : `/compte?erreur=${reason}`);
     if (!deps.google) return fail();
     const q = z.object({ code: z.string().min(1).max(2000), state: z.string().min(1).max(200) }).safeParse(req.query);
     if (!q.success || !state || !verifier || state !== q.data.state) return fail();
+    if (linkUserId) {
+      // Liaison : la session doit toujours être celle du compte qui a lancé la liaison.
+      const row = await current(req);
+      if (!row || row.user.id !== linkUserId) return fail('liaison');
+      try {
+        const identity = await deps.google.exchange(q.data.code, verifier);
+        await accounts.linkGoogle(row.user.id, identity);
+      } catch (err) {
+        return fail(err instanceof DomainError && err.code === 'CONFLICT' ? 'google-deja-utilise' : 'liaison');
+      }
+      reply.clearCookie(OAUTH_COOKIE, { path: '/api/auth' });
+      return reply.redirect('/compte?onglet=compte&google=lie');
+    }
     try {
       const identity = await deps.google.exchange(q.data.code, verifier);
       const user = await accounts.upsertFromGoogle(identity);
-      const session = await accounts.createSession(user.id);
       reply.clearCookie(OAUTH_COOKIE, { path: '/api/auth' });
-      reply.setCookie(SESSION_COOKIE, session.token, { ...cookieBase, expires: session.expiresAt });
+      await openSession(reply, user.id);
       return reply.redirect(room ? `/r/${room}` : '/compte');
     } catch {
       return fail();

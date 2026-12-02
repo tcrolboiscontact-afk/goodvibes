@@ -1,7 +1,7 @@
 import { formatFriendCode, isValidFriendCode, normalizeFriendCode } from '@musicover/shared';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { GoogleSignIn } from '../components/GoogleSignIn.js';
+import { AuthForm } from '../components/AuthForm.js';
 import { SiteHeader } from '../components/SiteHeader.js';
 import { Button, Notice, Screen, Title } from '../components/ui.js';
 import { useAccount } from '../lib/account.js';
@@ -41,11 +41,7 @@ export function AddFriendPage() {
         {!isValidFriendCode(code) ? (
           <Notice tone="error">Ce lien n’est pas valide.</Notice>
         ) : loading ? null : !account ? (
-          googleEnabled ? (
-            <GoogleSignIn />
-          ) : (
-            <Notice>Les comptes ne sont pas encore activés.</Notice>
-          )
+          <AuthForm googleEnabled={googleEnabled} onSuccess={() => window.location.reload()} />
         ) : result ? (
           <Notice>{result}</Notice>
         ) : (
