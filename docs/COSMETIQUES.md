@@ -51,7 +51,6 @@ couleurs présentes, image au bon format.
 | Contour | `ring` (anneau fixe), `spin` (anneau qui tourne), `pulse`, `vinyl`, `flames`, `orbit`, `diamond`, `signal` (ondes), `cards` (cartes en orbite) | des couleurs (`orbit` : un emoji en `glyph`) |
 | Contour | `image` | une image |
 | Podium | `confetti`, `balloons`, `fireworks`, `lightning`, `supernova`, `cards` (cartes qui tombent en se retournant ; légendaire : explosion au centre) | des couleurs |
-| Cadre de carte | `solid`, `foil` (métal + reflet), `neon`, `holo` (arc-en-ciel qui tourne), `flames`, `aurora`, `legend`, `cosmic` | des couleurs |
 | Podium | `rain` | un emoji (`glyph`) ou une image de particule (`asset`) |
 | Emote | `pop`, `bounce`, `spin`, `shake`, `drop`, `launch`, `disco`, `burst` | un emoji (`glyph`), et une image si tu veux |
 
@@ -93,10 +92,10 @@ storyboard de 3 ou 4 images : il faudra un peu de code (CSS dans
 
 ## 7. Cosmétiques et succès du mode en ligne (02/12/2026)
 
-Nouvelle catégorie **Cadre de carte** (`CARD_FRAMES` dans `catalog.ts`) : posé
-autour de tes cartes, dans ta collection et quand tu gagnes une carte en partie
-en ligne. Dans une grille il reste fixe ; il ne s'anime (reflet, braises,
-paillettes, éclats en orbite) que sur une carte mise en avant, pour rester fluide.
+La catégorie « cadre de carte » a été **retirée** le 02/12/2026 (Tim : les
+contours de rareté des cartes suffisent). Les achats ont été remboursés en Disques
+(migration 0012, motif `refund`). Ses 5 succès donnent désormais un nouvel effet
+de pseudo (voir section 8).
 
 En partie en ligne, les autres voient ta bannière (derrière ta vignette et ta
 ligne du classement), ton contour, ton pseudo stylé, ton titre et tes emotes.
@@ -113,5 +112,35 @@ Une victoire ou un podium ne compte qu'à 2 joueurs ou plus.
 Nouveautés en boutique : bannières Fréquence et Main gagnante, contours Onde
 radio et Quinte royale, podium Averse de cartes, emotes Casque, Joker, Poste
 radio et Boule de cristal, titres Animateur radio et Requin des cartes, effet
-Coucher de soleil, 8 cadres de carte (du Liseré menthe au Cosmique mythique).
+Coucher de soleil.
 Objectifs, récompenses et prix : PROPOSITION (question 38 de QUESTIONS_POUR_TIM.md).
+
+## 8. Effets de pseudo animés lettre par lettre (02/12/2026)
+
+Demande de Tim : de vraies animations, pas seulement d'autres couleurs. Chaque
+lettre est un élément animé (`apps/web/src/name-effects.css`, rendu dans
+`PlayerName.tsx`), coupé avec « réduire les animations ».
+
+| Effet | Rareté | Ce qui bouge | Obtention |
+| --- | --- | --- | --- |
+| Karaoké | rare | lettres qui s'allument une à une, bulle qui saute dessus | succès « Premières cartes » |
+| Rebond | rare | chaque lettre saute et s'écrase | succès « Auditeur fidèle » |
+| Pirouette | épique | tour complet de chaque lettre, en cascade | succès « Nuancier » |
+| Disco | épique | couleurs qui sautent de lettre en lettre, éclats | succès « Discothèque » |
+| Caisson de basses | épique | le pseudo cogne sur le temps, onde de choc | boutique |
+| Apesanteur | épique | lettres qui flottent et tournent | boutique |
+| Décodage | légendaire | lettres brouillées qui se recomposent (toutes les 5 s) | boutique |
+| Partition | légendaire | lettres qui dansent, notes qui s'envolent | succès « Panthéon » |
+
+Prix et répartition : PROPOSITION.
+
+## 9. Musique de victoire (02/12/2026)
+
+Dans la Collection, une carte possédée peut devenir ta **musique de victoire**
+(bouton dans la vue de la carte). Elle joue quand tu gagnes : à la fin d'une
+partie en ligne à plusieurs (sur tous les téléphones de la salle, extrait relayé
+par le serveur avec un jeton) et à la cérémonie d'une partie entre amis si tu es
+champion avec ton compte (à la place de la musique de fête, sur l'appareil qui
+diffuse le son). Le serveur revérifie que la carte est toujours à toi
+(`user_profiles.victory_track_id`, migration 0013).
+

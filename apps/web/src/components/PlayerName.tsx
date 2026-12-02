@@ -1,5 +1,5 @@
 import { RARITY_LABEL, findNameEffect, findTitle } from '@musicover/shared';
-import type { CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 
 /** Effets rendus par un dégradé découpé dans le texte. */
 const CLIPPED = new Set(['gold', 'ember', 'holo', 'rainbow', 'frost', 'cosmic', 'sunset', 'signal', 'jackpot']);
@@ -25,6 +25,8 @@ export function StyledName({ nickname, effect }: { nickname: string; effect: str
       </span>
     );
   }
+  if (LETTER_FX.has(fx.key)) return <LetterName nickname={nickname} fx={fx.key} />;
+  if (fx.key === 'scramble') return <ScrambleName nickname={nickname} />;
   if (fx.key === 'airwave') {
     // Sur les ondes (légendaire, mode en ligne) : reflet, dégradé et mini-égaliseur sous le pseudo.
     return (
@@ -52,6 +54,95 @@ export function StyledName({ nickname, effect }: { nickname: string; effect: str
     );
   }
   return <span className={`mc-fx mc-fx-${fx.key} ${CLIPPED.has(fx.key) ? 'mc-fx-clip' : ''}`}>{nickname}</span>;
+}
+
+/** Effets animés lettre par lettre (02/12/2026) : chaque lettre bouge, pas seulement la couleur. */
+const LETTER_FX = new Set(['karaoke', 'bounce', 'spin', 'disco', 'bass', 'float', 'notes']);
+
+function Letters({ nickname }: { nickname: string }) {
+  return (
+    <span aria-hidden className="mc-fx-letters">
+      {[...nickname].map((ch, i) => (
+        <span key={i} style={{ '--i': i } as CSSProperties}>
+          {ch === ' ' ? '\u00a0' : ch}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function LetterName({ nickname, fx }: { nickname: string; fx: string }) {
+  const n = [...nickname].length;
+  return (
+    <span className={`mc-fx mc-fx-l mc-fx-${fx}`} style={{ '--n': n } as CSSProperties}>
+      <span className="sr-only">{nickname}</span>
+      <Letters nickname={nickname} />
+      {fx === 'karaoke' && <span aria-hidden className="mc-fx-ball" />}
+      {fx === 'bass' && <span aria-hidden className="mc-fx-shock" />}
+      {fx === 'disco' && (
+        <span aria-hidden className="mc-fx-sparks">
+          {[0, 1, 2, 3].map((i) => (
+            <i key={i} style={{ '--i': i } as CSSProperties} />
+          ))}
+        </span>
+      )}
+      {fx === 'notes' && (
+        <span aria-hidden className="mc-fx-notefly">
+          {['♪', '♫', '♩', '♬'].map((g, i) => (
+            <i key={i} style={{ '--i': i } as CSSProperties}>
+              {g}
+            </i>
+          ))}
+        </span>
+      )}
+    </span>
+  );
+}
+
+const SCRAMBLE_GLYPHS = 'ABCDEFGHJKLMNPQRSTUVWXYZ0123456789#$%&?!';
+const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+/** Décodage (légendaire) : les lettres se brouillent puis se remettent en place une à une, toutes les 5 s. */
+function ScrambleName({ nickname }: { nickname: string }) {
+  const chars = [...nickname];
+  const [shown, setShown] = useState(nickname);
+  useEffect(() => {
+    if (reducedMotion()) return;
+    let frame = 0;
+    let timer: ReturnType<typeof setInterval> | null = null;
+    const run = () => {
+      frame = 0;
+      timer = setInterval(() => {
+        frame++;
+        const settled = Math.floor(frame / 2);
+        setShown(
+          chars
+            .map((c, i) => (i < settled || c === ' ' ? c : SCRAMBLE_GLYPHS[Math.floor(Math.random() * SCRAMBLE_GLYPHS.length)]))
+            .join(''),
+        );
+        if (settled >= chars.length && timer) {
+          clearInterval(timer);
+          timer = null;
+        }
+      }, 55);
+    };
+    run();
+    const loop = setInterval(() => {
+      // Pas de calcul dans un onglet caché.
+      if (!document.hidden) run();
+    }, 5000);
+    return () => {
+      clearInterval(loop);
+      if (timer) clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nickname]);
+  return (
+    <span className="mc-fx mc-fx-scramble">
+      <span className="sr-only">{nickname}</span>
+      <span aria-hidden>{shown}</span>
+    </span>
+  );
 }
 
 const SIZES = {

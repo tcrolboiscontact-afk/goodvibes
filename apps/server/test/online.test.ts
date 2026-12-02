@@ -258,6 +258,52 @@ describe('mode en ligne : partie', () => {
     expect(kb).not.toContain('online_perfect');
   });
 
+  it('musique de victoire : choisie parmi ses cartes, jouée pour le gagnant d’une partie à plusieurs', async () => {
+    await seed();
+    const [a, b] = await Promise.all([makeUser(1), makeUser(2)]);
+    const csrf = async (u: { session: string }) =>
+      (await app.inject({ method: 'GET', url: '/api/account', cookies: { mc_session: u.session } })).json<{ csrfToken: string }>().csrfToken;
+    const put = async (u: { session: string }, trackId: string | null) =>
+      app.inject({
+        method: 'PUT',
+        url: '/api/collection/victory-track',
+        cookies: { mc_session: u.session },
+        headers: { 'x-csrf-token': await csrf(u) },
+        payload: { trackId },
+      });
+    // Carte non possédée : refusée. Sans jeton CSRF : refusé.
+    expect((await put(a, 't5')).statusCode).toBe(404);
+    expect(
+      (await app.inject({ method: 'PUT', url: '/api/collection/victory-track', cookies: { mc_session: a.session }, payload: { trackId: null } })).statusCode,
+    ).toBe(403);
+    const [track] = await db.select().from(onlineTracks).where(eq(onlineTracks.id, 't5'));
+    await built.online.store.grantCard(a.userId, track!, 'g:victoire');
+    expect((await put(a, 't5')).statusCode).toBe(200);
+    const got = await app.inject({ method: 'GET', url: '/api/collection/victory-track', cookies: { mc_session: a.session } });
+    expect(got.json()).toEqual({ victoryTrackId: 't5' });
+    expect((await app.inject({ method: 'GET', url: '/api/collection', cookies: { mc_session: a.session } })).json().victoryTrackId).toBe('t5');
+    expect(await built.online.store.victoryTrack(a.userId)).toMatchObject({ trackId: 't5', title: 'Tempete' });
+    // Fin de partie gagnée par a : sa musique est cherchée pour toute la salle.
+    const spy = vi.spyOn(built.online.store, 'victoryTrack');
+    await built.online.engine.search(a);
+    await built.online.engine.search(b);
+    await tick(30_000);
+    await tick(5_000);
+    for (let round = 1; round <= 8; round++) {
+      await tick(2_000);
+      await findCurrent(a.userId);
+      await tick(30_000);
+      await tick(8_000);
+    }
+    expect(built.online.engine.roomCount()).toBe(0);
+    expect(spy).toHaveBeenCalledWith(a.userId);
+    expect(spy).not.toHaveBeenCalledWith(b.userId);
+    spy.mockRestore();
+    // Retirer la musique.
+    expect((await put(a, null)).statusCode).toBe(200);
+    expect(await built.online.store.victoryTrack(a.userId)).toBeNull();
+  });
+
   it('collection complétée : récompense versée une seule fois', async () => {
     await seed();
     const a = await makeUser(1);

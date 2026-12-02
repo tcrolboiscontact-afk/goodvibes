@@ -19,15 +19,12 @@ import type { Price, Rarity } from './types.js';
 export const BANNER_PRESETS = ['gradient', 'image', 'waves', 'checker', 'equalizer', 'synthwave', 'aurora', 'galaxy', 'broadcast', 'cards'] as const;
 export const FRAME_PRESETS = ['ring', 'spin', 'image', 'vinyl', 'pulse', 'flames', 'orbit', 'diamond', 'signal', 'cards'] as const;
 export const PODIUM_PRESETS = ['confetti', 'rain', 'balloons', 'fireworks', 'lightning', 'supernova', 'cards'] as const;
-/** Cadres des cartes du mode en ligne (02/12/2026). */
-export const CARD_FRAME_PRESETS = ['solid', 'foil', 'neon', 'holo', 'flames', 'aurora', 'legend', 'cosmic'] as const;
 export const EMOTE_PRESETS = ['pop', 'bounce', 'spin', 'shake', 'drop', 'launch', 'disco', 'burst'] as const;
 
 export type BannerPreset = (typeof BANNER_PRESETS)[number];
 export type FramePreset = (typeof FRAME_PRESETS)[number];
 export type PodiumPreset = (typeof PODIUM_PRESETS)[number];
 export type EmotePreset = (typeof EMOTE_PRESETS)[number];
-export type CardFramePreset = (typeof CARD_FRAME_PRESETS)[number];
 
 interface VisualBase {
   key: string;
@@ -62,20 +59,13 @@ export interface EmoteCosmetic extends VisualBase {
   glyph: number[];
 }
 
-/** Cadre posé autour des cartes de ta collection et de celles que tu gagnes en ligne. */
-export interface CardFrameCosmetic extends VisualBase {
-  kind: 'cardFrame';
-  preset: CardFramePreset;
-}
-
-export type VisualCosmetic = BannerCosmetic | FrameCosmetic | PodiumCosmetic | EmoteCosmetic | CardFrameCosmetic;
+export type VisualCosmetic = BannerCosmetic | FrameCosmetic | PodiumCosmetic | EmoteCosmetic;
 
 type Row<T> = Omit<T, 'kind'>;
 const banner = (r: Row<BannerCosmetic>): BannerCosmetic => ({ kind: 'banner', ...r });
 const frame = (r: Row<FrameCosmetic>): FrameCosmetic => ({ kind: 'frame', ...r });
 const podium = (r: Row<PodiumCosmetic>): PodiumCosmetic => ({ kind: 'podium', ...r });
 const emote = (r: Row<EmoteCosmetic>): EmoteCosmetic => ({ kind: 'emote', ...r });
-const cardFrame = (r: Row<CardFrameCosmetic>): CardFrameCosmetic => ({ kind: 'cardFrame', ...r });
 
 /** Bannières : derrière ta ligne au salon d'attente et dans les classements. */
 export const BANNERS: readonly BannerCosmetic[] = [
@@ -152,24 +142,4 @@ export const SHOP_EMOTES: readonly EmoteCosmetic[] = [
   emote({ key: 'hot', label: 'Brûlant', rarity: 'rare', preset: 'shake', glyph: [0x1f525], description: 'Une carte Tube, ça chauffe', forSale: false }),
   emote({ key: 'medal', label: 'Médaille', rarity: 'rare', preset: 'bounce', glyph: [0x1f3c5], description: 'Collection complète', forSale: false }),
   emote({ key: 'twins', label: 'Jumeaux', rarity: 'rare', preset: 'bounce', glyph: [0x1f46f], description: 'Encore un doublon', forSale: false }),
-];
-
-/**
- * Cadres de carte (mode en ligne, 02/12/2026) : autour des cartes de ta collection et de celles
- * que tu gagnes en partie. Animés seulement sur une carte mise en avant (jamais toute une grille).
- */
-export const CARD_FRAMES: readonly CardFrameCosmetic[] = [
-  cardFrame({ key: 'mint_edge', label: 'Liseré menthe', rarity: 'common', preset: 'solid', colors: ['#6ee7b7', '#059669'], description: 'Un fin cadre vert menthe' }),
-  cardFrame({ key: 'midnight', label: 'Minuit', rarity: 'common', preset: 'solid', colors: ['#6366f1', '#1e1b4b'], description: 'Cadre bleu nuit' }),
-  cardFrame({ key: 'chrome', label: 'Chrome', rarity: 'rare', preset: 'foil', colors: ['#e5e7eb', '#9ca3af', '#ffffff'], description: 'Métal brillant, un reflet passe' }),
-  cardFrame({ key: 'neon_edge', label: 'Néon', rarity: 'rare', preset: 'neon', colors: ['#f0abfc', '#d946ef'], description: 'Cadre néon qui respire' }),
-  cardFrame({ key: 'holo', label: 'Holographique', rarity: 'epic', preset: 'holo', colors: ['#f43f5e', '#f59e0b', '#22c55e', '#06b6d4', '#8b5cf6', '#f43f5e'], description: 'Arc-en-ciel qui tourne autour de la carte' }),
-  cardFrame({ key: 'blaze', label: 'Carte de feu', rarity: 'epic', preset: 'flames', colors: ['#dc2626', '#f97316', '#facc15'], description: 'La carte brûle, des braises s’envolent' }),
-  cardFrame({ key: 'aurora', label: 'Aurore', rarity: 'legendary', preset: 'aurora', colors: ['#22c55e', '#06b6d4', '#a855f7', '#22c55e'], description: 'Voiles de lumière et paillettes' }),
-  cardFrame({ key: 'cosmic', label: 'Cosmique', rarity: 'mythic', preset: 'cosmic', colors: ['#7c3aed', '#ec4899', '#38bdf8', '#fde68a'], description: 'Galaxie, étoiles filantes et éclats en orbite' }),
-  cardFrame({ key: 'bronze_edge', label: 'Bronze', rarity: 'common', preset: 'solid', colors: ['#f59e0b', '#78350f'], description: 'Tes dix premières cartes', forSale: false }),
-  cardFrame({ key: 'silver_edge', label: 'Argent', rarity: 'rare', preset: 'foil', colors: ['#cbd5e1', '#64748b', '#f8fafc'], description: 'Pour les auditeurs fidèles', forSale: false }),
-  cardFrame({ key: 'gilded', label: 'Dorure', rarity: 'epic', preset: 'foil', colors: ['#fde68a', '#b45309', '#fffbeb'], description: 'Or fin, réservé aux grandes discothèques', forSale: false }),
-  cardFrame({ key: 'prism', label: 'Nuancier', rarity: 'epic', preset: 'holo', colors: ['#a3acb9', '#22d3ee', '#a78bfa', '#f472b6', '#fbbf24', '#ff4d6d', '#a3acb9'], description: 'Les six raretés en un cadre', forSale: false }),
-  cardFrame({ key: 'legend', label: 'Panthéon', rarity: 'legendary', preset: 'legend', colors: ['#fde68a', '#f59e0b', '#ff4d6d', '#fde68a'], description: 'Or tournant, éclats et reflet des Légendes', forSale: false }),
 ];

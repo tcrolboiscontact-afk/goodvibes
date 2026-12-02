@@ -17,13 +17,12 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { SiteHeader } from '../components/SiteHeader.js';
 import { CurrencyIcon } from '../components/cosmetics/Currency.js';
 import { SilhouetteCard, TrackCard } from '../components/online/TrackCard.js';
-import { MyCardFrameContext, OwnCardFrame } from '../components/cosmetics/CardFrame.js';
 import { Card, Notice, Screen, Tabs } from '../components/ui.js';
 import { useAccount } from '../lib/account.js';
 import { errorMessage } from '../lib/api.js';
 import { cardPreview, useCardPreview } from '../lib/cardPreview.js';
 import { onlineApi } from '../lib/online.js';
-import { PauseIcon, PlayIcon } from '../components/game/icons.js';
+import { PauseIcon, PlayIcon, TrophyIcon } from '../components/game/icons.js';
 
 const KIND_LABEL: Record<CollectionKind, string> = { theme: 'Thèmes', artist: 'Artistes', album: 'Albums', genre: 'Styles' };
 const KIND_ONE: Record<CollectionKind, string> = { theme: 'Thème', artist: 'Artiste', album: 'Album', genre: 'Style musical' };
@@ -67,7 +66,6 @@ export function CollectionPage() {
   }, [account]);
 
   return (
-    <MyCardFrameContext.Provider value={account?.equipped.cardFrame ?? null}>
     <Screen width="wide">
       <SiteHeader account={account} googleEnabled={googleEnabled} loading={loading} />
       <header className="flex flex-wrap items-end justify-between gap-3">
@@ -109,7 +107,6 @@ export function CollectionPage() {
         </>
       )}
     </Screen>
-    </MyCardFrameContext.Provider>
   );
 }
 
@@ -201,9 +198,7 @@ function CardsTab({ cards }: { cards: OwnedCard[] }) {
         <div className="gv-grid">
           {shown.slice(0, limit).map((c) => (
             <button key={c.trackId} type="button" onClick={() => setOpen(c)} className="text-left">
-              <OwnCardFrame size="sm">
-                <TrackCard card={c} count={c.count} size="sm" />
-              </OwnCardFrame>
+              <TrackCard card={c} count={c.count} size="sm" />
             </button>
           ))}
         </div>
@@ -235,9 +230,7 @@ function CardModal({ card, onClose }: { card: OwnedCard; onClose: () => void }) 
   return (
     <div role="dialog" aria-modal="true" aria-label={card.title} className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-6 backdrop-blur-sm" onClick={onClose}>
       <div className="flex flex-col items-center gap-4" onClick={(e) => e.stopPropagation()}>
-        <OwnCardFrame size="lg" animated>
-          <TrackCard card={card} count={card.count} size="lg" animated reveal />
-        </OwnCardFrame>
+        <TrackCard card={card} count={card.count} size="lg" animated reveal />
         <button
           type="button"
           onClick={() => cardPreview.toggle(card.trackId)}
@@ -249,6 +242,7 @@ function CardModal({ card, onClose }: { card: OwnedCard; onClose: () => void }) 
           {playing ? 'Pause' : mine && preview.status === 'loading' ? 'Chargement…' : 'Écouter l’extrait'}
         </button>
         {mine && preview.status === 'error' && <p className="text-sm text-white/80">Extrait indisponible pour le moment.</p>}
+        <VictoryButton trackId={card.trackId} />
         <p className="text-sm text-white/70">Découverte le {new Date(card.firstFoundAt).toLocaleDateString('fr-FR')}</p>
         {card.appleMusicUrl && (
           <a href={card.appleMusicUrl} target="_blank" rel="noreferrer" className="text-sm text-white underline">
@@ -259,6 +253,53 @@ function CardModal({ card, onClose }: { card: OwnedCard; onClose: () => void }) 
           Fermer
         </button>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Musique de victoire (demande de Tim, 02/12/2026) : la carte jouée quand tu gagnes (podium en
+ * ligne, champion entre amis). Le serveur revérifie que la carte est à toi.
+ */
+function VictoryButton({ trackId }: { trackId: string }) {
+  const [current, setCurrent] = useState<string | null | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    onlineApi
+      .victoryTrack()
+      .then((r) => setCurrent(r.victoryTrackId))
+      .catch(() => setCurrent(null));
+  }, []);
+  const chosen = current === trackId;
+  async function toggle() {
+    setBusy(true);
+    setError(null);
+    try {
+      setCurrent((await onlineApi.setVictoryTrack(chosen ? null : trackId)).victoryTrackId);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (current === undefined) return null;
+  return (
+    <div className="flex flex-col items-center gap-1">
+      <button
+        type="button"
+        onClick={() => void toggle()}
+        disabled={busy}
+        aria-pressed={chosen}
+        className={`flex min-h-11 items-center gap-2 rounded-full border px-5 text-sm font-semibold ${chosen ? 'border-amber-300 bg-amber-300 text-black' : 'border-white/60 text-white hover:bg-white/10'}`}
+      >
+        <TrophyIcon className="size-4" />
+        {chosen ? 'Ma musique de victoire' : 'Choisir comme musique de victoire'}
+      </button>
+      <p className="max-w-64 text-center text-xs text-white/70">
+        {chosen ? 'Elle joue quand tu gagnes. Touche pour la retirer.' : 'Elle jouera quand tu gagnes une partie, en ligne ou entre amis.'}
+      </p>
+      {error && <p className="text-xs text-rose-300">{error}</p>}
     </div>
   );
 }
@@ -433,7 +474,6 @@ export function CollectionDetailPage() {
       .catch((err: unknown) => setError(errorMessage(err)));
   }, [account, key]);
   return (
-    <MyCardFrameContext.Provider value={account?.equipped.cardFrame ?? null}>
     <Screen width="wide">
       <SiteHeader account={account} googleEnabled={googleEnabled} loading={loading} />
       <button type="button" onClick={() => navigate('/collection')} className="self-start text-sm text-muted hover:text-fg">
@@ -485,9 +525,7 @@ export function CollectionDetailPage() {
             {data.cards.map((c) =>
               c.owned ? (
                 <button key={c.card.trackId} type="button" onClick={() => setOpen(c.card)} className="text-left">
-                  <OwnCardFrame size="sm">
-                    <TrackCard card={c.card} count={c.card.count} size="sm" />
-                  </OwnCardFrame>
+                  <TrackCard card={c.card} count={c.card.count} size="sm" />
                 </button>
               ) : (
                 <SilhouetteCard key={`s-${c.card.slot}`} card={c.card} />
@@ -498,6 +536,5 @@ export function CollectionDetailPage() {
         </>
       )}
     </Screen>
-    </MyCardFrameContext.Provider>
   );
 }

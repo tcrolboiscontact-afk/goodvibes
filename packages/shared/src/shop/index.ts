@@ -7,7 +7,7 @@ import {
   type NameEffectCosmetic,
   type TitleCosmetic,
 } from '../achievements.js';
-import { BANNERS, CARD_FRAMES, FRAMES, PODIUMS, SHOP_EMOTES, type VisualCosmetic } from './catalog.js';
+import { BANNERS, FRAMES, PODIUMS, SHOP_EMOTES, type VisualCosmetic } from './catalog.js';
 import { RARITY_PRICE } from './economy.js';
 import { COSMETIC_KINDS, RARITIES, type CosmeticKind, type Currency, type Price, type Rarity } from './types.js';
 
@@ -35,9 +35,7 @@ export function cosmeticsOf(kind: CosmeticKind): readonly AnyCosmetic[] {
             ? FRAMES
             : kind === 'podium'
               ? PODIUMS
-              : kind === 'cardFrame'
-                ? CARD_FRAMES
-                : SHOP_EMOTES;
+              : SHOP_EMOTES;
   return [...list].sort((a, b) => RARITIES.indexOf(a.rarity) - RARITIES.indexOf(b.rarity));
 }
 
@@ -63,9 +61,6 @@ export function findFrame(key: string | null | undefined) {
 }
 export function findPodium(key: string | null | undefined) {
   return (key && PODIUMS.find((b) => b.key === key)) || null;
-}
-export function findCardFrame(key: string | null | undefined) {
-  return (key && CARD_FRAMES.find((b) => b.key === key)) || null;
 }
 export function findShopEmote(key: string | null | undefined) {
   return (key && SHOP_EMOTES.find((b) => b.key === key)) || null;

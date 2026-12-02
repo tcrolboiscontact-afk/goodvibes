@@ -13,6 +13,7 @@ import {
   type OnlineMyState,
   type OnlinePhase,
   type OnlineResult,
+  type VictoryMusic,
   type OnlineRoomState,
 } from '@musicover/shared';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -77,6 +78,7 @@ interface Room {
   /** Jeton audio par manche (1..N). */
   audioTokens: Map<number, string>;
   results: OnlineResult[] | null;
+  victoryMusic: VictoryMusic | null;
   busy: boolean;
   /** Échecs d'avancement d'affilée (filet de sécurité). */
   failures?: number;
@@ -155,7 +157,6 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
           banner: p.banner,
           frame: p.frame,
           podium: p.podium,
-          cardFrame: p.cardFrame,
           connected: p.connected && !p.left,
           correct: p.correct,
           foundCurrent: r.round > 0 && p.found.has(r.round),
@@ -165,6 +166,7 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
       // Le morceau n'est dévoilé qu'à la révélation.
       reveal: revealed && current && r.phase === 'reveal' ? toCardView(current) : null,
       results: r.results,
+      victoryMusic: r.victoryMusic,
     };
   }
 
@@ -264,6 +266,7 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
         players: new Map(),
         audioTokens: new Map(),
         results: null,
+        victoryMusic: null,
         busy: false,
       };
       rooms.set(room.id, room);
@@ -455,6 +458,21 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
     }
     results.sort((a, b) => (a.left ? 1 : 0) - (b.left ? 1 : 0) || a.rank - b.rank);
     r.results = results;
+    // Musique de victoire du gagnant (partie à plusieurs), jouée pour toute la salle.
+    const winner = r.ranked ? results.find((x) => !x.left && x.rank === 1) : undefined;
+    if (winner) {
+      const track = await deps.store.victoryTrack(winner.userId).catch(() => null);
+      if (track) {
+        const token = randomBytes(18).toString('base64url');
+        audio.set(token, {
+          roomId: r.id,
+          previewUrl: track.previewUrl,
+          userIds: new Set(r.players.keys()),
+          expiresAt: new Date(now().getTime() + 5 * 60_000),
+        });
+        r.victoryMusic = { title: track.title, artist: track.artist, nickname: winner.nickname, audioUrl: audioPath(token) };
+      }
+    }
     await deps.store
       .recordFinish(
         r.id,

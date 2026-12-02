@@ -32,7 +32,6 @@ const COLUMN = {
   banner: 'equippedBanner',
   frame: 'equippedFrame',
   podium: 'equippedPodium',
-  cardFrame: 'equippedCardFrame',
 } as const satisfies Record<EquippableKind, keyof UserProfileRow>;
 
 /** Cosmétiques équipés lus dans le profil, clés revalidées contre le catalogue. */

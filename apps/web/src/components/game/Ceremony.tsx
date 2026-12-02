@@ -79,6 +79,7 @@ export function Ceremony({ game, players, meId, variant, playSound = false, sess
         >
           {music.muted ? <SpeakerOffIcon width={16} height={16} /> : <SpeakerIcon width={16} height={16} />}
           <span className="truncate">
+            {music.track.chosenBy ? `Musique de victoire de ${music.track.chosenBy} : ` : ''}
             {music.track.title} · {music.track.artistName}
           </span>
         </button>

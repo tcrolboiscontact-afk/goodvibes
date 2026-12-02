@@ -5,8 +5,11 @@ import { Button, Card, Notice } from './ui.js';
 
 const DEFAULT_PREFS: PushPrefs = { onlineReady: true, friendInvites: true };
 
-/** Mon compte : activer les notifications sur cet appareil (demande de Tim, 02/12/2026). */
-export function NotificationsCard() {
+/**
+ * Activer / désactiver les notifications sur cet appareil (demande de Tim, 02/12/2026) : dans
+ * Mon compte, et depuis la cloche de l'en-tête (ordinateur comme téléphone).
+ */
+export function NotificationsCard({ inPopover = false, onChange }: { inPopover?: boolean; onChange?: (on: boolean) => void } = {}) {
   const [support, setSupport] = useState<PushSupport | null>(null);
   const [key, setKey] = useState<string | null>(null);
   const [prefs, setPrefs] = useState<PushPrefs | null>(null);
@@ -25,7 +28,9 @@ export function NotificationsCard() {
     setBusy(true);
     setError(null);
     try {
-      setPrefs(await action());
+      const next = await action();
+      setPrefs(next);
+      onChange?.(!!next);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Impossible d’activer les notifications.');
     } finally {
@@ -33,16 +38,27 @@ export function NotificationsCard() {
     }
   }
 
-  if (support === null || support === 'disabled') return null;
+  if (support === null) return inPopover ? <p className="text-sm text-muted">Chargement…</p> : null;
+  if (support === 'disabled' && !inPopover) return null;
+  const Wrapper = inPopover ? 'div' : Card;
   return (
-    <Card className="flex flex-col gap-3 text-sm">
-      <h2 className="flex items-center gap-2 font-medium">
-        <BellIcon className="size-5" /> Notifications
-      </h2>
-      {support === 'ios-install' ? (
+    <Wrapper className="flex flex-col gap-3 text-sm">
+      {!inPopover && (
+        <h2 className="flex items-center gap-2 font-medium">
+          <BellIcon className="size-5" /> Notifications
+        </h2>
+      )}
+      {support === 'disabled' ? (
+        <p className="text-muted">Les notifications ne sont pas encore activées sur le serveur du jeu.</p>
+      ) : support === 'ios-install' ? (
         <p className="text-muted">Sur iPhone, ajoute d’abord Goodvibes à l’écran d’accueil, puis ouvre l’appli pour activer les notifications.</p>
       ) : support === 'unsupported' ? (
         <p className="text-muted">Ce navigateur ne gère pas les notifications.</p>
+      ) : typeof Notification !== 'undefined' && Notification.permission === 'denied' && !prefs ? (
+        <p className="text-muted">
+          Les notifications sont bloquées pour ce site. Clique sur le cadenas à gauche de l’adresse, autorise les notifications, puis
+          recharge la page.
+        </p>
       ) : !prefs ? (
         <>
           <p className="text-muted">Sois prévenu quand ta partie en ligne est de nouveau disponible et quand un ami t’invite à jouer.</p>
@@ -75,7 +91,7 @@ export function NotificationsCard() {
         </>
       )}
       {error && <Notice tone="error">{error}</Notice>}
-    </Card>
+    </Wrapper>
   );
 }
 

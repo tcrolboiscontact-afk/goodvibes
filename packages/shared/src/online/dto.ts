@@ -69,6 +69,8 @@ export interface CollectionDetail extends CollectionSummary {
 }
 
 export interface CollectionOverview {
+  /** Carte choisie comme musique de victoire (null : aucune). */
+  victoryTrackId: string | null;
   cards: OwnedCard[];
   totalTracks: number;
   collections: CollectionSummary[];
@@ -113,7 +115,6 @@ export interface OnlinePlayerView {
   banner: string | null;
   frame: string | null;
   podium: string | null;
-  cardFrame: string | null;
 }
 
 export type OnlinePhase = 'lobby' | 'intro' | 'playing' | 'reveal' | 'finished';
@@ -137,6 +138,18 @@ export interface OnlineRoomState {
   /** Morceau révélé (phase reveal seulement). */
   reveal: CardView | null;
   results: OnlineResult[] | null;
+  /** Fin de partie : musique de victoire du gagnant (partie à plusieurs), jouée pour toute la salle. */
+  victoryMusic: VictoryMusic | null;
+}
+
+/** Musique de victoire choisie par un joueur parmi ses cartes (demande de Tim, 02/12/2026). */
+export interface VictoryMusic {
+  title: string;
+  artist: string;
+  /** Pseudo du gagnant qui l'a choisie. */
+  nickname: string;
+  /** Extrait relayé par le serveur (jeton), jamais l'adresse d'origine. */
+  audioUrl: string;
 }
 
 /** État privé du joueur. */

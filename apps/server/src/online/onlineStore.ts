@@ -17,7 +17,8 @@ import {
 } from '@musicover/shared';
 import { and, desc, eq, getTableColumns, inArray, isNotNull, sql } from 'drizzle-orm';
 import { credit } from '../accounts/wallet.js';
-import { onlineParticipations, onlineTracks, userCards, walletTransactions, type OnlineTrackRow } from '../db/schema.js';
+import { onlineParticipations, onlineTracks, userCards, userProfiles, walletTransactions, type OnlineTrackRow } from '../db/schema.js';
+import { DomainError } from '../errors.js';
 import type { Db } from '../db/types.js';
 import { buildCollectionsAsync, toCardView, toOwnedCard, type Collection } from './collections.js';
 
@@ -283,6 +284,24 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
     return row?.previewUrl ?? null;
   }
 
+  /** Musique de victoire du compte : seulement une carte encore possédée, avec un extrait. */
+  async function victoryTrack(userId: string): Promise<{ trackId: string; title: string; artist: string; previewUrl: string } | null> {
+    const [row] = await db
+      .select({ trackId: onlineTracks.id, title: onlineTracks.title, artist: onlineTracks.artist, previewUrl: onlineTracks.previewUrl })
+      .from(userProfiles)
+      .innerJoin(userCards, and(eq(userCards.userId, userProfiles.userId), eq(userCards.trackId, userProfiles.victoryTrackId)))
+      .innerJoin(onlineTracks, eq(onlineTracks.id, userCards.trackId))
+      .where(eq(userProfiles.userId, userId))
+      .limit(1);
+    return row?.previewUrl ? { ...row, previewUrl: row.previewUrl } : null;
+  }
+
+  /** Choisit (ou retire, null) la musique de victoire : la carte doit être possédée et avoir un extrait. */
+  async function setVictoryTrack(userId: string, trackId: string | null): Promise<void> {
+    if (trackId && !(await ownedPreview(userId, trackId))) throw new DomainError('NOT_FOUND', 'Carte introuvable dans ta collection.');
+    await db.update(userProfiles).set({ victoryTrackId: trackId, updatedAt: now() }).where(eq(userProfiles.userId, userId));
+  }
+
   async function paidCollections(userId: string): Promise<Set<string>> {
     const rows = await db
       .select({ ref: walletTransactions.ref })
@@ -325,7 +344,9 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
     const rows = await ownedCards(userId);
     const owned = new Map(rows.map((r) => [r.track.id, r]));
     const paid = await paidCollections(userId);
+    const victory = await victoryTrack(userId);
     return {
+      victoryTrackId: victory?.trackId ?? null,
       cards: rows.map((r) => toOwnedCard(r.track, r.count, r.firstFoundAt)),
       totalTracks: p.tracks.length,
       collections: p.collections.map((c) => summarize(c, owned, paid, p.byId)),
@@ -353,7 +374,7 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
     };
   }
 
-  return { pool, invalidate, poolSize, drawTracks, lastStart, streak, recordStart, recordFinish, grantCard, creditArtist, creditPodium, ownedPreview, overview, detail, toCardView };
+  return { pool, invalidate, poolSize, drawTracks, lastStart, streak, recordStart, recordFinish, grantCard, creditArtist, creditPodium, ownedPreview, victoryTrack, setVictoryTrack, overview, detail, toCardView };
 }
 
 export type OnlineStore = ReturnType<typeof createOnlineStore>;

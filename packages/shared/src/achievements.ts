@@ -101,6 +101,15 @@ export const NAME_EFFECTS: readonly NameEffectCosmetic[] = [
   effect('signal', 'Signal', 'epic', 'Un balayage radar traverse ton pseudo'),
   effect('jackpot', 'Jackpot', 'epic', 'Pseudo qui défile comme une machine à sous dorée'),
   effect('airwave', 'Sur les ondes', 'legendary', 'Ondes lumineuses, reflet et égaliseur sous le pseudo'),
+  // Effets animés lettre par lettre (demande de Tim, 02/12/2026) : du mouvement, pas qu'une couleur.
+  effect('karaoke', 'Karaoké', 'rare', 'Les lettres s’allument une à une, une bulle rebondit dessus'),
+  effect('bounce', 'Rebond', 'rare', 'Chaque lettre saute à son tour et s’écrase en retombant'),
+  effect('spin', 'Pirouette', 'epic', 'Les lettres font un tour complet sur elles-mêmes, en cascade'),
+  effect('disco', 'Disco', 'epic', 'Chaque lettre change de couleur au rythme, éclats de lumière autour'),
+  effect('bass', 'Caisson de basses', 'epic', 'Le pseudo cogne sur le temps, une onde de choc part derrière'),
+  effect('float', 'Apesanteur', 'epic', 'Les lettres flottent et tournent doucement, chacune à son rythme'),
+  effect('scramble', 'Décodage', 'legendary', 'Les lettres se brouillent puis se remettent en place une à une'),
+  effect('notes', 'Partition', 'legendary', 'Les lettres dansent et des notes de musique s’envolent du pseudo'),
   { kind: 'nameEffect', key: 'creator', label: 'Créateur', rarity: 'mythic', description: 'Lave rouge en fusion, réservée aux créateurs du jeu', hidden: true },
 ];
 
@@ -186,18 +195,18 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   a('wins_25', 'Dynastie', 'Gagner 25 parties', 25, 'frame', 'laurel'),
   // Mode « Goodvibes en ligne » (demande de Tim, 02/12/2026). PROPOSITION : objectifs et récompenses.
   o('online_first', 'Sur les ondes', 'Terminer une partie en ligne', 1, 'title', 'on_air'),
-  o('online_games_10', 'Auditeur fidèle', 'Terminer 10 parties en ligne', 10, 'cardFrame', 'silver_edge'),
+  o('online_games_10', 'Auditeur fidèle', 'Terminer 10 parties en ligne', 10, 'nameEffect', 'bounce'),
   o('online_games_50', 'Abonné à vie', 'Terminer 50 parties en ligne', 50, 'banner', 'airwaves'),
   o('online_games_200', 'Radio libre', 'Terminer 200 parties en ligne', 200, 'nameEffect', 'airwave'),
-  o('cards_10', 'Premières cartes', 'Découvrir 10 cartes différentes', 10, 'cardFrame', 'bronze_edge'),
+  o('cards_10', 'Premières cartes', 'Découvrir 10 cartes différentes', 10, 'nameEffect', 'karaoke'),
   o('cards_100', 'Classeur', 'Découvrir 100 cartes différentes', 100, 'title', 'archivist'),
-  o('cards_500', 'Discothèque', 'Découvrir 500 cartes différentes', 500, 'cardFrame', 'gilded'),
+  o('cards_500', 'Discothèque', 'Découvrir 500 cartes différentes', 500, 'nameEffect', 'disco'),
   o('cards_1500', 'Bibliothèque sonore', 'Découvrir 1 500 cartes différentes', 1500, 'banner', 'card_wall'),
   o('card_tube', 'Tube en poche', 'Découvrir une carte Tube ou plus rare', 1, 'emote', 'hot'),
   o('cards_classique_5', 'Grands classiques', 'Découvrir 5 cartes Classique', 5, 'frame', 'card_orbit'),
   o('card_legende', 'Chasseur de légendes', 'Découvrir une carte Légende', 1, 'title', 'legend_hunter'),
-  o('cards_legende_10', 'Panthéon', 'Découvrir 10 cartes Légende', 10, 'cardFrame', 'legend'),
-  o('all_rarities', 'Nuancier', `Posséder au moins une carte de chacune des ${CARD_RARITIES.length} raretés`, CARD_RARITIES.length, 'cardFrame', 'prism'),
+  o('cards_legende_10', 'Panthéon', 'Découvrir 10 cartes Légende', 10, 'nameEffect', 'notes'),
+  o('all_rarities', 'Nuancier', `Posséder au moins une carte de chacune des ${CARD_RARITIES.length} raretés`, CARD_RARITIES.length, 'nameEffect', 'spin'),
   o('collection_1', 'Collection complète', 'Compléter une collection', 1, 'emote', 'medal'),
   o('collections_10', 'Conservateur', 'Compléter 10 collections', 10, 'podium', 'card_storm'),
   o('duplicates_25', 'Jamais deux sans trois', 'Obtenir 25 doublons', 25, 'emote', 'twins'),
@@ -414,11 +423,9 @@ export interface EquippedCosmetics {
   banner: string | null;
   frame: string | null;
   podium: string | null;
-  /** Cadre des cartes du mode en ligne (02/12/2026). */
-  cardFrame: string | null;
 }
 
-export const NO_COSMETICS: EquippedCosmetics = { title: null, nameEffect: null, banner: null, frame: null, podium: null, cardFrame: null };
+export const NO_COSMETICS: EquippedCosmetics = { title: null, nameEffect: null, banner: null, frame: null, podium: null };
 
 /** Réponse de GET /api/account/achievements. */
 export interface AccountAchievements {
@@ -434,7 +441,6 @@ export const equipCosmeticsBodySchema = z
     banner: z.string().max(40).nullable().optional(),
     frame: z.string().max(40).nullable().optional(),
     podium: z.string().max(40).nullable().optional(),
-    cardFrame: z.string().max(40).nullable().optional(),
   })
   .strict();
 export type EquipCosmeticsBody = z.infer<typeof equipCosmeticsBodySchema>;

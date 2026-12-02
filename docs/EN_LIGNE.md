@@ -20,12 +20,14 @@ Mode demandé par Tim le 02/12/2026. Le mode « Entre amis » est inchangé.
 - Titre trouvé : l'artiste reste caché (carte « Artiste à trouver… ») jusqu'à la fin de l'extrait, et l'extrait continue tant que tout le monde n'a pas trouvé titre **et** artiste, même en solo (02/12/2026). Le serveur n'envoie l'artiste, l'album et la pochette qu'une fois l'artiste trouvé ou la manche terminée.
 - Série de jours : jouer en ligne chaque jour augmente les chances de meilleures cartes, avec une limite (02/12/2026, barème ci-dessous).
 - Collection rangée : cartes filtrables par style musical et triables, collections par type (artistes, albums, styles, thèmes) avec recherche (02/12/2026).
-- Cosmétiques équipés visibles et emotes actives en partie en ligne, comme entre amis (bannière, contour, pseudo, titre ; podium du gagnant joué pour toute la salle ; cadre de carte sur ses propres cartes). Succès dédiés : voir docs/COSMETIQUES.md section 7.
+- Cosmétiques équipés visibles et emotes actives en partie en ligne, comme entre amis (bannière, contour, pseudo, titre ; podium du gagnant joué pour toute la salle ). Succès dédiés : voir docs/COSMETIQUES.md section 7.
 - Un ami peut t'inviter dans sa partie en ligne (même limite d'une heure, 5 joueurs au plus).
 - Notifications sur téléphone (au choix dans Mon compte) : partie en ligne de nouveau disponible, invitation d'un ami (en ligne ou entre amis).
 - Collection : toucher une carte possédée fait écouter son extrait (lecture / pause, un seul à la fois).
 - Compte de test (code ami 7E09-5153, celui de Tim) : 30 s entre deux parties et un petit œil qui affiche titre et artiste du morceau en cours. Codes 7E4K-NRGJ et F03B-6785 : 1 min entre deux parties, sans l'œil (02/12/2026). Décidé côté serveur (`apps/server/src/accounts/creators.ts`), invisible pour les autres.
 - Accueil : interrupteur « Entre amis / En ligne », chaque mode a ses explications.
+- Musique de victoire : une carte de sa collection, jouée pour toute la salle quand on gagne une partie à plusieurs (02/12/2026, voir docs/COSMETIQUES.md section 9).
+- Notifications : cloche dans l'en-tête du site (ordinateur et téléphone) pour les activer ou les couper sur l'appareil, en plus de Mon compte (02/12/2026).
 
 ## Valeurs par défaut (PROPOSITION, à valider)
 

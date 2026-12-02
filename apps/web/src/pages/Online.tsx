@@ -10,6 +10,7 @@ import {
   type OnlineRoomState,
   type OnlineStatus,
   type OnlineStreak,
+  type VictoryMusic,
   STREAK_RULES,
   type PublicPlayer,
 } from '@musicover/shared';
@@ -22,9 +23,8 @@ import { EmotePicker } from '../components/emotes/EmotePicker.js';
 import { SiteHeader } from '../components/SiteHeader.js';
 import { CurrencyIcon } from '../components/cosmetics/Currency.js';
 import { BannerBackdrop } from '../components/cosmetics/Banner.js';
-import { CardFrame } from '../components/cosmetics/CardFrame.js';
 import { OnlineNewAchievements, OnlineWinnerEffect } from '../components/online/OnlineCosmetics.js';
-import { CheckIcon, EyeIcon, EyeOffIcon, SpeakerIcon, SpeakerOffIcon } from '../components/game/icons.js';
+import { CheckIcon, EyeIcon, EyeOffIcon, SpeakerIcon, SpeakerOffIcon, TrophyIcon } from '../components/game/icons.js';
 import { TrackCard } from '../components/online/TrackCard.js';
 import { Button, Card, Notice, Screen } from '../components/ui.js';
 import { useAccount } from '../lib/account.js';
@@ -329,7 +329,7 @@ function GameScreen({
       {state.phase === 'playing' && (
         <Playing key={state.roundNumber} state={state} me={me} remaining={remaining} audio={audio} onGuess={onGuess} />
       )}
-      {state.phase === 'reveal' && state.reveal && <Reveal key={state.roundNumber} card={state.reveal} me={me} remaining={remaining} cardFrame={myCardFrame(state, me)} />}
+      {state.phase === 'reveal' && state.reveal && <Reveal key={state.roundNumber} card={state.reveal} me={me} remaining={remaining} />}
       {state.phase === 'finished' && <Results state={state} me={me} myId={myId} onAgain={onAgain} />}
     </div>
   );
@@ -503,9 +503,7 @@ function Playing({
         <div className="flex flex-col items-center gap-3 text-center">
           <p className="text-2xl font-black text-success">Trouvé !</p>
           {won && <p className="text-sm text-muted">Carte ajoutée à ta collection.</p>}
-          <CardFrame frameKey={myCardFrame(state, me)} size="md" animated>
-            <TrackCard card={found.card} count={found.count} size="md" reveal animated={!!won} />
-          </CardFrame>
+          <TrackCard card={found.card} count={found.count} size="md" reveal animated={!!won} />
           {found.gold > 0 && <DuplicateGain gold={found.gold} />}
           {done && <p className="text-sm text-muted">Les autres cherchent encore…</p>}
         </div>
@@ -586,11 +584,7 @@ function DuplicateGain({ gold }: { gold: number }) {
 }
 
 /** Cadre de carte équipé par le joueur (posé sur ses propres cartes seulement). */
-function myCardFrame(state: OnlineRoomState, me: OnlineMyState | null): string | null {
-  return state.players.find((p) => p.userId === me?.userId)?.cardFrame ?? null;
-}
-
-function Reveal({ card, me, remaining, cardFrame }: { card: CardView; me: OnlineMyState | null; remaining: number; cardFrame: string | null }) {
+function Reveal({ card, me, remaining }: { card: CardView; me: OnlineMyState | null; remaining: number }) {
   const mine = me?.cards.find((c) => c.card.trackId === card.trackId);
   const def = CARD_RARITY_DEFS[card.rarity];
   return (
@@ -602,9 +596,7 @@ function Reveal({ card, me, remaining, cardFrame }: { card: CardView; me: Online
         {cardRarityRank(card.rarity) >= 3 && <span className="gv-reveal-rays" aria-hidden />}
         {card.rarity !== 'faceb' && <span className="gv-reveal-burst" aria-hidden />}
         <div className={mine ? '' : 'opacity-80 grayscale-[35%]'}>
-          <CardFrame frameKey={mine ? cardFrame : null} size="lg" animated>
-            <TrackCard card={card} count={mine?.count ?? 1} size="lg" reveal animated />
-          </CardFrame>
+          <TrackCard card={card} count={mine?.count ?? 1} size="lg" reveal animated />
         </div>
       </div>
       {mine && mine.duplicateGold > 0 && <DuplicateGain gold={mine.duplicateGold} />}
@@ -626,6 +618,55 @@ function RewardLine({ reward }: { reward: Amounts }) {
   );
 }
 
+/**
+ * Musique de victoire du gagnant (une de ses cartes, demande de Tim, 02/12/2026), jouée sur
+ * chaque téléphone de la salle à la fin de la partie, avec fondu d'entrée et bouton pour couper.
+ */
+function VictoryMusicPlayer({ music }: { music: VictoryMusic }) {
+  const [muted, setMuted] = useState(false);
+  const ref = useRef<HTMLAudioElement | null>(null);
+  useEffect(() => {
+    const el = new Audio(music.audioUrl);
+    ref.current = el;
+    el.volume = 0;
+    let vol = 0;
+    const fade = setInterval(() => {
+      vol = Math.min(0.6, vol + 0.05);
+      el.volume = vol;
+      if (vol >= 0.6) clearInterval(fade);
+    }, 120);
+    void el.play().catch(() => setMuted(true));
+    return () => {
+      clearInterval(fade);
+      el.pause();
+      ref.current = null;
+    };
+  }, [music.audioUrl]);
+  function toggle() {
+    const el = ref.current;
+    if (!el) return;
+    if (muted) {
+      el.volume = 0.6;
+      void el.play().catch(() => undefined);
+    } else el.pause();
+    setMuted(!muted);
+  }
+  return (
+    <div className="mc-slide-up mx-auto flex w-full max-w-md items-center gap-3 rounded-2xl border border-amber-300/50 bg-amber-300/10 px-4 py-3">
+      <TrophyIcon className="size-6 shrink-0 text-amber-300" />
+      <p className="min-w-0 flex-1 text-sm">
+        <span className="block text-muted">Musique de victoire de {music.nickname}</span>
+        <strong className="block truncate">
+          {music.title} · {music.artist}
+        </strong>
+      </p>
+      <button type="button" onClick={toggle} className="flex size-11 items-center justify-center rounded-full hover:bg-surface" aria-label={muted ? 'Écouter' : 'Couper la musique'}>
+        {muted ? <SpeakerOffIcon className="size-5" /> : <SpeakerIcon className="size-5" />}
+      </button>
+    </div>
+  );
+}
+
 function Results({ state, me, myId, onAgain }: { state: OnlineRoomState; me: OnlineMyState | null; myId: string | undefined; onAgain: () => void }) {
   const results = state.results ?? [];
   const mine = results.find((r) => r.userId === myId);
@@ -643,6 +684,7 @@ function Results({ state, me, myId, onAgain }: { state: OnlineRoomState; me: Onl
           {state.ranked ? '' : ' · partie en solo'}
         </p>
       </header>
+      {state.victoryMusic && <VictoryMusicPlayer music={state.victoryMusic} />}
       {state.ranked && (
         <Card className="flex flex-col gap-2">
           <h2 className="font-bold">Classement</h2>
@@ -683,9 +725,7 @@ function Results({ state, me, myId, onAgain }: { state: OnlineRoomState; me: Onl
           <h2 className="font-bold">Cartes gagnées</h2>
           <div className="gv-grid">
             {me.cards.map((c) => (
-              <CardFrame key={c.roundNumber} frameKey={myCardFrame(state, me)} size="sm">
-                <TrackCard card={c.card} count={c.count} size="sm" />
-              </CardFrame>
+              <TrackCard key={c.roundNumber} card={c.card} count={c.count} size="sm" />
             ))}
           </div>
         </section>

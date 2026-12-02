@@ -2,6 +2,7 @@ import { Link, NavLink } from 'react-router';
 import type { Account } from '../lib/account.js';
 import { useFriends } from '../lib/friends.js';
 import { Avatar } from './Avatar.js';
+import { NotificationBell } from './NotificationBell.js';
 
 interface Props {
   account: Account | null;
@@ -20,7 +21,7 @@ export function SiteHeader({ account, loading }: Props) {
   const pending = data ? data.incoming.length + data.invitations.length : 0;
   return (
     <nav aria-label="Navigation principale" className="flex min-h-10 items-center justify-between gap-3 text-sm">
-      <Link to="/" className="text-base font-semibold tracking-tight">
+      <Link to="/" className="shrink-0 text-base font-semibold tracking-tight">
         Goodvibes
       </Link>
       <div className="hidden items-center gap-1 md:flex">
@@ -37,15 +38,16 @@ export function SiteHeader({ account, loading }: Props) {
           En ligne
         </NavLink>
       </div>
-      <div className="flex min-w-0 items-center justify-end gap-2">
+      <div className="flex min-w-0 items-center justify-end gap-1 sm:gap-2">
         {loading ? null : account ? (
           <>
-            <Link to="/collection" className="flex min-h-9 items-center rounded-full px-3 text-muted hover:bg-surface hover:text-fg">
+            <NotificationBell />
+            <Link to="/collection" className="flex min-h-9 items-center rounded-full px-2 text-muted hover:bg-surface hover:text-fg sm:px-3">
               Collection
             </Link>
             <Link
               to="/amis"
-              className="relative flex min-h-9 items-center rounded-full px-3 text-muted hover:bg-surface hover:text-fg"
+              className="relative flex min-h-9 items-center rounded-full px-2 text-muted hover:bg-surface hover:text-fg sm:px-3"
             >
               Amis
               {pending > 0 && (
@@ -59,7 +61,7 @@ export function SiteHeader({ account, loading }: Props) {
             </Link>
             <Link
               to="/compte"
-              className="flex shrink-0 items-center gap-2 rounded-full border border-line py-1 pr-3 pl-1 whitespace-nowrap hover:bg-surface"
+              className="flex shrink-0 items-center gap-2 rounded-full border border-line p-1 whitespace-nowrap hover:bg-surface sm:pr-3"
             >
               <Avatar
                 nickname={account.nickname}
@@ -67,8 +69,8 @@ export function SiteHeader({ account, loading }: Props) {
                 composition={account.composition}
                 size={28}
               />
-              <span className="hidden sm:inline">Mon compte</span>
-              <span className="sm:hidden">Compte</span>
+              <span aria-hidden className="hidden sm:inline">Mon compte</span>
+              <span className="sr-only">Mon compte</span>
             </Link>
           </>
         ) : (

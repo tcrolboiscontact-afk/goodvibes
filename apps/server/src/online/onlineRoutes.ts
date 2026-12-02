@@ -157,6 +157,20 @@ export async function registerOnlineRoutes(app: FastifyInstance, deps: OnlineRou
     return reply.header('content-type', p.mime).header('cache-control', 'private, max-age=600').header('x-content-type-options', 'nosniff').send(p.data);
   });
 
+  app.get('/api/collection/victory-track', async (req) => {
+    const row = await requireUser(req);
+    return { victoryTrackId: (await deps.store.victoryTrack(row.user.id))?.trackId ?? null };
+  });
+
+  /** Musique de victoire (demande de Tim, 02/12/2026) : une carte possédée, ou null pour retirer. */
+  app.put('/api/collection/victory-track', async (req) => {
+    const row = await requireUser(req);
+    if (req.headers['x-csrf-token'] !== row.session.csrfToken) throw new DomainError('FORBIDDEN', 'Requête refusée (protection CSRF).');
+    const { trackId } = z.object({ trackId: z.string().min(1).max(40).nullable() }).strict().parse(req.body);
+    await deps.store.setVictoryTrack(row.user.id, trackId);
+    return { victoryTrackId: trackId };
+  });
+
   app.get('/api/collection', async (req) => {
     const row = await requireUser(req);
     return deps.store.overview(row.user.id);

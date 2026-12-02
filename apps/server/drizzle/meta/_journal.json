@@ -85,6 +85,20 @@
       "when": 1796209345194,
       "tag": "0011_online_cosmetics",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796214170016,
+      "tag": "0012_card_frames_removed",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796214170723,
+      "tag": "0013_victory_music",
+      "breakpoints": true
     }
   ]
 }

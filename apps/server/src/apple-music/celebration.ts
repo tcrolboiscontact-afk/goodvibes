@@ -22,13 +22,34 @@ export interface CelebrationTrack {
   title: string;
   artistName: string;
   previewUrl: string;
+  /** Musique de victoire choisie par le champion (pseudo), sinon absent. */
+  chosenBy?: string;
 }
 
+/** Musique de victoire d'un champion (compte), ou null. */
+export type VictoryTrackOf = (userId: string) => Promise<{ title: string; artist: string; previewUrl: string } | null>;
+
 /** Réservé au MDJ : son appareil est le seul à diffuser du son. */
-export async function registerCelebrationRoute(app: FastifyInstance, deps: HttpDeps, randomIndex: (n: number) => number) {
+export async function registerCelebrationRoute(
+  app: FastifyInstance,
+  deps: HttpDeps,
+  randomIndex: (n: number) => number,
+  champions?: (roomId: string) => Promise<Array<{ userId: string; nickname: string }>>,
+  victoryTrackOf?: VictoryTrackOf,
+) {
   app.get('/api/rooms/:code/celebration', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
     const { room, player } = await requirePlayer(deps, req);
     if (room.hostPlayerId !== player.id) throw new DomainError('FORBIDDEN', 'Réservé au MDJ.');
+    // Musique de victoire du champion (demande de Tim, 02/12/2026) : une de ses cartes du mode en ligne.
+    if (champions && victoryTrackOf) {
+      for (const c of await champions(room.id).catch(() => [])) {
+        const t = await victoryTrackOf(c.userId).catch(() => null);
+        if (t && /^https:\/\//.test(t.previewUrl)) {
+          const track: CelebrationTrack = { title: t.title, artistName: t.artist, previewUrl: t.previewUrl, chosenBy: c.nickname };
+          return { track };
+        }
+      }
+    }
     const start = randomIndex(CELEBRATION_TRACKS.length);
     // Deux essais au plus (quota Apple) : si rien n'est trouvé ou hors ligne, pas de musique.
     for (let k = 0; k < 2; k++) {

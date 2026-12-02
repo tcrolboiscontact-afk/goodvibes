@@ -1,3 +1,5 @@
+import { and, eq, ne } from 'drizzle-orm';
+import { players } from './db/schema.js';
 import cookie from '@fastify/cookie';
 import cors from '@fastify/cors';
 import { registerAccountRoutes } from './accounts/accountRoutes.js';
@@ -331,7 +333,21 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
     for (const t of onlineTimers) clearInterval(t);
   });
 
-  await registerCelebrationRoute(app, deps, overrides.randomInt ?? ((n) => randomInt(n)));
+  await registerCelebrationRoute(
+    app,
+    deps,
+    overrides.randomInt ?? ((n) => randomInt(n)),
+    // Champions de la partie entre amis liés à un compte (meilleur score, pas les exclus).
+    async (roomId) => {
+      const rows = await db
+        .select({ userId: players.userId, nickname: players.nickname, score: players.scoreTotal })
+        .from(players)
+        .where(and(eq(players.roomId, roomId), ne(players.status, 'EXCLUDED')));
+      const best = Math.max(...rows.map((r) => r.score));
+      return rows.filter((r) => r.score === best && r.userId).map((r) => ({ userId: r.userId!, nickname: r.nickname }));
+    },
+    (userId) => onlineStore.victoryTrack(userId),
+  );
   app.post('/api/rooms/:code/close', async (req) => {
     const { room, player } = await requirePlayer(deps, req);
     await retention.closeRoom(room.id, player.id);

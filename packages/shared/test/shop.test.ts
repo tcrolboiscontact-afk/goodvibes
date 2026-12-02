@@ -6,7 +6,6 @@ import {
   DAILY_GAME_CAP,
   EMOTE_KEYS,
   EMOTE_PRESETS,
-  CARD_FRAME_PRESETS,
   FRAME_PRESETS,
   GAME_REWARD,
   PODIUM_PRESETS,
@@ -33,7 +32,6 @@ const PRESETS: Record<string, readonly string[]> = {
   frame: FRAME_PRESETS,
   podium: PODIUM_PRESETS,
   emote: EMOTE_PRESETS,
-  cardFrame: CARD_FRAME_PRESETS,
 };
 
 describe('catalogue de la boutique', () => {
@@ -50,7 +48,7 @@ describe('catalogue de la boutique', () => {
       if (!('preset' in c)) continue;
       expect(PRESETS[c.kind], `${c.kind}:${c.key}`).toContain(c.preset);
       if (c.preset === 'image') expect(c.asset, c.key).toMatch(/^[a-z0-9_/-]+\.(webp|png|svg|avif)$/);
-      if (c.kind === 'cardFrame' || ['gradient', 'ring', 'spin', 'pulse', 'confetti', 'fireworks', 'balloons', 'broadcast', 'cards', 'signal'].includes(c.preset)) {
+      if (['gradient', 'ring', 'spin', 'pulse', 'confetti', 'fireworks', 'balloons', 'broadcast', 'cards', 'signal'].includes(c.preset)) {
         expect(c.colors?.length ?? 0, c.key).toBeGreaterThanOrEqual(2);
       }
     }

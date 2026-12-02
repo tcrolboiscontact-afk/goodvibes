@@ -15,6 +15,9 @@ import { call } from './account.js';
 export const onlineApi = {
   status: () => call<OnlineStatus>('GET', '/api/online/status'),
   collection: () => call<CollectionOverview>('GET', '/api/collection'),
+  victoryTrack: () => call<{ victoryTrackId: string | null }>('GET', '/api/collection/victory-track'),
+  setVictoryTrack: (trackId: string | null) =>
+    call<{ victoryTrackId: string | null }>('PUT', '/api/collection/victory-track', JSON.stringify({ trackId }), 'application/json'),
   collectionDetail: (key: string) => call<CollectionDetail>('GET', `/api/collection/${encodeURIComponent(key)}`),
   dismissInvitation: (id: string) => call<{ ok: true }>('POST', `/api/online/invitations/${id}/dismiss`),
 };

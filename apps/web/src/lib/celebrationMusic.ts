@@ -8,6 +8,8 @@ interface Track {
   title: string;
   artistName: string;
   previewUrl: string;
+  /** Musique de victoire choisie par le champion (pseudo). */
+  chosenBy?: string;
 }
 
 function fade(el: HTMLAudioElement, to: number, ms: number, done?: () => void): () => void {

@@ -19,7 +19,7 @@ import type { Tx } from './historyService.js';
  */
 
 /** online : podium en ligne ; card : doublon de carte ; collection : collection complétée. */
-export type WalletReason = 'game' | 'achievement' | 'purchase' | 'online' | 'card' | 'collection' | 'artist';
+export type WalletReason = 'game' | 'achievement' | 'purchase' | 'online' | 'card' | 'collection' | 'artist' | 'refund';
 
 const DAY_MS = 24 * 3600_000;
 
