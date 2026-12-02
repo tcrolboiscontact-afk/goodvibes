@@ -41,7 +41,7 @@ import { attachOnlineSocket } from './online/onlineSocket.js';
 import { registerOnlineRoutes } from './online/onlineRoutes.js';
 import { createOnlineStore, type OnlineStore } from './online/onlineStore.js';
 import { createPoolBuilder, poolNeedsBuild, seedDemoPool } from './online/poolBuilder.js';
-import { isOnlineTester } from './accounts/creators.js';
+import { isOnlineTester, onlineCooldownOverride } from './accounts/creators.js';
 import { ownedEmoteKeys } from './realtime/emotes.js';
 import { createPushService, type PushSender } from './push/pushService.js';
 import { registerPushRoutes } from './push/pushRoutes.js';
@@ -273,6 +273,7 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
     emitMe: (id, me) => emit.me(id, me),
     log: app.log,
     isTester: (userId) => isOnlineTester(db, userId),
+    cooldownOverride: (userId) => onlineCooldownOverride(db, userId),
     syncAchievements: (userId, gameId) => history.syncAchievements(db, userId, gameId),
     onInvite: ({ toUserId, fromNickname }) =>
       void push

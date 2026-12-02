@@ -78,6 +78,8 @@ interface Room {
   audioTokens: Map<number, string>;
   results: OnlineResult[] | null;
   busy: boolean;
+  /** Échecs d'avancement d'affilée (filet de sécurité). */
+  failures?: number;
 }
 
 export interface AudioGrant {
@@ -94,6 +96,8 @@ export interface OnlineEngineDeps {
   emitMe: (userId: string, state: OnlineMyState) => void;
   /** Le compte est-il le compte de test ? (statut et délai avant d'avoir une salle) */
   isTester?: (userId: string) => Promise<boolean>;
+  /** Délai propre à certains comptes de test (null : délai normal). */
+  cooldownOverride?: (userId: string) => Promise<number | null>;
   /** Invitation envoyée : notification (push) du destinataire. */
   onInvite?: (invite: { toUserId: string; fromNickname: string }) => void;
   log?: { error: (obj: unknown, msg?: string) => void };
@@ -192,6 +196,8 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
   }
 
   async function cooldownFor(userId: string): Promise<number> {
+    const override = await deps.cooldownOverride?.(userId);
+    if (override) return override;
     return (await deps.isTester?.(userId)) ? ONLINE_RULES.testerCooldownMs : ONLINE_RULES.cooldownMs;
   }
 
@@ -239,6 +245,7 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
     let room = [...rooms.values()].find(
       (r) =>
         r.phase === 'lobby' &&
+        !r.busy &&
         active(r).length < ONLINE_RULES.maxPlayers &&
         !!r.phaseEndsAt &&
         r.phaseEndsAt.getTime() - t > ONLINE_RULES.lobbyClosingMs,
@@ -309,7 +316,7 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
     if (!inv || inv.toUserId !== user.userId) throw new DomainError('NOT_FOUND', 'Invitation expirée.');
     await checkCanPlay(user);
     const r = rooms.get(inv.roomId);
-    if (!r || r.phase !== 'lobby') {
+    if (!r || r.phase !== 'lobby' || r.busy) {
       invites.delete(inviteId);
       throw new DomainError('INVALID_STATE', 'La partie a déjà commencé.');
     }
@@ -494,6 +501,15 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
     if (rooms.has(r.id)) broadcast(r);
   }
 
+  /** Salle qui n'arrive pas à avancer : les joueurs sont libérés et prévenus (partie non comptée si pas commencée). */
+  function abandon(r: Room): void {
+    const ids = [...r.players.values()].filter((p) => !p.left).map((p) => p.userId);
+    for (const id of ids) if (userRoom.get(id) === r.id) userRoom.delete(id);
+    for (const [id, i] of invites) if (i.roomId === r.id) invites.delete(id);
+    rooms.delete(r.id);
+    deps.emitState(ids, { ...publicState(r), phase: 'finished', phaseEndsAt: null, results: [] });
+  }
+
   /** Fait avancer les parties dont l'échéance est passée (appelé ~4 fois par seconde). */
   async function tick(): Promise<void> {
     const t = now().getTime();
@@ -502,8 +518,12 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
       r.busy = true;
       try {
         await advance(r);
+        r.failures = 0;
       } catch (err) {
-        deps.log?.error({ err }, 'online tick failed');
+        deps.log?.error({ err, phase: r.phase }, 'online tick failed');
+        // Filet de sécurité : une salle ne reste jamais bloquée (compte à rebours à 0 sans départ).
+        r.failures = (r.failures ?? 0) + 1;
+        if (r.failures >= 3) abandon(r);
       } finally {
         r.busy = false;
       }

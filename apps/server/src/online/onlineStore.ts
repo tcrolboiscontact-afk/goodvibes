@@ -15,7 +15,7 @@ import {
   type CollectionSummary,
   type RandomInt,
 } from '@musicover/shared';
-import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, inArray, isNotNull, sql } from 'drizzle-orm';
 import { credit } from '../accounts/wallet.js';
 import { onlineParticipations, onlineTracks, userCards, walletTransactions, type OnlineTrackRow } from '../db/schema.js';
 import type { Db } from '../db/types.js';
@@ -23,6 +23,8 @@ import { buildCollections, toCardView, toOwnedCard, type Collection } from './co
 
 /** Durée de vie du cache du catalogue (tirage, collections). */
 const POOL_CACHE_MS = 10 * 60_000;
+const NO_SOURCES: string[] = [];
+const EPOCH = new Date(0);
 
 export interface OnlineStoreOptions {
   now?: () => Date;
@@ -52,20 +54,51 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
   const now = opts.now ?? (() => new Date());
   let cache: PoolCache | null = null;
 
+  /** Chargement en cours : les appels simultanés le partagent (jamais deux copies du catalogue). */
+  let loading: Promise<PoolCache> | null = null;
+
   async function pool(): Promise<PoolCache> {
     if (cache && Date.now() - cache.at < POOL_CACHE_MS) return cache;
+    // Catalogue périmé mais présent : servi tout de suite, rechargé en arrière-plan.
+    if (cache) {
+      void load().catch(() => undefined);
+      return cache;
+    }
+    return load();
+  }
+
+  function load(): Promise<PoolCache> {
+    loading ??= loadPool().finally(() => {
+      loading = null;
+    });
+    return loading;
+  }
+
+  async function loadPool(): Promise<PoolCache> {
     const where = opts.requirePreview
       ? and(eq(onlineTracks.enabled, true), isNotNull(onlineTracks.previewUrl))
       : eq(onlineTracks.enabled, true);
-    const tracks = await db.select().from(onlineTracks).where(where);
+    // Colonnes utiles seulement (le catalogue compte des dizaines de milliers de morceaux et le
+    // serveur gratuit n'a que 512 Mo) : pas de `sources` ni de dates.
+    const { sources: _s, createdAt: _c, updatedAt: _u, ...columns } = getTableColumns(onlineTracks);
+    const rows = await db.select(columns).from(onlineTracks).where(where);
+    const tracks: OnlineTrackRow[] = rows.map((r) => ({ ...r, sources: NO_SOURCES, createdAt: EPOCH, updatedAt: EPOCH }));
     const byRarity = new Map<CardRarity, OnlineTrackRow[]>();
     for (const t of tracks) {
       const r = isCardRarity(t.rarity) ? t.rarity : 'faceb';
-      byRarity.set(r, [...(byRarity.get(r) ?? []), t]);
+      let list = byRarity.get(r);
+      if (!list) byRarity.set(r, (list = []));
+      list.push(t);
     }
     const collections = buildCollections(tracks);
     const byTrack = new Map<string, Collection[]>();
-    for (const c of collections) for (const id of c.trackIds) byTrack.set(id, [...(byTrack.get(id) ?? []), c]);
+    for (const c of collections) {
+      for (const id of c.trackIds) {
+        let list = byTrack.get(id);
+        if (!list) byTrack.set(id, (list = []));
+        list.push(c);
+      }
+    }
     cache = { at: Date.now(), tracks, byRarity, collections, byTrack, byKey: new Map(collections.map((c) => [c.key, c])), byId: new Map(tracks.map((t) => [t.id, t])) };
     return cache;
   }
@@ -74,8 +107,14 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
     cache = null;
   }
 
+  /** Taille du catalogue jouable : simple comptage tant que le catalogue n'est pas chargé en mémoire. */
   async function poolSize(): Promise<number> {
-    return (await pool()).tracks.length;
+    if (cache) return cache.tracks.length;
+    const where = opts.requirePreview
+      ? and(eq(onlineTracks.enabled, true), isNotNull(onlineTracks.previewUrl))
+      : eq(onlineTracks.enabled, true);
+    const [row] = await db.select({ n: sql<number>`count(*)` }).from(onlineTracks).where(where);
+    return Number(row?.n ?? 0);
   }
 
   /**

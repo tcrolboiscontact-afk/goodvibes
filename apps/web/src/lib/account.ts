@@ -76,13 +76,45 @@ export const accountApi = {
     }),
 };
 
+const GOOGLE_HINT_KEY = 'musicover.googleEnabled';
+
+function readGoogleHint(): boolean {
+  try {
+    return localStorage.getItem(GOOGLE_HINT_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Configuration de connexion, avec 3 essais (serveur gratuit endormi ou en redémarrage). En cas
+ * d'échec, la dernière valeur connue est gardée au lieu de masquer le bouton Google.
+ */
+async function loadAuthConfig(): Promise<{ google: boolean }> {
+  for (let i = 0; i < 3; i++) {
+    try {
+      const cfg = await accountApi.config();
+      try {
+        localStorage.setItem(GOOGLE_HINT_KEY, cfg.google ? '1' : '0');
+      } catch {
+        // stockage indisponible (navigation privée) : sans conséquence
+      }
+      return cfg;
+    } catch {
+      await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
+    }
+  }
+  return { google: readGoogleHint() };
+}
+
 /** Compte connecté (null = invité) et disponibilité de la connexion Google. */
 export function useAccount() {
   const [account, setAccount] = useState<Account | null>(null);
-  const [googleEnabled, setGoogleEnabled] = useState(false);
+  // Dernière valeur connue : le bouton Google ne disparaît pas si le serveur se réveille ou redémarre.
+  const [googleEnabled, setGoogleEnabled] = useState(() => readGoogleHint());
   const [loading, setLoading] = useState(true);
   const refresh = useCallback(async () => {
-    const [cfg, me] = await Promise.all([accountApi.config().catch(() => ({ google: false })), accountApi.me().catch(() => null)]);
+    const [cfg, me] = await Promise.all([loadAuthConfig(), accountApi.me().catch(() => null)]);
     setGoogleEnabled(cfg.google);
     setAccount(me);
     setLoading(false);

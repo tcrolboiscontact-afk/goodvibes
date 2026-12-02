@@ -486,6 +486,49 @@ describe('mode en ligne : retours du 02/12 (titre seul, artiste, testeur, tirage
     expect(currentTrack(b.userId).me.peek).toBeNull();
   });
 
+  it('code 7E4K-NRGJ : une minute entre deux parties, sans l’œil', async () => {
+    await seed();
+    const a = await makeUser(1);
+    await db.update(users).set({ friendCode: '7E4KNRGJ' }).where(eq(users.id, a.userId));
+    await built.online.engine.search(a);
+    await tick(30_000);
+    expect(currentTrack(a.userId).me.peek).toBeNull();
+    await built.online.engine.leave(a.userId);
+    clock = new Date(clock.getTime() + 20_000);
+    await expect(built.online.engine.search(a)).rejects.toMatchObject({ code: 'ONLINE_COOLDOWN' });
+    clock = new Date(clock.getTime() + 41_000);
+    await expect(built.online.engine.search(a)).resolves.toBeUndefined();
+    const status = await app.inject({ method: 'GET', url: '/api/online/status', cookies: { mc_session: a.session } });
+    expect(status.json()).toMatchObject({ cooldownMs: 60_000 });
+  });
+
+  it('départ impossible (erreur serveur) : la salle ne reste pas bloquée à 0', async () => {
+    await seed();
+    const [a, b] = await Promise.all([makeUser(1), makeUser(2)]);
+    await built.online.engine.search(a);
+    await built.online.engine.search(b);
+    const spy = vi.spyOn(built.online.store, 'drawTracks').mockRejectedValue(new Error('base indisponible'));
+    await tick(30_000);
+    await tick(250);
+    expect(stateOf(a.userId)!.state.phase).toBe('lobby');
+    await tick(250);
+    // Salle fermée (les joueurs reçoivent l'état « terminé ») au lieu de rester bloquée.
+    expect(stateOf(a.userId)).toBeNull();
+    expect(stateOf(b.userId)).toBeNull();
+    spy.mockRestore();
+    // Rien n'a été compté : les joueurs peuvent relancer tout de suite.
+    await expect(built.online.engine.search(a)).resolves.toBeUndefined();
+  });
+
+  it('catalogue chargé une seule fois même avec des appels simultanés', async () => {
+    await seed();
+    const { createOnlineStore } = await import('../src/online/onlineStore.js');
+    const store = createOnlineStore(db, { randomInt: (n) => Math.floor(Math.random() * n), requirePreview: true });
+    const sizes = await Promise.all([store.poolSize(), store.poolSize(), store.drawTracks(8), store.poolSize()]);
+    expect(sizes[0]).toBe(sizes[1]);
+    expect(sizes[2]).toHaveLength(8);
+  });
+
   it('tirage : au moins un Tube ou plus et deux Single/Hit, sans doublon', async () => {
     const rarities = ['faceb', 'faceb', 'faceb', 'faceb', 'single', 'single', 'hit', 'hit', 'tube', 'classique', 'legende', 'faceb'];
     await db.insert(onlineTracks).values(
@@ -539,6 +582,10 @@ describe('mode en ligne : invitations d’amis', () => {
     expect(built.online.engine.invitationsFor(b.userId)).toHaveLength(0);
     await new Promise((r) => setTimeout(r, 20));
     expect(pushed.map((p) => p.payload.url)).toContain('/en-ligne');
+    // À l'échéance, la partie démarre pour les deux (bug signalé par Tim le 02/12).
+    await tick(30_000);
+    expect(stateOf(a.userId)!.state.phase).toBe('intro');
+    expect(stateOf(b.userId)!.state.phase).toBe('intro');
   });
 
   it('rejoindre respecte la limite d’une heure et l’expiration', async () => {

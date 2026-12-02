@@ -168,7 +168,7 @@ function OnlineLobby({
         <Card className="flex w-full flex-col items-center gap-1">
           <p className="text-sm text-muted">Prochaine partie dans</p>
           <p className="text-3xl font-black tabular-nums">{formatClock(wait)}</p>
-          <p className="text-sm text-muted">{hourly ? 'Une partie en ligne par heure.' : 'Compte de test : 30 s entre deux parties.'}</p>
+          <p className="text-sm text-muted">{hourly ? 'Une partie en ligne par heure.' : `Compte de test : ${(status?.cooldownMs ?? 0) >= 60_000 ? `${Math.round((status?.cooldownMs ?? 0) / 60_000)} min` : `${Math.round((status?.cooldownMs ?? 0) / 1000)} s`} entre deux parties.`}</p>
         </Card>
       ) : (
         <Button type="button" onClick={onSearch} busy={connecting} disabled={!status?.poolReady} className="max-w-xs text-lg">

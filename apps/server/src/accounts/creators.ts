@@ -52,3 +52,17 @@ export async function isOnlineTester(db: Db, userId: string): Promise<boolean> {
   const [u] = await db.select({ code: users.friendCode }).from(users).where(eq(users.id, userId)).limit(1);
   return !!u && ONLINE_TESTER_FRIEND_CODES.has(u.code);
 }
+
+/**
+ * Délai court entre deux parties en ligne pour certains comptes de test (code ami → délai).
+ * 7E09-5153 : 30 s (et l'œil, ci-dessus). 7E4K-NRGJ : 1 min, sans l'œil (demande de Tim, 02/12/2026).
+ */
+export const ONLINE_COOLDOWN_OVERRIDES: ReadonlyMap<string, number> = new Map([
+  ['7E095153', 30_000],
+  ['7E4KNRGJ', 60_000],
+]);
+
+export async function onlineCooldownOverride(db: Db, userId: string): Promise<number | null> {
+  const [u] = await db.select({ code: users.friendCode }).from(users).where(eq(users.id, userId)).limit(1);
+  return (u && ONLINE_COOLDOWN_OVERRIDES.get(u.code)) ?? null;
+}
