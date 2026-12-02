@@ -658,6 +658,8 @@ export const userLounges = pgTable('user_lounges', {
   decor: varchar('decor', { length: 40 }).notNull().default('club'),
   cards: jsonb('cards').$type<Array<{ slot: string; trackId: string }>>().notNull().default([]),
   ambientTrackId: varchar('ambient_track_id', { length: 40 }),
+  /** Meubles posés (étape 4) : { left, right, sign } → clé de meuble. */
+  furniture: jsonb('furniture').$type<Partial<Record<'left' | 'right' | 'sign', string | null>>>().notNull().default({}),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 

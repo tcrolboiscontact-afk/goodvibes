@@ -1,0 +1,1 @@
+ALTER TABLE "user_lounges" ADD COLUMN "furniture" jsonb DEFAULT '{}'::jsonb NOT NULL;

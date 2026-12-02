@@ -5,8 +5,8 @@ musical, où il expose ses cartes du mode en ligne. Ses amis la visitent depuis 
 peuvent laisser un « j'aime ». Ordre de réalisation : 1) Ma salle, 2) avatar, 3) coffres,
 4) meubles et contenu VIP.
 
-Sommaire : 1. Choix techniques · 2. Ma salle · 3. Avatar · 4. Coffres · 5. Ajouter un habit ·
-6. Ajouter un décor · 7. Valeurs par défaut.
+Sommaire : 1. Choix techniques · 2. Ma salle · 3. Avatar · 4. Coffres · 5. Meubles et contenu
+VIP · 6. Ajouter un habit · 7. Ajouter un décor · 8. Ajouter un meuble · 9. Valeurs par défaut.
 
 ## 1. Choix techniques et budget de fluidité
 
@@ -22,8 +22,8 @@ incliné), d'ombres et de dégradés.
 | --- | --- | --- |
 | Poids de la page Ma salle (chargée seulement à l'ouverture) | 30 Ko compressés au plus | **9,5 Ko** (JS 6,4 Ko + CSS 3,1 Ko) |
 | Images à télécharger pour un décor | aucune (CSS) ; image facultative de Tim : WebP 120 Ko max | 0 |
-| Animations continues par scène | 15 au plus, `transform` et `opacity` seulement | 11 |
-| Éléments dans la scène | 150 au plus | 34 |
+| Animations continues par scène | 15 au plus, `transform` et `opacity` seulement | 11 (7 dans le Salon VIP meublé) |
+| Éléments dans la scène | 150 au plus | 34 (66 avec 2 meubles et une enseigne) |
 | Fluidité sur téléphone lent (Pixel 5 simulé, processeur ralenti 6 fois) | 60 images/s, aucune image de plus de 50 ms | **60 images/s**, pire image 17 ms |
 | Temps d'affichage de la salle (même téléphone ralenti) | moins de 1 s | 0,42 s |
 
@@ -38,6 +38,9 @@ Garde-fous dans le code (`apps/web/src/components/lounge/LoungeScene.tsx`, `apps
   pochettes seraient trop petites) ; elle s'ouvre centrée ;
 - le son d'ambiance ne démarre qu'au toucher (règle des navigateurs), en boucle à 40 % du
   volume, et se coupe quand on quitte la page ou l'onglet.
+
+Étape 4 (Salon VIP, piano, jukebox et néon, même téléphone ralenti) : **60 images/s**, pire
+image 17 ms, salle affichée en 0,49 s ; page Ma salle 9,5 Ko compressés (JS 5,8 + CSS 3,9).
 
 Mesure refaite à chaque étape (script Playwright : profil Pixel 5, ralentissement 6x, images
 par seconde sur 5 s, temps du fil principal, nombre d'animations actives).
@@ -120,7 +123,28 @@ Valeurs dans `packages/shared/src/chests/index.ts` (`CHEST_RULES`), une ligne pa
 Données (migration 0018) : `user_chests` (source, partie, date, ouverture, contenu). Routes :
 `GET /api/account/chests`, `POST /api/account/chests/:id/open`.
 
-## 5. Ajouter un habit (ou toute pièce d'avatar)
+## 5. Meubles et contenu VIP (étape 4, 02/12/2026)
+
+- **3 places par salle**, dans tous les décors : **au sol à gauche**, **au sol à droite** (de
+  part et d'autre de l'avatar) et **l'enseigne au mur** (un néon qui remplace celle du décor).
+  Bouton « Meubles » dans Ma salle : poser ce qu'on a, acheter le reste d'un geste.
+- **Meubles** : Plante verte (offerte), Platines vinyles, Guitare électrique (Rare), Synthétiseur,
+  Jukebox (Épique), Ampli vintage (coffres seulement). **Enseignes** : Néon cœur (Commun), Néon
+  note, Néon éclair (Rare), Néon ON AIR (Épique). Prix au barème habituel ; aussi dans les coffres.
+- **Exclusivités VIP** : décor **Salon VIP** (velours, lustre, scène et cordon doré), **Piano à
+  queue doré**, **Jukebox diamant**, **Néon diamant VIP**, et pour l'avatar **Costume diamant**,
+  **Combinaison glacier**, **Couronne diamant**, **Chaîne diamant**. Plus les **2 cadres de
+  cartes VIP** (étape 1). Comme le reste, elles disparaissent de l'affichage quand le statut
+  expire et reviennent s'il est renouvelé.
+- **Revérifié à la lecture** : meuble possédé et à la bonne place, sinon la place reste vide. Le
+  même meuble ne peut pas être posé des deux côtés.
+- **Légèreté** : chaque meuble est un petit dessin SVG (moins de 1 Ko) ; seuls le jukebox
+  (lumières) et l'enseigne (grésillement) s'animent, en opacité.
+
+Données (migration 0019) : `user_lounges.furniture` (`{ left, right, sign }`). La route
+`PUT /api/lounge` accepte `furniture: { left?, right?, sign? }` (null pour vider).
+
+## 6. Ajouter un habit (ou toute pièce d'avatar)
 
 ### Même dessin, autres couleurs (une ligne, aucun code)
 
@@ -150,7 +174,7 @@ aussi légère.
 Les tests vérifient chaque pièce : clé unique, dessin connu, couleurs valides, SVG sans script ni
 lien, moins de 6 Ko.
 
-## 6. Ajouter un décor
+## 7. Ajouter un décor
 
 ### Même dessin, autres couleurs (une ligne, aucun code)
 
@@ -185,7 +209,37 @@ cadres. Le sol commence à 74 % de la hauteur. Dépose-la dans
 Les tests (`pnpm test`) vérifient chaque décor : 4 couleurs, emplacements dans le mur, mêmes
 identifiants partout, emplacements VIP g et h.
 
-## 7. Valeurs par défaut (PROPOSITION, à valider par Tim)
+## 8. Ajouter un meuble ou une enseigne
+
+### Même dessin, autres couleurs (une ligne, aucun code)
+
+Dans `packages/shared/src/lounge/furniture.ts`, liste `FURNITURE` :
+
+```ts
+floor({ key: 'jukebox_rose', label: 'Jukebox rose', rarity: 'epic', preset: 'jukebox', colors: ['#9d174d', '#f9a8d4'], description: 'Le jukebox en rose bonbon' }),
+sign({ key: 'neon_live', label: 'Néon LIVE', rarity: 'rare', preset: 'text', text: 'LIVE', colors: ['#22c55e', '#ffffff'], description: 'En direct' }),
+```
+
+- `floor(...)` : meuble au sol (places gauche et droite) ; `sign(...)` : enseigne au mur.
+- `preset` : le dessin. Au sol : `plant`, `turntables`, `guitar`, `synth`, `jukebox`, `amp`,
+  `piano`. Enseignes : `heart`, `note`, `bolt`, `diamond`, `text` (avec `text: 'MOT'`, 12
+  caractères au plus).
+- `colors` : 2 couleurs, **principale puis accent** (pour un néon : couleur du tube, puis cœur
+  lumineux).
+- `starter: true` offert à tous, `vip: true` (+ `forSale: false`) exclusivité VIP, `chest: true`
+  seulement dans les coffres. **Ne jamais changer une clé une fois en ligne.**
+
+### Nouveau dessin
+
+Une fonction SVG de plus dans `apps/web/src/components/lounge/Furniture.tsx` (cadre de 160 de
+haut, largeur au choix dans `FLOOR_WIDTH`), puis le nom dans `FURNITURE_PRESETS`. Si tu
+dessines toi-même un meuble, exporte-le **en SVG simple** (formes pleines, sans image ni texte),
+160 px de haut, posé sur le bas du cadre : je l'intègre.
+
+Les tests vérifient chaque meuble : dessin connu pour sa place, 2 couleurs valides, texte pour
+une enseigne `text`.
+
+## 9. Valeurs par défaut (PROPOSITION, à valider par Tim)
 
 - Disquaire : rareté Rare, **400 Disques dorés** (barème habituel).
 - 6 emplacements de cartes pour tous, **+2 pour les VIP**.
@@ -194,3 +248,5 @@ identifiants partout, emplacements VIP g et h.
 - Avatar : 6 teintes, 3 visages, 4 coiffures, 2 tenues offerts ; le reste au barème habituel
   (question 42).
 - Coffres : gagnant d'une partie à plusieurs, 2 % en solo, contenu ci-dessus (question 43).
+- Meubles : Plante offerte, le reste au barème habituel ; 3 places (2 au sol, 1 enseigne) ;
+  contenu VIP ci-dessus (question 44).

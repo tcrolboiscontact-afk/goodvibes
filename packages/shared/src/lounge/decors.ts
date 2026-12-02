@@ -9,7 +9,7 @@ import type { VisualBase } from '../shop/catalog.js';
  * Un même rendu avec d'autres couleurs donne un nouveau décor, sans code.
  */
 
-export const DECOR_PRESETS = ['club', 'vinyl_shop'] as const;
+export const DECOR_PRESETS = ['club', 'vinyl_shop', 'vip_lounge'] as const;
 export type DecorPreset = (typeof DECOR_PRESETS)[number];
 
 /**
@@ -67,6 +67,18 @@ export const DECOR_LAYOUTS: Record<DecorPreset, DecorLayout> = {
       { id: 'h', x: 58, y: 47, w: 7, style: 'cover', vip: true },
     ],
   },
+  vip_lounge: {
+    slots: [
+      { id: 'a', x: 18, y: 27, w: 10, style: 'frame' },
+      { id: 'b', x: 31, y: 41, w: 8, style: 'frame' },
+      { id: 'c', x: 18, y: 54, w: 8, style: 'frame' },
+      { id: 'd', x: 82, y: 27, w: 10, style: 'frame' },
+      { id: 'e', x: 69, y: 41, w: 8, style: 'frame' },
+      { id: 'f', x: 82, y: 54, w: 8, style: 'frame' },
+      { id: 'g', x: 33, y: 17, w: 7, style: 'frame', vip: true },
+      { id: 'h', x: 67, y: 17, w: 7, style: 'frame', vip: true },
+    ],
+  },
 };
 
 export interface DecorCosmetic extends VisualBase {
@@ -88,6 +100,8 @@ export const DECORS: readonly DecorCosmetic[] = [
   decor({ key: 'club', label: 'Boîte de nuit', rarity: 'common', preset: 'club', colors: ['#120a24', '#d946ef', '#22d3ee', '#1e1036'], description: 'Boule à facettes, cabine de DJ et piste lumineuse', starter: true }),
   decor({ key: 'vinyl_shop', label: 'Disquaire', rarity: 'rare', preset: 'vinyl_shop', colors: ['#2a1a12', '#f59e0b', '#ef4444', '#5b3a24'], description: 'Bacs de vinyles, comptoir en bois et enseigne néon' }),
   // Seulement dans les coffres (étape 3, 02/12/2026).
+  // Exclusivité VIP (étape 4) : salon privé, velours et or.
+  decor({ key: 'vip_lounge', label: 'Salon VIP', rarity: 'mythic', preset: 'vip_lounge', colors: ['#2a0a18', '#fbbf24', '#67e8f9', '#4a0e22'], description: 'Velours, lustre et cordon doré, réservé aux VIP', vip: true, forSale: false }),
   decor({ key: 'club_sunset', label: 'Club coucher de soleil', rarity: 'epic', preset: 'club', colors: ['#2a0b1e', '#fb923c', '#f472b6', '#3b0f2a'], description: 'La boîte de nuit aux couleurs du soleil couchant, trouvée dans un coffre', chest: true }),
 ];
 

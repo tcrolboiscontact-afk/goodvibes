@@ -11,6 +11,7 @@ import { BANNERS, FRAMES, PODIUMS, SHOP_EMOTES, type VisualCosmetic } from './ca
 import { RARITY_PRICE } from './economy.js';
 import { DECORS, type DecorCosmetic } from '../lounge/decors.js';
 import { AVATAR_ITEMS, type AvatarCosmetic } from '../avatar/catalog.js';
+import { FURNITURE, type FurnitureCosmetic } from '../lounge/furniture.js';
 import { COSMETIC_KINDS, RARITIES, type CosmeticKind, type Currency, type Price, type Rarity } from './types.js';
 
 export * from './types.js';
@@ -22,7 +23,7 @@ export * from './economy.js';
  * le client l'affiche, le serveur le revalide à chaque achat ou équipement.
  */
 
-export type AnyCosmetic = TitleCosmetic | NameEffectCosmetic | VisualCosmetic | DecorCosmetic | AvatarCosmetic;
+export type AnyCosmetic = TitleCosmetic | NameEffectCosmetic | VisualCosmetic | DecorCosmetic | AvatarCosmetic | FurnitureCosmetic;
 
 /** Tous les cosmétiques d'une catégorie, du moins rare au plus rare (ordre stable du catalogue sinon). */
 export function cosmeticsOf(kind: CosmeticKind): readonly AnyCosmetic[] {
@@ -41,7 +42,9 @@ export function cosmeticsOf(kind: CosmeticKind): readonly AnyCosmetic[] {
                 ? DECORS
                 : kind === 'avatar'
                   ? AVATAR_ITEMS
-                  : SHOP_EMOTES;
+                  : kind === 'furniture'
+                    ? FURNITURE
+                    : SHOP_EMOTES;
   return [...list].sort((a, b) => RARITIES.indexOf(a.rarity) - RARITIES.indexOf(b.rarity));
 }
 

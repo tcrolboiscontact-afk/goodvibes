@@ -2,12 +2,19 @@ import {
   CARD_RARITY_DEFS,
   CURRENCY_LABEL,
   DECORS,
+  FURNITURE,
+  FURNITURE_SPOTS,
+  FURNITURE_SPOT_LABEL,
   RARITY_LABEL,
+  fitsSpot,
   cardRarityRank,
   formatAmount,
   priceOf,
   type CardView,
   type DecorCosmetic,
+  type FurnitureCosmetic,
+  type FurnitureSpot,
+  type LoungeFurniture,
   type LoungeView,
   type OwnedCard,
   type WallSlot,
@@ -16,6 +23,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Link, useParams } from 'react-router';
 import '../lounge.css';
 import { Amount } from '../components/cosmetics/Currency.js';
+import { FurnitureThumb } from '../components/lounge/Furniture.js';
 import { LoungeScene } from '../components/lounge/LoungeScene.js';
 import { TrackCard } from '../components/online/TrackCard.js';
 import { StyledName, TitleTag } from '../components/PlayerName.js';
@@ -40,7 +48,7 @@ export function MyLoungePage() {
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [slot, setSlot] = useState<{ slot: WallSlot; card: CardView | null } | null>(null);
-  const [picker, setPicker] = useState<'decor' | 'ambient' | null>(null);
+  const [picker, setPicker] = useState<'decor' | 'ambient' | 'furniture' | null>(null);
   const [cards, setCards] = useState<OwnedCard[] | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -106,6 +114,7 @@ export function MyLoungePage() {
             <LoungeScene
               decor={view.decor}
               cards={view.cards}
+              furniture={view.furniture}
               vip={view.vip}
               editing={editing}
               onSlot={(s, card) => (editing || !card ? (setEditing(true), setSlot({ slot: s, card })) : setSlot({ slot: s, card }))}
@@ -126,6 +135,9 @@ export function MyLoungePage() {
             </button>
             <button type="button" onClick={() => setPicker('decor')} className="min-h-11 rounded-full border border-line px-5 text-sm font-medium hover:bg-surface">
               Changer de décor
+            </button>
+            <button type="button" onClick={() => setPicker('furniture')} className="min-h-11 rounded-full border border-line px-5 text-sm font-medium hover:bg-surface">
+              Meubles
             </button>
             <button type="button" onClick={() => setPicker('ambient')} className="min-h-11 rounded-full border border-line px-5 text-sm font-medium hover:bg-surface">
               Son d’ambiance
@@ -166,6 +178,11 @@ export function MyLoungePage() {
               void save({ decor: key });
             }}
           />
+        </Sheet>
+      )}
+      {view && picker === 'furniture' && (
+        <Sheet title="Meubles et enseigne" onClose={() => setPicker(null)}>
+          <FurniturePicker furniture={view.furniture} saving={busy} onPlace={(spot, key) => void save({ furniture: { [spot]: key } })} />
         </Sheet>
       )}
       {view && picker === 'ambient' && (
@@ -229,7 +246,7 @@ export function FriendLoungePage() {
         <>
           <LoungeHeader view={view} />
           <SceneBox>
-            <LoungeScene decor={view.decor} cards={view.cards} vip={view.vip} onSlot={(_, card) => card && setOpen(card)}>
+            <LoungeScene decor={view.decor} cards={view.cards} furniture={view.furniture} vip={view.vip} onSlot={(_, card) => card && setOpen(card)}>
               <span className="lg-avatar">
                 <img src={view.avatarUrl} alt={`Avatar de ${view.nickname}`} draggable={false} />
               </span>
@@ -530,6 +547,108 @@ function DecorPicker({ current, onInstall }: { current: string; onInstall: (key:
                   <span className="shrink-0 text-xs text-muted">{d.vip ? 'Réservé aux VIP' : 'À trouver dans les coffres'}</span>
                 )}
               </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/** Meubles (étape 4) : une place à la fois, poser ce qu'on a, acheter le reste. */
+function FurniturePicker({ furniture, onPlace, saving }: { furniture: LoungeFurniture; onPlace: (spot: FurnitureSpot, key: string | null) => void; saving: boolean }) {
+  const shop = useShop();
+  const [spot, setSpot] = useState<FurnitureSpot>('left');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  if (!shop.state) return <Notice>{shop.error ?? 'Chargement…'}</Notice>;
+  const state = shop.state;
+  const owned = new Set(state.owned);
+  const other = spot === 'left' ? furniture.right : spot === 'right' ? furniture.left : null;
+  async function buy(f: FurnitureCosmetic) {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const res = await shopApi.purchase('furniture', f.key);
+      shop.setState({ ...state, wallet: res.wallet, owned: res.owned });
+      haptic([12, 40, 12]);
+      onPlace(spot, f.key);
+    } catch (err) {
+      setMessage(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const items = FURNITURE.filter((f) => fitsSpot(f, spot) && (!f.hidden || owned.has(`furniture:${f.key}`)));
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto px-1" role="tablist" aria-label="Place du meuble">
+        {FURNITURE_SPOTS.map((s) => (
+          <button
+            key={s}
+            type="button"
+            role="tab"
+            aria-selected={spot === s}
+            onClick={() => setSpot(s)}
+            className={`min-h-10 shrink-0 rounded-full px-4 text-sm font-medium ${spot === s ? 'bg-fg text-bg' : 'border border-line text-muted hover:text-fg'}`}
+          >
+            {FURNITURE_SPOT_LABEL[s]}
+          </button>
+        ))}
+      </div>
+      <p className="flex gap-3 text-sm font-semibold">
+        <Amount price={{ currency: 'gold', amount: state.wallet.gold }} size={16} />
+        <Amount price={{ currency: 'diamond', amount: state.wallet.diamond }} size={16} />
+      </p>
+      {message && <Notice tone="error">{message}</Notice>}
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <li>
+          <button
+            type="button"
+            disabled={saving || !furniture[spot]}
+            onClick={() => onPlace(spot, null)}
+            className={`flex h-full min-h-32 w-full items-center justify-center rounded-xl border-2 text-sm text-muted ${furniture[spot] ? 'border-line' : 'border-accent'}`}
+          >
+            {spot === 'sign' ? 'Enseigne du décor' : 'Rien'}
+          </button>
+        </li>
+        {items.map((f) => {
+          const has = owned.has(`furniture:${f.key}`);
+          const price = priceOf(f);
+          const missing = price ? Math.max(0, price.amount - state.wallet[price.currency]) : 0;
+          const placed = furniture[spot] === f.key;
+          const elsewhere = other === f.key;
+          return (
+            <li key={f.key} className={`flex flex-col items-center gap-1 rounded-xl border-2 p-2 ${placed ? 'border-accent ring-2 ring-accent' : 'border-line'}`}>
+              <span className="flex h-20 w-full items-center justify-center rounded-lg bg-[#160b26] p-1">
+                <FurnitureThumb item={f} className="h-full w-auto max-w-full" />
+              </span>
+              <span className="w-full truncate text-center text-xs font-semibold">{f.label}</span>
+              <span className="text-[11px] text-muted">{RARITY_LABEL[f.rarity]}</span>
+              {placed ? (
+                <span className="text-xs font-semibold text-accent">Posé</span>
+              ) : has ? (
+                <button
+                  type="button"
+                  disabled={saving || elsewhere}
+                  onClick={() => onPlace(spot, f.key)}
+                  className="min-h-8 rounded-full bg-fg px-3 text-xs font-semibold text-bg disabled:opacity-40"
+                >
+                  {elsewhere ? 'Déjà posé' : 'Poser'}
+                </button>
+              ) : price ? (
+                <button
+                  type="button"
+                  disabled={busy || missing > 0}
+                  onClick={() => void buy(f)}
+                  className="flex min-h-8 items-center gap-1 rounded-full bg-fg px-3 text-xs font-semibold text-bg disabled:opacity-40"
+                  title={missing > 0 ? `Il te manque ${formatAmount(missing)} ${CURRENCY_LABEL[price.currency].many}` : undefined}
+                >
+                  <Amount price={price} size={12} />
+                </button>
+              ) : (
+                <span className="text-[11px] text-muted">{f.vip ? 'Réservé aux VIP' : 'Coffres'}</span>
+              )}
             </li>
           );
         })}

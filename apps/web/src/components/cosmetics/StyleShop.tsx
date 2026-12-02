@@ -37,6 +37,7 @@ import { BannerRow, colorVars } from './Banner.js';
 import { Amount, CurrencyIcon } from './Currency.js';
 import { EmoteArt } from './EmoteArt.js';
 import { LoungeScene } from '../lounge/LoungeScene.js';
+import { FurnitureThumb } from '../lounge/Furniture.js';
 import '../../lounge.css';
 import { Link } from 'react-router';
 
@@ -45,7 +46,7 @@ import { safeLazy } from '../../lib/safeLazy.js';
 
 const PodiumEffect = safeLazy(() => import('./PodiumEffect.js'));
 
-const KINDS: CosmeticKind[] = ['banner', 'frame', 'podium', 'emote', 'nameEffect', 'title', 'decor', 'avatar'];
+const KINDS: CosmeticKind[] = ['banner', 'frame', 'podium', 'emote', 'nameEffect', 'title', 'decor', 'furniture', 'avatar'];
 
 type KindFilter = CosmeticKind | 'all';
 type OwnFilter = 'all' | 'mine' | 'forSale' | 'locked';
@@ -156,6 +157,12 @@ export function Preview({ c, me, big = false }: { c: AnyCosmetic; me: Me; big?: 
       const cfg = { ...DEFAULT_AVATAR, [c.layer]: c.key };
       return <img src={avatarDataUri(cfg, big ? 'full' : 'head')} alt="" className={big ? 'h-56 w-auto' : 'size-20 rounded-full'} loading="lazy" />;
     }
+    case 'furniture':
+      return (
+        <span className={`flex w-full items-center justify-center rounded-lg bg-[#160b26] ${big ? 'h-56 p-4' : 'h-full p-1.5'}`}>
+          <FurnitureThumb item={c} className="h-full w-auto max-w-full" />
+        </span>
+      );
     case 'decor':
       // Vignette figée (aucune animation) ; en grand, le décor vit.
       return <LoungeScene decor={c.key} cards={[]} vip={false} still={!big} className="w-full" />;
@@ -555,9 +562,9 @@ export default function StyleShop({ me, onEquipped, friend, mode }: Props) {
               <Link to="/avatar" className="flex min-h-12 items-center justify-center rounded-xl bg-fg px-4 font-semibold text-bg">
                 L’essayer sur mon avatar
               </Link>
-            ) : open.kind === 'decor' ? (
+            ) : open.kind === 'decor' || open.kind === 'furniture' ? (
               <Link to="/salle" className="flex min-h-12 items-center justify-center rounded-xl bg-fg px-4 font-semibold text-bg">
-                L’installer dans Ma salle
+                {open.kind === 'furniture' ? 'Le poser dans Ma salle' : 'L’installer dans Ma salle'}
               </Link>
             ) : (
               <Notice>Cette emote est dans ton bouton Réagir pendant les parties.</Notice>

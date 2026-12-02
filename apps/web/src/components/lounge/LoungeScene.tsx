@@ -6,8 +6,10 @@ import {
   type CardView,
   type DecorPreset,
   type LoungeCard,
+  type LoungeFurniture,
   type WallSlot,
 } from '@musicover/shared';
+import { FloorFurniture, NeonSign } from './Furniture.js';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { useInView } from '../../lib/inView.js';
 
@@ -21,6 +23,8 @@ import { useInView } from '../../lib/inView.js';
 export interface LoungeSceneProps {
   decor: string;
   cards: LoungeCard[];
+  /** Meubles posés (étape 4). */
+  furniture?: LoungeFurniture | null;
   /** Emplacements VIP utilisables. */
   vip: boolean;
   /** Mode décoration : emplacements vides visibles et cliquables. */
@@ -44,7 +48,7 @@ function usePageVisible(): boolean {
   return visible;
 }
 
-export function LoungeScene({ decor, cards, vip, editing = false, still = false, onSlot, children, className = '' }: LoungeSceneProps) {
+export function LoungeScene({ decor, cards, furniture, vip, editing = false, still = false, onSlot, children, className = '' }: LoungeSceneProps) {
   const def = findDecor(decor) ?? findDecor(DEFAULT_DECOR)!;
   const [ref, inView] = useInView<HTMLDivElement>();
   const pageVisible = usePageVisible();
@@ -64,11 +68,13 @@ export function LoungeScene({ decor, cards, vip, editing = false, still = false,
       <div className="lg-floor" aria-hidden>
         <div className="lg-floor-plane" />
       </div>
-      <Ornaments preset={def.preset} />
+      <Ornaments preset={def.preset} neon={furniture?.sign ?? null} />
       {!still &&
         decorLayout(def.key).slots.map((s) => (
           <Slot key={s.id} slot={s} card={byslot.get(s.id) ?? null} locked={!!s.vip && !vip} editing={editing} onSlot={onSlot} />
         ))}
+      {furniture?.left && <FloorFurniture itemKey={furniture.left} side="left" />}
+      {furniture?.right && <FloorFurniture itemKey={furniture.right} side="right" />}
       {children && <div className="lg-front">{children}</div>}
     </div>
   );
@@ -138,7 +144,9 @@ function hue(seed: string): number {
 }
 
 /** Éléments de décor propres à chaque rendu (dessinés dans lounge.css). */
-function Ornaments({ preset }: { preset: DecorPreset }) {
+function Ornaments({ preset, neon }: { preset: DecorPreset; neon: string | null }) {
+  // Enseigne choisie par le joueur (meuble « sign ») à la place de celle du décor.
+  const sign = (text: string) => (neon ? <NeonSign itemKey={neon} /> : <span className="lg-sign">{text}</span>);
   switch (preset) {
     case 'club':
       return (
@@ -149,7 +157,7 @@ function Ornaments({ preset }: { preset: DecorPreset }) {
           <span className="lg-disco">
             <span className="lg-disco-facets" />
           </span>
-          <span className="lg-sign">GOODVIBES</span>
+          {sign('GOODVIBES')}
           <span className="lg-speaker lg-speaker-l">
             <i />
             <i />
@@ -168,7 +176,7 @@ function Ornaments({ preset }: { preset: DecorPreset }) {
     case 'vinyl_shop':
       return (
         <div className="lg-ornaments" aria-hidden>
-          <span className="lg-sign">DISQUAIRE</span>
+          {sign('DISQUAIRE')}
           <span className="lg-lamp lg-lamp-l" />
           <span className="lg-lamp lg-lamp-r" />
           <span className="lg-shelf lg-shelf-l" />
@@ -178,6 +186,22 @@ function Ornaments({ preset }: { preset: DecorPreset }) {
           <span className="lg-counter">
             <span className="lg-deck" />
           </span>
+        </div>
+      );
+    case 'vip_lounge':
+      return (
+        <div className="lg-ornaments" aria-hidden>
+          <span className="lg-curtain lg-curtain-l" />
+          <span className="lg-curtain lg-curtain-r" />
+          <span className="lg-molding" />
+          <span className="lg-chandelier">
+            <span className="lg-chandelier-glow" />
+          </span>
+          {sign('VIP')}
+          <span className="lg-stage" />
+          <span className="lg-post lg-post-l" />
+          <span className="lg-post lg-post-r" />
+          <span className="lg-rope" />
         </div>
       );
   }

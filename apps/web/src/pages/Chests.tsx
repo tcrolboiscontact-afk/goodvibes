@@ -53,6 +53,7 @@ function usePageHidden(): boolean {
 
 /** Où l'utiliser : salle, avatar ou garde-robe. */
 function lootLink(kind: string): { to: string; label: string } {
+  if (kind === 'furniture') return { to: '/salle', label: 'Poser dans ma salle' };
   if (kind === 'decor') return { to: '/salle', label: 'Installer dans ma salle' };
   if (kind === 'avatar') return { to: '/avatar', label: 'Essayer sur mon avatar' };
   if (kind === 'emote') return { to: '/compte?onglet=garde-robe', label: 'Voir ma garde-robe' };

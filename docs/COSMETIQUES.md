@@ -10,6 +10,7 @@ nécessaire pour la plupart des cas : on remplit une ligne dans un fichier.
 | --- | --- |
 | La liste des cosmétiques (le « catalogue ») | `packages/shared/src/shop/catalog.ts` |
 | Titres et effets de pseudo | `packages/shared/src/achievements.ts` (listes `TITLES` et `NAME_EFFECTS`) |
+| Décors, meubles et pièces d'avatar de Ma salle | `packages/shared/src/lounge/decors.ts`, `lounge/furniture.ts`, `avatar/catalog.ts` (guide : `docs/MA_SALLE.md`) |
 | Prix et gains de Disques | `packages/shared/src/shop/economy.ts` |
 | Tes images | `apps/web/public/cosmetics/banners/`, `frames/`, `podiums/`, `emotes/` |
 | Les animations toutes faites | `apps/web/src/cosmetics.css` et `apps/web/src/components/cosmetics/` |

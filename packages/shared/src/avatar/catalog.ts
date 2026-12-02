@@ -83,6 +83,9 @@ export const AVATAR_ITEMS: readonly AvatarCosmetic[] = [
   // Seulement dans les coffres (étape 3, 02/12/2026).
   item('outfit', { key: 'hoodie_neon', label: 'Sweat néon', rarity: 'rare', preset: 'hoodie', colors: ['#22d3ee', '#0f172a', '#f0abfc'], description: 'Sweat fluo trouvé dans un coffre', chest: true }),
   item('outfit', { key: 'jacket_gold', label: 'Perfecto doré', rarity: 'legendary', preset: 'jacket', colors: ['#b45309', '#1c1917', '#fde68a'], description: 'Cuir doré des grands soirs, trouvé dans un coffre', chest: true }),
+  // Exclusivités VIP (étape 4).
+  item('outfit', { key: 'suit_diamond', label: 'Costume diamant', rarity: 'mythic', preset: 'suit', colors: ['#0c1a2b', '#0c1a2b', '#67e8f9'], description: 'Costume nuit, nœud papillon diamant, réservé aux VIP', vip: true, forSale: false }),
+  item('outfit', { key: 'sequin_diamond', label: 'Combinaison glacier', rarity: 'mythic', preset: 'sequin', colors: ['#a5f3fc', '#67e8f9', '#ecfeff'], description: 'Paillettes bleu diamant, réservée aux VIP', vip: true, forSale: false }),
   item('outfit', { key: 'sequin', label: 'Combinaison disco', rarity: 'mythic', preset: 'sequin', colors: ['#fbbf24', '#f59e0b', '#fff7d6'], description: 'Paillettes dorées des pieds à la tête' }),
   // Bijoux.
   item('jewelry', { key: 'hoops', label: 'Créoles', rarity: 'common', preset: 'hoops', colors: ['#fbbf24'], description: 'Boucles d’oreilles dorées' }),
@@ -90,6 +93,7 @@ export const AVATAR_ITEMS: readonly AvatarCosmetic[] = [
   item('jewelry', { key: 'chain', label: 'Chaîne en or', rarity: 'rare', preset: 'chain', colors: ['#fbbf24'], description: 'Grosse chaîne de rappeur' }),
   item('jewelry', { key: 'medallion', label: 'Médaillon vinyle', rarity: 'epic', preset: 'medallion', colors: ['#fbbf24', '#111111'], description: 'Un disque d’or autour du cou' }),
   // Lunettes.
+  item('jewelry', { key: 'chain_diamond', label: 'Chaîne diamant', rarity: 'legendary', preset: 'chain', colors: ['#e0f2fe'], description: 'Chaîne en diamants, réservée aux VIP', vip: true, forSale: false }),
   item('glasses', { key: 'round', label: 'Rondes', rarity: 'common', preset: 'round', colors: ['#111827'], description: 'Lunettes rondes' }),
   item('glasses', { key: 'shades', label: 'Lunettes de soleil', rarity: 'rare', preset: 'shades', colors: ['#111827'], description: 'Même la nuit' }),
   item('glasses', { key: 'heart', label: 'Cœurs', rarity: 'epic', preset: 'heart', colors: ['#ec4899'], description: 'Coup de cœur pour ce morceau' }),
@@ -100,6 +104,7 @@ export const AVATAR_ITEMS: readonly AvatarCosmetic[] = [
   item('headwear', { key: 'beanie', label: 'Bonnet', rarity: 'rare', preset: 'beanie', colors: ['#f97316', '#fed7aa'], description: 'Bonnet à revers' }),
   item('headwear', { key: 'cat_headphones', label: 'Casque oreilles de chat', rarity: 'epic', preset: 'cat_headphones', colors: ['#f9a8d4', '#ffffff'], description: 'Casque rose à oreilles' }),
   item('headwear', { key: 'headphones_gold', label: 'Casque en or', rarity: 'epic', preset: 'headphones', colors: ['#fbbf24', '#fff7d6'], description: 'Casque doré trouvé dans un coffre', chest: true }),
+  item('headwear', { key: 'crown_diamond', label: 'Couronne diamant', rarity: 'mythic', preset: 'crown', colors: ['#e0f2fe', '#22d3ee'], description: 'Couronne d’argent sertie de diamants, réservée aux VIP', vip: true, forSale: false }),
   item('headwear', { key: 'crown', label: 'Couronne', rarity: 'legendary', preset: 'crown', colors: ['#fbbf24', '#ef4444'], description: 'Roi ou reine du blindtest' }),
 ];
 

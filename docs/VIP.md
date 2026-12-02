@@ -27,6 +27,13 @@ Les comptes administrateurs gardent leur délai spécial (30 s ou 1 min) même s
 
 Les usages sont enregistrés dans `vip_perk_uses` (migration 0015), de façon unique par jour ou par mois.
 
+## Ma salle et avatar (02/12/2026, docs/MA_SALLE.md)
+
+Exclusivités VIP (possédées tant que le statut est actif, masquées sans être effacées à
+l'expiration) : décor **Salon VIP**, **2 cadres de cartes en plus**, meubles **Piano à queue
+doré** et **Jukebox diamant**, enseigne **Néon diamant VIP**, avatar **Costume diamant**,
+**Combinaison glacier**, **Couronne diamant**, **Chaîne diamant**. Jamais dans les coffres.
+
 ## Valeurs par défaut (PROPOSITION, à valider)
 
 

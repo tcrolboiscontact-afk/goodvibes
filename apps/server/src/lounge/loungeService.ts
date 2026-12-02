@@ -1,5 +1,10 @@
 import {
   DEFAULT_DECOR,
+  FURNITURE_SPOTS,
+  NO_FURNITURE,
+  findFurniture,
+  fitsSpot,
+  type LoungeFurniture,
   avatarUrl,
   findDecor,
   usableSlots,
@@ -84,6 +89,12 @@ export function createLoungeService(db: Db, deps: LoungeServiceDeps) {
       return t ? [{ slot: c.slot as LoungeSlotId, card: toCardView(t) }] : [];
     });
     const amb = row?.ambientTrackId ? tracks.get(row.ambientTrackId) : undefined;
+    // Meubles : possédés (VIP actif pour les exclusivités) et à la bonne place, sinon masqués.
+    const furniture: LoungeFurniture = { ...NO_FURNITURE };
+    for (const spot of FURNITURE_SPOTS) {
+      const item = findFurniture(row?.furniture?.[spot]);
+      if (item && fitsSpot(item, spot) && owned.has(`furniture:${item.key}`)) furniture[spot] = item.key;
+    }
     const likes = await likesOf(ownerId, viewerId);
     return {
       ownerId,
@@ -95,6 +106,7 @@ export function createLoungeService(db: Db, deps: LoungeServiceDeps) {
       mine: ownerId === viewerId,
       decor,
       cards,
+      furniture,
       ambient: amb?.previewUrl ? { trackId: amb.id, title: amb.title, artist: amb.artist } : null,
       ...likes,
     };
@@ -141,10 +153,26 @@ export function createLoungeService(db: Db, deps: LoungeServiceDeps) {
       }
       ambientTrackId = body.ambientTrackId;
     }
+    const furniture = { ...(row?.furniture ?? {}) };
+    if (body.furniture !== undefined) {
+      for (const [spot, key] of Object.entries(body.furniture) as Array<[keyof LoungeFurniture, string | null | undefined]>) {
+        if (key === undefined) continue;
+        if (key === null) {
+          furniture[spot] = null;
+          continue;
+        }
+        const item = findFurniture(key);
+        if (!item) throw new DomainError('VALIDATION', 'Meuble inconnu.');
+        if (!fitsSpot(item, spot)) throw new DomainError('VALIDATION', item.place === 'sign' ? 'Une enseigne se pose au mur.' : 'Ce meuble se pose au sol.');
+        if (!owned.has(`furniture:${key}`)) throw new DomainError('FORBIDDEN', 'Ce meuble ne t’appartient pas encore.');
+        furniture[spot] = key;
+      }
+      if (furniture.left && furniture.left === furniture.right) throw new DomainError('VALIDATION', 'Ce meuble est déjà posé de l’autre côté.');
+    }
     await db
       .insert(userLounges)
-      .values({ userId, decor, cards, ambientTrackId, updatedAt: now() })
-      .onConflictDoUpdate({ target: userLounges.userId, set: { decor, cards, ambientTrackId, updatedAt: now() } });
+      .values({ userId, decor, cards, ambientTrackId, furniture, updatedAt: now() })
+      .onConflictDoUpdate({ target: userLounges.userId, set: { decor, cards, ambientTrackId, furniture, updatedAt: now() } });
     return view(userId, userId);
   }
 

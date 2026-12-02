@@ -581,6 +581,155 @@ button.lg-slot:focus-visible {
   top: -2.4cqw;
 }
 
+/* ---------- Meubles et enseignes (étape 4) ---------- */
+
+.lg-furn {
+  position: absolute;
+  bottom: 3%;
+  height: 38%;
+  width: auto;
+  z-index: 2;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 1cqw 0.8cqw rgb(0 0 0 / 0.55));
+  pointer-events: none;
+}
+.lg-furn-left {
+  left: 26%;
+}
+.lg-furn-right {
+  left: 74%;
+}
+.lg-juke-glow {
+  animation: lg-juke 2.4s ease-in-out infinite;
+}
+@keyframes lg-juke {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+svg.lg-neon {
+  width: 13cqw;
+  height: auto;
+  overflow: visible;
+  transform: translate(-50%, -30%);
+  filter: drop-shadow(0 0 0.35cqw var(--f0)) drop-shadow(0 0 1.2cqw var(--f0));
+  animation: lg-flicker 9s linear infinite;
+}
+.lg-neon-thumb {
+  overflow: visible;
+  filter: drop-shadow(0 0 3px var(--f0)) drop-shadow(0 0 8px var(--f0));
+}
+
+/* ---------- Salon VIP (exclusivité VIP) ---------- */
+
+.lg-vip_lounge .lg-wall {
+  background:
+    radial-gradient(ellipse 40% 55% at 50% 10%, color-mix(in srgb, var(--c1) 28%, transparent), transparent 70%),
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.28) 0 1.2cqw, rgb(255 255 255 / 0.03) 1.2cqw 1.6cqw, transparent 1.6cqw 4cqw),
+    linear-gradient(color-mix(in srgb, var(--c0) 80%, #000), var(--c0));
+}
+.lg-vip_lounge .lg-floor {
+  background: color-mix(in srgb, var(--c3) 60%, #000);
+}
+.lg-vip_lounge .lg-floor-plane {
+  background:
+    linear-gradient(90deg, transparent 38%, var(--c3) 38% 62%, transparent 62%),
+    linear-gradient(90deg, transparent 37.4%, var(--c1) 37.4% 38%, transparent 38% 62%, var(--c1) 62% 62.6%, transparent 62.6%),
+    repeating-linear-gradient(90deg, #1a1210 0 3cqw, #24180f 3cqw 6cqw);
+}
+.lg-molding {
+  left: 0;
+  right: 0;
+  top: 64%;
+  height: 0.5cqw;
+  background: linear-gradient(90deg, transparent, var(--c1), transparent);
+  opacity: 0.7;
+}
+.lg-curtain {
+  top: 0;
+  bottom: 22%;
+  width: 9%;
+  background:
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.35) 0 0.8cqw, rgb(255 255 255 / 0.06) 0.8cqw 1.4cqw, transparent 1.4cqw 2.4cqw),
+    linear-gradient(color-mix(in srgb, var(--c3) 70%, #c81e4a), var(--c3));
+  box-shadow: 0 0 2cqw rgb(0 0 0 / 0.6);
+}
+.lg-curtain-l {
+  left: 0;
+  border-bottom-right-radius: 60% 18%;
+}
+.lg-curtain-r {
+  right: 0;
+  border-bottom-left-radius: 60% 18%;
+}
+.lg-chandelier {
+  left: 50%;
+  top: 0;
+  width: 12%;
+  height: 16%;
+  transform: translateX(-50%);
+  background:
+    linear-gradient(90deg, transparent 49%, var(--c1) 49% 51%, transparent 51%) top / 100% 40% no-repeat,
+    radial-gradient(ellipse 50% 30% at 50% 62%, var(--c1) 0 60%, transparent 62%),
+    radial-gradient(circle at 20% 82%, #fff 0 0.45cqw, transparent 0.5cqw),
+    radial-gradient(circle at 50% 92%, #fff 0 0.5cqw, transparent 0.55cqw),
+    radial-gradient(circle at 80% 82%, #fff 0 0.45cqw, transparent 0.5cqw);
+}
+.lg-chandelier-glow {
+  position: absolute;
+  left: -60%;
+  right: -60%;
+  top: 20%;
+  height: 160%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--c1) 45%, transparent), transparent);
+  animation: lg-juke 4s ease-in-out infinite;
+}
+.lg-vip_lounge .lg-sign {
+  top: 25%;
+  font-size: 3.4cqw;
+  font-family: Georgia, 'Times New Roman', serif;
+  letter-spacing: 1cqw;
+  color: color-mix(in srgb, var(--c1) 55%, #fff);
+  text-shadow:
+    0 0 0.4cqw var(--c1),
+    0 0 1.4cqw var(--c1);
+}
+.lg-stage {
+  left: 30%;
+  width: 40%;
+  top: 66%;
+  height: 10%;
+  border-radius: 50% 50% 0 0 / 30% 30% 0 0;
+  background: linear-gradient(color-mix(in srgb, var(--c1) 35%, #2a1a0a), #140c05);
+  box-shadow: 0 -0.3cqw 0 var(--c1);
+}
+.lg-post {
+  top: 66%;
+  width: 1.2%;
+  height: 18%;
+  border-radius: 1cqw 1cqw 0.2cqw 0.2cqw;
+  background: linear-gradient(90deg, #92400e, var(--c1), #92400e);
+}
+.lg-post-l {
+  left: 36%;
+}
+.lg-post-r {
+  right: 36%;
+}
+.lg-rope {
+  left: 36.6%;
+  right: 36.6%;
+  top: 68%;
+  height: 4%;
+  border-bottom: 0.7cqw solid #b91c1c;
+  border-radius: 0 0 50% 50%;
+}
+
 /* ---------- Pauses : hors écran, onglet caché, aperçu figé, réduire les animations ---------- */
 
 .lg-scene[data-paused] *,
