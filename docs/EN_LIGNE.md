@@ -24,7 +24,7 @@ Mode demandé par Tim le 02/12/2026. Le mode « Entre amis » est inchangé.
 - Un ami peut t'inviter dans sa partie en ligne (même limite d'une heure, 5 joueurs au plus).
 - Notifications sur téléphone (au choix dans Mon compte) : partie en ligne de nouveau disponible, invitation d'un ami (en ligne ou entre amis).
 - Collection : toucher une carte possédée fait écouter son extrait (lecture / pause, un seul à la fois).
-- Compte de test (code ami 7E09-5153, celui de Tim) : 30 s entre deux parties et un petit œil qui affiche titre et artiste du morceau en cours. Code 7E4K-NRGJ : 1 min entre deux parties, sans l'œil (02/12/2026). Décidé côté serveur (`apps/server/src/accounts/creators.ts`), invisible pour les autres.
+- Compte de test (code ami 7E09-5153, celui de Tim) : 30 s entre deux parties et un petit œil qui affiche titre et artiste du morceau en cours. Codes 7E4K-NRGJ et F03B-6785 : 1 min entre deux parties, sans l'œil (02/12/2026). Décidé côté serveur (`apps/server/src/accounts/creators.ts`), invisible pour les autres.
 - Accueil : interrupteur « Entre amis / En ligne », chaque mode a ses explications.
 
 ## Valeurs par défaut (PROPOSITION, à valider)

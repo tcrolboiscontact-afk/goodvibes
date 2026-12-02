@@ -455,7 +455,10 @@ export async function recomputeRaritiesIn(db: Db): Promise<void> {
   const changes = new Map<CardRarity, string[]>();
   for (const r of rows) {
     const rarity = next.get(r.id) ?? 'faceb';
-    if (rarity !== r.rarity) changes.set(rarity, [...(changes.get(rarity) ?? []), r.id]);
+    if (rarity === r.rarity) continue;
+    let ids = changes.get(rarity);
+    if (!ids) changes.set(rarity, (ids = []));
+    ids.push(r.id);
   }
   for (const [rarity, ids] of changes) {
     for (let i = 0; i < ids.length; i += 500) {

@@ -19,12 +19,13 @@ import { and, desc, eq, getTableColumns, inArray, isNotNull, sql } from 'drizzle
 import { credit } from '../accounts/wallet.js';
 import { onlineParticipations, onlineTracks, userCards, walletTransactions, type OnlineTrackRow } from '../db/schema.js';
 import type { Db } from '../db/types.js';
-import { buildCollections, toCardView, toOwnedCard, type Collection } from './collections.js';
+import { buildCollectionsAsync, toCardView, toOwnedCard, type Collection } from './collections.js';
 
 /** Durée de vie du cache du catalogue (tirage, collections). */
 const POOL_CACHE_MS = 10 * 60_000;
 const NO_SOURCES: string[] = [];
 const EPOCH = new Date(0);
+const yieldLoop = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 export interface OnlineStoreOptions {
   now?: () => Date;
@@ -82,6 +83,7 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
     // serveur gratuit n'a que 512 Mo) : pas de `sources` ni de dates.
     const { sources: _s, createdAt: _c, updatedAt: _u, ...columns } = getTableColumns(onlineTracks);
     const rows = await db.select(columns).from(onlineTracks).where(where);
+    await yieldLoop();
     const tracks: OnlineTrackRow[] = rows.map((r) => ({ ...r, sources: NO_SOURCES, createdAt: EPOCH, updatedAt: EPOCH }));
     const byRarity = new Map<CardRarity, OnlineTrackRow[]>();
     for (const t of tracks) {
@@ -90,7 +92,9 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
       if (!list) byRarity.set(r, (list = []));
       list.push(t);
     }
-    const collections = buildCollections(tracks);
+    await yieldLoop();
+    const collections = await buildCollectionsAsync(tracks);
+    await yieldLoop();
     const byTrack = new Map<string, Collection[]>();
     for (const c of collections) {
       for (const id of c.trackIds) {
@@ -99,6 +103,7 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
         list.push(c);
       }
     }
+    await yieldLoop();
     cache = { at: Date.now(), tracks, byRarity, collections, byTrack, byKey: new Map(collections.map((c) => [c.key, c])), byId: new Map(tracks.map((t) => [t.id, t])) };
     return cache;
   }

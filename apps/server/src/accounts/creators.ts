@@ -55,11 +55,12 @@ export async function isOnlineTester(db: Db, userId: string): Promise<boolean> {
 
 /**
  * Délai court entre deux parties en ligne pour certains comptes de test (code ami → délai).
- * 7E09-5153 : 30 s (et l'œil, ci-dessus). 7E4K-NRGJ : 1 min, sans l'œil (demande de Tim, 02/12/2026).
+ * 7E09-5153 : 30 s (et l'œil, ci-dessus). 7E4K-NRGJ et F03B-6785 : 1 min, sans l'œil (demandes de Tim, 02/12/2026).
  */
 export const ONLINE_COOLDOWN_OVERRIDES: ReadonlyMap<string, number> = new Map([
   ['7E095153', 30_000],
   ['7E4KNRGJ', 60_000],
+  ['F03B6785', 60_000],
 ]);
 
 export async function onlineCooldownOverride(db: Db, userId: string): Promise<number | null> {

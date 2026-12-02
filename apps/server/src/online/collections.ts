@@ -19,9 +19,41 @@ export interface Collection {
 
 const slug = (s: string) => normalizeText(s).replace(/ /g, '-').slice(0, 60);
 
+/** Rend la main au serveur (requêtes, contrôle de santé de Render) pendant un long calcul. */
+const yieldLoop = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+/** Artiste principal (avant « feat. », « & », « , ») : « Damso & Hamza » range la carte chez Damso. */
+const mainName = (artist: string) => (artist.split(/,|&| feat\.? | ft\.? | x /i)[0] ?? artist).trim();
+
 export function buildCollections(tracks: readonly OnlineTrackRow[]): Collection[] {
+  const b = collectionBuilder();
+  for (const t of tracks) b.spell(t);
+  for (const t of tracks) b.add(t);
+  return b.finish();
+}
+
+/**
+ * Même calcul, découpé : le catalogue compte des dizaines de milliers de morceaux et le serveur
+ * gratuit (Render) est lent ; sans pause, le contrôle de santé échoue et le serveur est relancé.
+ */
+export async function buildCollectionsAsync(tracks: readonly OnlineTrackRow[], chunk = 1000): Promise<Collection[]> {
+  const b = collectionBuilder();
+  for (let i = 0; i < tracks.length; i++) {
+    b.spell(tracks[i]!);
+    if (i % chunk === chunk - 1) await yieldLoop();
+  }
+  for (let i = 0; i < tracks.length; i++) {
+    b.add(tracks[i]!);
+    if (i % chunk === chunk - 1) await yieldLoop();
+  }
+  return b.finish();
+}
+
+function collectionBuilder() {
   const groups = new Map<string, Collection>();
-  const add = (key: string, kind: CollectionKind, name: string, subtitle: string | null, trackId: string) => {
+  const spelling = new Map<string, string>();
+  const themeLabels = new Map(THEME_SEEDS.map((s) => [s.slug, s.label]));
+  const push = (key: string, kind: CollectionKind, name: string, subtitle: string | null, trackId: string) => {
     let g = groups.get(key);
     if (!g) {
       g = { key, kind, name, subtitle, trackIds: [] };
@@ -29,30 +61,29 @@ export function buildCollections(tracks: readonly OnlineTrackRow[]): Collection[
     }
     g.trackIds.push(trackId);
   };
-  // Artiste principal (avant « feat. », « & », « , ») : « Damso & Hamza » range la carte chez Damso.
-  const mainName = (artist: string) => (artist.split(/,|&| feat\.? | ft\.? | x /i)[0] ?? artist).trim();
-  const spelling = new Map<string, string>();
-  for (const t of tracks) {
-    const main = mainName(t.artist);
-    const key = slug(main);
-    if (!spelling.has(key) || main === t.artist) spelling.set(key, main);
-  }
-  for (const t of tracks) {
-    const key = slug(mainName(t.artist));
-    add(`artist:${key}`, 'artist', spelling.get(key) ?? t.artist, null, t.id);
-    // Albums : pas de compilations « Various Artists » ni de singles isolés (taille minimale).
-    if (t.album && t.albumId && !/various artists|artistes divers|compilation/i.test(t.album)) add(`album:${t.albumId}`, 'album', t.album, mainName(t.artist), t.id);
-    for (const theme of t.themes) {
-      const label = THEME_SEEDS.find((s) => s.slug === theme)?.label ?? theme;
-      add(`theme:${theme}`, 'theme', label, null, t.id);
-    }
-    const style = musicStyleOf(t.genre, t.themes);
-    if (style !== 'autres') add(`genre:${style}`, 'genre', musicStyleLabel(style), null, t.id);
-  }
-  const order: CollectionKind[] = ['theme', 'artist', 'album', 'genre'];
-  return [...groups.values()]
-    .filter((g) => g.trackIds.length >= COLLECTION_MIN_SIZE[g.kind])
-    .sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || a.name.localeCompare(b.name, 'fr'));
+  return {
+    spell(t: OnlineTrackRow) {
+      const main = mainName(t.artist);
+      const key = slug(main);
+      if (!spelling.has(key) || main === t.artist) spelling.set(key, main);
+    },
+    add(t: OnlineTrackRow) {
+      const main = mainName(t.artist);
+      const key = slug(main);
+      push(`artist:${key}`, 'artist', spelling.get(key) ?? t.artist, null, t.id);
+      // Albums : pas de compilations « Various Artists » ni de singles isolés (taille minimale).
+      if (t.album && t.albumId && !/various artists|artistes divers|compilation/i.test(t.album)) push(`album:${t.albumId}`, 'album', t.album, main, t.id);
+      for (const theme of t.themes) push(`theme:${theme}`, 'theme', themeLabels.get(theme) ?? theme, null, t.id);
+      const style = musicStyleOf(t.genre, t.themes);
+      if (style !== 'autres') push(`genre:${style}`, 'genre', musicStyleLabel(style), null, t.id);
+    },
+    finish(): Collection[] {
+      const order: CollectionKind[] = ['theme', 'artist', 'album', 'genre'];
+      return [...groups.values()]
+        .filter((g) => g.trackIds.length >= COLLECTION_MIN_SIZE[g.kind])
+        .sort((x, y) => order.indexOf(x.kind) - order.indexOf(y.kind) || x.name.localeCompare(y.name, 'fr'));
+    },
+  };
 }
 
 export function toCardView(t: OnlineTrackRow): CardView {
