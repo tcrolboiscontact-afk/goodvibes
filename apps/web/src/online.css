@@ -1,0 +1,170 @@
+/* ---------- Cartes du mode en ligne (collection) ----------
+   Animations limitées à transform / opacity, et seulement sur les cartes « animées »
+   (révélation, carte agrandie, survol) : une grille de 300 cartes reste fluide. */
+
+.gv-card {
+  --gv-c: #94a3b8;
+  position: relative;
+  aspect-ratio: 5 / 7;
+  border-radius: 14px;
+  padding: 3px;
+  background: var(--gv-c);
+  color: #fff;
+  content-visibility: auto;
+  contain-intrinsic-size: 160px 224px;
+  isolation: isolate;
+  flex-shrink: 0;
+}
+.gv-card-sm { width: 100%; }
+.gv-card-md { width: 15rem; max-width: 100%; }
+.gv-card-lg { width: 18rem; max-width: 100%; }
+.gv-card-md .gv-art,
+.gv-card-lg .gv-art { aspect-ratio: 5 / 4; }
+.gv-card-md .gv-title,
+.gv-card-lg .gv-title { font-size: 1.05rem; }
+
+.gv-card-inner {
+  position: relative;
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+  border-radius: 11px;
+  padding: 8px;
+  background: linear-gradient(180deg, #1b1b22, #0e0e12);
+}
+.gv-card-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 18px; }
+.gv-rarity {
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: color-mix(in srgb, var(--gv-c) 22%, transparent);
+  color: var(--gv-c);
+}
+.gv-count {
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-size: 11px;
+  font-weight: 900;
+  background: var(--gv-c);
+  color: #0b0b0e;
+}
+.gv-art {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #23232b;
+}
+.gv-art img { display: block; height: 100%; width: 100%; object-fit: cover; }
+.gv-art-hidden {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.4rem;
+  font-weight: 900;
+  color: color-mix(in srgb, var(--gv-c) 55%, #3a3a44);
+  background: repeating-linear-gradient(45deg, #1c1c23 0 10px, #202029 10px 20px);
+}
+.gv-card-body { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: 2px; }
+.gv-title { overflow: hidden; font-weight: 800; line-height: 1.15; text-overflow: ellipsis; white-space: nowrap; }
+.gv-card-sm .gv-title { font-size: 12px; }
+.gv-artist { overflow: hidden; font-size: 12px; color: #b4b4c0; text-overflow: ellipsis; white-space: nowrap; }
+.gv-card-sm .gv-artist { font-size: 11px; }
+.gv-facts { margin-top: auto; display: flex; flex-direction: column; gap: 3px; font-size: 11px; }
+.gv-facts div { display: flex; justify-content: space-between; gap: 8px; }
+.gv-facts dt { color: #8a8a96; }
+.gv-facts dd { overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+.gv-pop { display: flex; align-items: flex-end; gap: 2px; }
+.gv-pop span { display: block; width: 4px; height: 10px; border-radius: 2px; background: #3a3a44; }
+.gv-pop span.on { background: var(--gv-c); }
+.gv-shine { pointer-events: none; position: absolute; inset: 0; opacity: 0; }
+
+/* Silhouette : non découverte. */
+.gv-silhouette { background: #2a2a33; }
+.gv-silhouette .gv-title { color: #5a5a66; }
+
+/* Raretés : du plus simple au plus travaillé. */
+.gv-r-hit { box-shadow: 0 0 14px -4px var(--gv-c); }
+.gv-r-tube { background: linear-gradient(135deg, #f472b6, #a855f7, #f472b6); box-shadow: 0 0 18px -4px var(--gv-c); }
+.gv-r-classique { background: linear-gradient(135deg, #fde68a, #f59e0b 40%, #fff7d6 55%, #d97706); box-shadow: 0 0 22px -4px #fbbf24; }
+.gv-r-classique .gv-shine,
+.gv-r-legende .gv-shine {
+  opacity: 1;
+  background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 0.28) 45%, transparent 60%);
+  transform: translateX(-60%);
+}
+.gv-r-legende { overflow: hidden; background: #ff4d6d; box-shadow: 0 0 26px -2px #ff4d6d; }
+.gv-r-legende::before {
+  content: '';
+  position: absolute;
+  inset: -50%;
+  z-index: -1;
+  background: conic-gradient(#ff4d6d, #facc15, #22d3ee, #a78bfa, #ff4d6d);
+}
+.gv-r-legende .gv-card-inner { background: radial-gradient(120% 80% at 50% 0%, #3a1020, #0e0e12 60%); }
+
+/* Effets animés (révélation, carte agrandie, survol). */
+@keyframes gv-spin { to { transform: rotate(1turn); } }
+@keyframes gv-sheen { from { transform: translateX(-70%); } to { transform: translateX(70%); } }
+.gv-animated.gv-r-legende::before { animation: gv-spin 4s linear infinite; }
+.gv-animated .gv-shine { animation: gv-sheen 2.6s ease-in-out infinite alternate; }
+@media (hover: hover) {
+  .gv-r-legende:hover::before { animation: gv-spin 4s linear infinite; }
+  .gv-r-classique:hover .gv-shine,
+  .gv-r-legende:hover .gv-shine { animation: gv-sheen 2.6s ease-in-out infinite alternate; }
+}
+
+/* Découverte : plus la carte est rare, plus l'entrée est spectaculaire. */
+@keyframes gv-flip-in {
+  0% { opacity: 0; transform: perspective(800px) rotateY(90deg) scale(0.8); }
+  60% { opacity: 1; transform: perspective(800px) rotateY(-8deg) scale(1.04); }
+  100% { transform: none; }
+}
+@keyframes gv-burst {
+  0% { opacity: 0.9; transform: scale(0.4); }
+  100% { opacity: 0; transform: scale(2.2); }
+}
+.gv-reveal { animation: gv-flip-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.gv-reveal-2 { animation-duration: 0.8s; }
+.gv-reveal-3 { animation-duration: 1s; }
+.gv-reveal-4,
+.gv-reveal-5 { animation-duration: 1.2s; }
+.gv-reveal-burst {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 70%;
+  aspect-ratio: 1;
+  border-radius: 999px;
+  background: radial-gradient(circle, var(--gv-c), transparent 65%);
+  animation: gv-burst 1.4s ease-out both;
+}
+
+/* Grille de collection. */
+.gv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: 0.75rem; }
+@media (min-width: 768px) { .gv-grid { grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); } }
+
+/* Interrupteur « Entre amis / En ligne » de l'accueil. */
+.gv-switch { position: relative; display: grid; grid-template-columns: 1fr 1fr; border-radius: 999px; padding: 4px; }
+.gv-switch-thumb {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  border-radius: 999px;
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.35s;
+}
+.gv-switch[data-mode='online'] .gv-switch-thumb { transform: translateX(100%); }
+
+/* Barre de temps de l'extrait (transform seulement). */
+.gv-timebar { height: 6px; overflow: hidden; border-radius: 999px; background: var(--color-line); }
+.gv-timebar > span { display: block; height: 100%; transform-origin: left; background: linear-gradient(90deg, #22d3ee, #a78bfa, #ff4d6d); }
+@keyframes gv-shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.gv-shake { animation: gv-shake 0.25s ease-in-out 2; }

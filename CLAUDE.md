@@ -39,7 +39,8 @@ documents Markdown du dépôt sont la référence du produit.
     les comptes (Google, ou identifiant + mot de passe depuis le 02/12/2026) : profil par défaut (30/11/2026), historique des
     parties terminées pour les statistiques, succès et garde-robe,
     Disques (monnaie du jeu, sans argent réel) et cosmétiques achetés
-    (demandes de Tim, 01/12/2026).
+    (demandes de Tim, 01/12/2026), cartes du mode en ligne et heure de
+    la dernière partie en ligne (demande de Tim, 02/12/2026).
     Les invités n'ont rien de persistant.
 -   Respecter la politique de purge des données temporaires.
 

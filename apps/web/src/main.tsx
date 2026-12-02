@@ -3,15 +3,18 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Route, Routes } from 'react-router';
 import './index.css';
 import './cosmetics.css';
+import './online.css';
 import { InvitationBanner } from './components/InvitationBanner.js';
 import { FriendsProvider } from './lib/friends.js';
 import { setupInstallApp } from './lib/installApp.js';
 import { AccountPage } from './pages/Account.js';
 import { AddFriendPage } from './pages/AddFriend.js';
+import { CollectionDetailPage, CollectionPage } from './pages/Collection.js';
 import { FriendProfilePage } from './pages/FriendProfile.js';
 import { FriendsPage } from './pages/Friends.js';
 import { HomePage } from './pages/Home.js';
 import { JoinPage } from './pages/Join.js';
+import { OnlinePage } from './pages/Online.js';
 import { PrivacyPage, TermsPage } from './pages/Legal.js';
 import { ProfilePage } from './pages/Profile.js';
 import { RoomHome } from './pages/RoomHome.js';
@@ -31,6 +34,9 @@ createRoot(root).render(
           <Route path="/" element={<HomePage />} />
           <Route path="/compte" element={<AccountPage />} />
           <Route path="/connexion" element={<SignInPage />} />
+          <Route path="/en-ligne" element={<OnlinePage />} />
+          <Route path="/collection" element={<CollectionPage />} />
+          <Route path="/collection/:key" element={<CollectionDetailPage />} />
           <Route path="/amis" element={<FriendsPage />} />
           <Route path="/amis/:id" element={<FriendProfilePage />} />
           <Route path="/ami/:code" element={<AddFriendPage />} />

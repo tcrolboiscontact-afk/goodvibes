@@ -18,7 +18,8 @@ import type { Tx } from './historyService.js';
  * transaction de l'appelant. Le client n'envoie jamais de montant.
  */
 
-export type WalletReason = 'game' | 'achievement' | 'purchase';
+/** online : podium en ligne ; card : doublon de carte ; collection : collection complétée. */
+export type WalletReason = 'game' | 'achievement' | 'purchase' | 'online' | 'card' | 'collection';
 
 const DAY_MS = 24 * 3600_000;
 

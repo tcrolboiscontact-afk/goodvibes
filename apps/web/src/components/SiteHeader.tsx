@@ -31,12 +31,18 @@ export function SiteHeader({ account, loading }: Props) {
           Les modes
         </Link>
         <NavLink to="/?jouer" className={navLink}>
-          Jouer
+          Entre amis
+        </NavLink>
+        <NavLink to="/en-ligne" className={navLink}>
+          En ligne
         </NavLink>
       </div>
       <div className="flex min-w-0 items-center justify-end gap-2">
         {loading ? null : account ? (
           <>
+            <Link to="/collection" className="flex min-h-9 items-center rounded-full px-3 text-muted hover:bg-surface hover:text-fg">
+              Collection
+            </Link>
             <Link
               to="/amis"
               className="relative flex min-h-9 items-center rounded-full px-3 text-muted hover:bg-surface hover:text-fg"

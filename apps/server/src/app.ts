@@ -36,6 +36,11 @@ import { createRetentionService, type RetentionService } from './rooms/retention
 import { createRoomService, type RoomService } from './rooms/roomService.js';
 import { requirePlayer } from './http/deps.js';
 import { createSelectionService } from './selection/selectionService.js';
+import { createOnlineEngine, type OnlineEngine } from './online/onlineEngine.js';
+import { attachOnlineSocket } from './online/onlineSocket.js';
+import { registerOnlineRoutes } from './online/onlineRoutes.js';
+import { createOnlineStore, type OnlineStore } from './online/onlineStore.js';
+import { createPoolBuilder, poolNeedsBuild, seedDemoPool } from './online/poolBuilder.js';
 
 export interface BuildOverrides {
   catalog?: AppleMusicCatalog;
@@ -48,6 +53,8 @@ export interface BuildOverrides {
   google?: GoogleAuth | null;
   /** Photos d'artistes simulées (tests). */
   artistImage?: (artistName: string) => Promise<string | null>;
+  /** Extraits du mode en ligne simulés (tests). */
+  onlineFetchAudio?: (url: string) => Promise<{ body: Buffer; contentType: string } | null>;
 }
 
 /**
@@ -69,6 +76,7 @@ export interface BuiltApp {
   game: GameService;
   scheduler: GameScheduler;
   retention: RetentionService;
+  online: { engine: OnlineEngine; store: OnlineStore };
 }
 
 export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverrides = {}): Promise<BuiltApp> {
@@ -219,6 +227,55 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
     google,
     secureCookies: config.secureCookies ?? false,
   });
+  // ---------- Mode en ligne et collection (demande de Tim, 02/12/2026) ----------
+  const onlineStore = createOnlineStore(db, {
+    now: overrides.now,
+    randomInt: overrides.randomInt ?? ((n) => randomInt(n)),
+    requirePreview: catalog.mode !== 'demo',
+  });
+  // Démonstration hors ligne : catalogue de démonstration semé à la première demande.
+  if (catalog.mode === 'demo') {
+    const baseSize = onlineStore.poolSize;
+    let seeded: Promise<void> | null = null;
+    onlineStore.poolSize = async () => {
+      const n = await baseSize();
+      if (n > 0) return n;
+      seeded ??= seedDemoPool(db).then(() => onlineStore.invalidate());
+      await seeded;
+      return baseSize();
+    };
+  }
+  const emit: { state: Parameters<typeof createOnlineEngine>[0]['emitState']; me: Parameters<typeof createOnlineEngine>[0]['emitMe'] } = {
+    state: () => undefined,
+    me: () => undefined,
+  };
+  const onlineEngine = createOnlineEngine({
+    store: onlineStore,
+    now: overrides.now,
+    emitState: (ids, state) => emit.state(ids, state),
+    emitMe: (id, me) => emit.me(id, me),
+    log: app.log,
+  });
+  const onlineIo = attachOnlineSocket(sockets.io as never, { accounts, engine: onlineEngine, corsOrigins: config.corsOrigins, log: app.log });
+  emit.state = onlineIo.emitState;
+  emit.me = onlineIo.emitMe;
+  await registerOnlineRoutes(app, { db, accounts, engine: onlineEngine, store: onlineStore, fetchAudio: overrides.onlineFetchAudio, now: overrides.now });
+  let onlineTimer: NodeJS.Timeout | null = null;
+  app.addHook('onReady', async () => {
+    if (overrides.manualTimers) return;
+    onlineTimer = setInterval(() => void onlineEngine.tick(), 250);
+    // Catalogue réel : construit en arrière-plan s'il est vide ou vieux d'une semaine.
+    if (catalog.mode !== 'demo' && (await poolNeedsBuild(db, new Date()))) {
+      void createPoolBuilder(db, { log: app.log })
+        .build()
+        .then(() => onlineStore.invalidate())
+        .catch((err: unknown) => app.log.error({ err }, 'online pool build failed'));
+    }
+  });
+  app.addHook('onClose', async () => {
+    if (onlineTimer) clearInterval(onlineTimer);
+  });
+
   await registerCelebrationRoute(app, deps, overrides.randomInt ?? ((n) => randomInt(n)));
   app.post('/api/rooms/:code/close', async (req) => {
     const { room, player } = await requirePlayer(deps, req);
@@ -256,5 +313,5 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
     }
   }
 
-  return { app, io: sockets.io, rooms, game, scheduler, retention };
+  return { app, io: sockets.io, rooms, game, scheduler, retention, online: { engine: onlineEngine, store: onlineStore } };
 }

@@ -1,5 +1,6 @@
 import { normalizeRoomCode, isValidRoomCode, nicknameSchema } from '@musicover/shared';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { HomeModeSwitch, OnlineHome, useHomeMode } from '../components/online/OnlineHome.js';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { SiteHeader } from '../components/SiteHeader.js';
 import { GoogleSignIn, LegalLinks } from '../components/GoogleSignIn.js';
@@ -17,6 +18,7 @@ export function HomePage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { account, googleEnabled, loading } = useAccount();
+  const [mode, setMode] = useHomeMode();
   const [playOpen, setPlayOpen] = useState(false);
   const [tab, setTab] = useState<'join' | 'create'>('join');
   const playRef = useRef<HTMLDivElement>(null);
@@ -43,8 +45,13 @@ export function HomePage() {
 
   // Liens du menu : /?jouer ouvre le panneau, /#regles et /#modes défilent jusqu'à la section.
   useEffect(() => {
-    if (new URLSearchParams(location.search).has('jouer')) openPlay();
+    const params = new URLSearchParams(location.search);
+    if (params.has('jouer')) {
+      setMode('friends');
+      openPlay();
+    } else if (params.has('en-ligne')) setMode('online');
     else if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'smooth' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.search, location.hash]);
 
   async function onCreate(e: FormEvent) {
@@ -96,6 +103,12 @@ export function HomePage() {
       <SiteHeader account={account} googleEnabled={googleEnabled} loading={loading} />
       {notice && <Notice>{notice}</Notice>}
 
+      <HomeModeSwitch mode={mode} onChange={setMode} />
+
+      {mode === 'online' ? (
+        <OnlineHome account={account} />
+      ) : (
+        <>
       <div className="grid items-center gap-10 pb-6 lg:grid-cols-2 lg:gap-16 lg:py-10">
         <section className="flex flex-col items-center gap-8 pt-4 text-center lg:items-start lg:text-left">
           <div className="flex flex-col items-center gap-3 lg:items-start">
@@ -259,10 +272,15 @@ export function HomePage() {
         )}
       </Section>
 
+        </>
+      )}
+
       <footer className="flex flex-col items-center gap-3 pt-2 pb-4 text-center">
-        <Button type="button" onClick={openPlay} className="md:max-w-sm">
-          Lancer une partie
-        </Button>
+        {mode === 'friends' && (
+          <Button type="button" onClick={openPlay} className="md:max-w-sm">
+            Lancer une partie
+          </Button>
+        )}
         <InstallAppCard className="w-full md:max-w-sm" />
         <LegalLinks />
       </footer>

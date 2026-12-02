@@ -10,7 +10,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "dev:memory": "tsx watch scripts/devMemory.ts",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx --env-file-if-exists=../../.env src/db/migrate.ts"
+    "db:migrate": "tsx --env-file-if-exists=../../.env src/db/migrate.ts",
+    "pool:build": "tsx --env-file-if-exists=../../.env src/online/buildPool.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",

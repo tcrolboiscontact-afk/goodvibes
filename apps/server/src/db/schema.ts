@@ -481,6 +481,75 @@ export const roomInvitations = pgTable(
   (t) => [uniqueIndex('room_invitations_room_to_uq').on(t.roomId, t.toUserId), index('room_invitations_to_idx').on(t.toUserId)],
 );
 
+/**
+ * Catalogue du mode en ligne (demande de Tim, 02/12/2026) : morceaux les plus écoutés (charts
+ * Apple, recherches iTunes), popularité Deezer pour la rareté. Rempli par online/poolBuilder.ts.
+ */
+export const onlineTracks = pgTable(
+  'online_tracks',
+  {
+    /** Identifiant du morceau Apple (ou « demo-… » en démonstration). */
+    id: varchar('id', { length: 40 }).primaryKey(),
+    title: text('title').notNull(),
+    artist: text('artist').notNull(),
+    artistId: varchar('artist_id', { length: 40 }),
+    album: text('album'),
+    albumId: varchar('album_id', { length: 40 }),
+    artworkUrl: text('artwork_url'),
+    previewUrl: text('preview_url'),
+    appleMusicUrl: text('apple_music_url'),
+    genre: varchar('genre', { length: 80 }),
+    releaseYear: integer('release_year'),
+    deezerRank: integer('deezer_rank'),
+    rarity: varchar('rarity', { length: 12 }).notNull().default('faceb'),
+    /** Thèmes (collections thématiques), ex. « minecraft ». */
+    themes: jsonb('themes').$type<string[]>().notNull().default([]),
+    /** Sources qui ont ajouté le morceau (chart:fr, artist:…, theme:…). */
+    sources: jsonb('sources').$type<string[]>().notNull().default([]),
+    enabled: boolean('enabled').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('online_tracks_rarity_idx').on(t.rarity), index('online_tracks_artist_idx').on(t.artistId)],
+);
+
+/** Cartes possédées : un morceau trouvé en ligne, avec le nombre d'exemplaires (doublons gardés). */
+export const userCards = pgTable(
+  'user_cards',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    trackId: varchar('track_id', { length: 40 })
+      .notNull()
+      .references(() => onlineTracks.id, { onDelete: 'cascade' }),
+    count: integer('count').notNull().default(1),
+    firstFoundAt: timestamp('first_found_at', { withTimezone: true }).notNull().defaultNow(),
+    lastFoundAt: timestamp('last_found_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.trackId] })],
+);
+
+/** Participations aux parties en ligne : sert à la limite d'une partie par heure. */
+export const onlineParticipations = pgTable(
+  'online_participations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    gameId: uuid('game_id').notNull(),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+    correct: integer('correct').notNull().default(0),
+    rank: integer('rank'),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('online_participations_user_idx').on(t.userId, t.startedAt),
+    uniqueIndex('online_participations_game_user_uq').on(t.gameId, t.userId),
+  ],
+);
+
 export const schema = {
   rooms,
   players,
@@ -502,6 +571,9 @@ export const schema = {
   userCosmetics,
   friendships,
   roomInvitations,
+  onlineTracks,
+  userCards,
+  onlineParticipations,
 };
 export type UserRow = typeof users.$inferSelect;
 export type FriendshipRow = typeof friendships.$inferSelect;
@@ -514,3 +586,4 @@ export type RoomRow = typeof rooms.$inferSelect;
 export type PlayerRow = typeof players.$inferSelect;
 export type SongSelectionRow = typeof songSelections.$inferSelect;
 export type CompositionItemRow = typeof photoCompositionItems.$inferSelect;
+export type OnlineTrackRow = typeof onlineTracks.$inferSelect;

@@ -106,6 +106,20 @@ Ne pas exposer `reconnect_token_hash` au client.
     Une invitation par ROOM et destinataire ; purgée à expiration, à
     l'entrée dans la ROOM et avec la ROOM.
 
+### Mode en ligne (demande de Tim, 02/12/2026)
+
+Voir `docs/EN_LIGNE.md`.
+
+-   `online_tracks` : catalogue du mode en ligne (identifiant Apple, titre,
+    artiste, album, pochette, extrait, genre, année, rang Deezer, rareté,
+    thèmes, sources, `enabled`). Jamais supprimé.
+-   `user_cards` : (compte, morceau) → nombre d'exemplaires, dates de
+    découverte. Supprimé en cascade avec le compte.
+-   `online_participations` : une ligne par compte et partie en ligne
+    (début, bonnes réponses, place). Sert à la limite d'une partie par
+    heure. Supprimé en cascade avec le compte.
+-   Les parties elles-mêmes vivent en mémoire du serveur (moins de 6 min).
+
 ### UserSession
 
 -   `token_hash` (SHA-256 du jeton du cookie), `csrf_token`, `expires_at`

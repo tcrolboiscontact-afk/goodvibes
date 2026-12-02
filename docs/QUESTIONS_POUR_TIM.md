@@ -50,3 +50,11 @@ comportement par défaut (PROPOSITION) en attendant ; voir aussi
 
 26. Compte sans Google = identifiant + mot de passe, sans e-mail (aucun service d'envoi gratuit en place). Conséquence : un mot de passe oublié ne peut pas être récupéré, sauf si un compte Google a été lié. Plus tard, on pourra ajouter un e-mail facultatif de récupération (il faudra un service d'envoi, par exemple Brevo ou Resend en offre gratuite). OK pour l'instant ?
 27. Un compte Google déjà utilisé par un autre compte Goodvibes ne peut pas être lié (pas de fusion de deux comptes). OK ?
+
+## Goodvibes en ligne (02/12/2026)
+
+28. Raretés proposées : Face B, Single, Hit, Tube, Classique, Légende (plus un son est populaire sur Deezer, plus sa carte est prestigieuse et rare à tirer). Noms et seuils dans `packages/shared/src/online/rarity.ts`. OK ?
+29. Montants proposés : podium 40 / 25 / 15 Disques d'or (+1 diamant au 1er), doublon 2 à 20 dorés selon la rareté, collection complétée 50 à 600 dorés + 1 à 3 diamants. Pas de podium en solo ni sans bonne réponse. À ajuster ?
+30. Récompenses de collection : seulement des Disques pour l'instant. Veux-tu aussi des cosmétiques (par exemple un titre « Collectionneur ») ?
+31. Quitter l'appli : 3 s de tolérance avant d'être sorti de la partie (pour une notification). OK ?
+32. Une partie quittée en salle d'attente (avant le départ) ne compte pas dans la limite d'une heure. OK ?
