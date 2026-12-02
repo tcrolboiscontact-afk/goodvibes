@@ -89,6 +89,23 @@ describe('API ROOM', () => {
     expect((await app.inject({ method: 'GET', url: '/api/rooms/ZZZZZZ' })).statusCode).toBe(404);
   });
 
+  it('refuse les pseudos insultants ou haineux, avec un message clair', async () => {
+    const res = await app.inject({ method: 'POST', url: '/api/rooms', payload: { nickname: 'n4z1' } });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ error: 'VALIDATION', message: 'Ce pseudo n’est pas autorisé. Choisis-en un autre.' });
+
+    const s = await create('Tim');
+    expect((await join(s.room.code, 'c o n n a r d')).statusCode).toBe(400);
+    expect((await join(s.room.code, 'Nazim')).statusCode).toBe(201);
+    const rename = await app.inject({
+      method: 'PATCH',
+      url: `/api/rooms/${s.room.code}/players/me`,
+      headers: bearer(s),
+      payload: { nickname: 'Hitler' },
+    });
+    expect(rename.statusCode).toBe(400);
+  });
+
   it('refuse un pseudo déjà pris', async () => {
     const s = await create('Tim');
     const res = await join(s.room.code, 'tim');

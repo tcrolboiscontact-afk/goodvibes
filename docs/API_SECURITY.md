@@ -85,6 +85,7 @@
 -   Reconnexion : jeton aléatoire suffisamment robuste ; conserver
     uniquement son hash côté serveur.
 -   Les pseudos ne sont pas des identifiants.
+-   Les pseudos passent par un filtre (insultes, haine, etc.) côté serveur : voir `packages/shared/src/moderation/nicknameBlocklist.ts`.
 -   Renouveler/faire expirer les sessions selon une politique définie.
 -   Protéger contre la réutilisation d'un code de salle après fermeture.
 

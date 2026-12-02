@@ -149,6 +149,7 @@ describe('comptes Google (VALIDÉ 30/11)', () => {
     expect(initialNickname('Jean-Christophe de La Fontaine-Durand')).toHaveLength(20);
     expect(initialNickname(null)).toBe('Joueur');
     expect(initialNickname('   ')).toBe('Joueur');
+    expect(initialNickname('Adolf Hitler')).toBe('Joueur');
   });
 
   it('modifier pseudo, photo et accessoires : CSRF exigé ; sans session 401', async () => {
@@ -158,6 +159,9 @@ describe('comptes Google (VALIDÉ 30/11)', () => {
     expect(noCsrf.statusCode).toBe(403);
     const headers = { 'x-csrf-token': csrf };
     expect((await app.inject({ method: 'PATCH', url: '/api/account', cookies: { mc_session: session }, headers, payload: { nickname: 'Timo' } })).statusCode).toBe(200);
+    const insult = await app.inject({ method: 'PATCH', url: '/api/account', cookies: { mc_session: session }, headers, payload: { nickname: 'sale arabe' } });
+    expect(insult.statusCode).toBe(400);
+    expect(insult.json().message).toBe('Ce pseudo n’est pas autorisé. Choisis-en un autre.');
     expect(
       (await app.inject({ method: 'PUT', url: '/api/account/photo', cookies: { mc_session: session }, headers: { ...headers, 'content-type': 'image/jpeg' }, payload: JPEG })).statusCode,
     ).toBe(200);
