@@ -9,6 +9,9 @@ import {
   artistBonusGold,
   matchTitle,
   simplifyTitle,
+  computeStreak,
+  streakBonusPct,
+  boostedWeights,
 } from '../src/index.js';
 
 describe('réponses du blindtest en ligne', () => {
@@ -126,5 +129,34 @@ describe('classement en ligne', () => {
 
   it('récompense de collection croissante avec la taille', () => {
     expect(collectionReward(4).gold).toBeLessThan(collectionReward(12).gold);
+  });
+});
+
+describe('série de jours en ligne', () => {
+  // 12:00 à Paris le 10/12/2026 = 11:00 UTC.
+  const day = (d: number, h = 11) => new Date(Date.UTC(2026, 11, d, h));
+  it('barème : +5 % par jour à partir du 2e, plafond +30 %', () => {
+    expect([0, 1, 2, 3, 7, 8, 30].map(streakBonusPct)).toEqual([0, 0, 5, 10, 30, 30, 30]);
+  });
+  it('compte les jours d’affilée, aujourd’hui compris', () => {
+    expect(computeStreak([day(8), day(9), day(10)], day(10, 15))).toEqual({ days: 3, playedToday: true, bonusPct: 10 });
+  });
+  it('pas encore joué aujourd’hui : la série d’hier compte et la prochaine partie la prolonge', () => {
+    expect(computeStreak([day(8), day(9)], day(10))).toEqual({ days: 2, playedToday: false, bonusPct: 10 });
+  });
+  it('un jour manqué remet la série à zéro', () => {
+    expect(computeStreak([day(6), day(7), day(8)], day(10))).toEqual({ days: 0, playedToday: false, bonusPct: 0 });
+    expect(computeStreak([], day(10))).toEqual({ days: 0, playedToday: false, bonusPct: 0 });
+  });
+  it('plusieurs parties le même jour ne comptent qu’un jour', () => {
+    expect(computeStreak([day(9, 8), day(9, 20), day(10, 9)], day(10, 12)).days).toBe(2);
+  });
+  it('jour calendaire de Paris (minuit à Paris, pas UTC)', () => {
+    // 23:30 UTC le 9 = 00:30 à Paris le 10.
+    const lateNight = new Date(Date.UTC(2026, 11, 9, 23, 30));
+    expect(computeStreak([day(9, 12), lateNight], day(10, 12))).toMatchObject({ days: 2, playedToday: true });
+  });
+  it('le bonus ne touche que Tube, Classique et Légende', () => {
+    expect(boostedWeights({ faceb: 10, tube: 10, legende: 1 }, 30)).toEqual({ faceb: 1000, tube: 1300, legende: 130 });
   });
 });

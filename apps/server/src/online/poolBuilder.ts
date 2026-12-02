@@ -312,8 +312,17 @@ export function createPoolBuilder(db: Db, opts: PoolBuildOptions = {}) {
   async function currentBuild(): Promise<{ id: string; done: Set<string> }> {
     const [open] = await db.select().from(onlinePoolBuilds).where(isNull(onlinePoolBuilds.finishedAt)).orderBy(desc(onlinePoolBuilds.startedAt)).limit(1);
     if (open) return { id: open.id, done: new Set(open.doneSources) };
-    const [created] = await db.insert(onlinePoolBuilds).values({ startedAt: now() }).returning();
-    return { id: created!.id, done: new Set() };
+    // Sources ajoutées depuis une construction récente : on ne va chercher que les nouvelles
+    // (la reconstruction complète reste hebdomadaire).
+    const [recent] = await db
+      .select()
+      .from(onlinePoolBuilds)
+      .where(gt(onlinePoolBuilds.finishedAt, new Date(now().getTime() - POOL_REBUILD_AFTER_MS)))
+      .orderBy(desc(onlinePoolBuilds.finishedAt))
+      .limit(1);
+    const done = recent?.doneSources ?? [];
+    const [created] = await db.insert(onlinePoolBuilds).values({ startedAt: now(), doneSources: done }).returning();
+    return { id: created!.id, done: new Set(done) };
   }
 
   async function collect(): Promise<{ added: number; build: string }> {
@@ -431,7 +440,12 @@ export function createPoolBuilder(db: Db, opts: PoolBuildOptions = {}) {
     await recomputeRaritiesIn(db);
   }
 
-  return { build, collect, save, rate, rateArtists, recomputeRarities, deezerTrack, deezerArtist, chartIds, search };
+  /** Clés de toutes les sources (pour savoir si de nouvelles sources ont été ajoutées). */
+  function sourceKeys(): string[] {
+    return sourcesList().map((s) => s.key);
+  }
+
+  return { build, collect, save, rate, rateArtists, recomputeRarities, deezerTrack, deezerArtist, chartIds, search, sourceKeys };
 }
 
 /** Recalcule la rareté de tout le catalogue selon la popularité Deezer (répartition fixe). */
@@ -498,15 +512,18 @@ export const POOL_REBUILD_AFTER_MS = 7 * 24 * 3600_000;
 
 /**
  * À construire (ou à reprendre) : construction inachevée, aucune construction terminée depuis
- * une semaine, morceaux pas encore notés par Deezer, ou trop peu de morceaux.
+ * une semaine, nouvelles sources (`sourceKeys`) jamais parcourues, morceaux pas encore notés par Deezer.
  */
-export async function poolNeedsBuild(db: Db, at: Date): Promise<boolean> {
+export async function poolNeedsBuild(db: Db, at: Date, sourceKeys?: readonly string[]): Promise<boolean> {
   const [recent] = await db
-    .select({ id: onlinePoolBuilds.id })
+    .select({ id: onlinePoolBuilds.id, doneSources: onlinePoolBuilds.doneSources })
     .from(onlinePoolBuilds)
     .where(gt(onlinePoolBuilds.finishedAt, new Date(at.getTime() - POOL_REBUILD_AFTER_MS)))
+    .orderBy(desc(onlinePoolBuilds.finishedAt))
     .limit(1);
   if (!recent) return true;
+  // Nouvelles sources ajoutées depuis la dernière construction : à compléter tout de suite.
+  if (sourceKeys && sourceKeys.some((k) => !recent.doneSources.includes(k))) return true;
   const [pending] = await db.select({ n: sql<number>`count(*)` }).from(onlineTracks).where(isNull(onlineTracks.deezerRank));
   return Number(pending?.n ?? 0) > 0;
 }

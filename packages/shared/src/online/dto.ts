@@ -1,3 +1,5 @@
+import type { OnlineStreak } from './streak.js';
+import type { MusicStyleKey } from './styles.js';
 import { z } from 'zod';
 import type { CompositionItem } from '../cosmetics.js';
 import type { EmoteConfig, EmoteSend, EmoteShown } from '../emotes.js';
@@ -14,6 +16,8 @@ export interface CardView {
   album: string | null;
   artworkUrl: string | null;
   genre: string | null;
+  /** Style musical regroupé (Rap, Pop, Rock, Jeux vidéo…). */
+  style: MusicStyleKey;
   releaseYear: number | null;
   rarity: CardRarity;
   /** Popularité Deezer (0 à 1 000 000), null si inconnue. */
@@ -82,6 +86,8 @@ export interface OnlineStatus {
   cooldownMs: number;
   /** Invitations d'amis en cours. */
   invitations: OnlineInvitation[];
+  /** Série de jours d'affilée et bonus de rareté de la prochaine partie. */
+  streak: OnlineStreak;
 }
 
 /** Invitation d'un ami dans une partie en ligne (valable pendant la salle d'attente). */

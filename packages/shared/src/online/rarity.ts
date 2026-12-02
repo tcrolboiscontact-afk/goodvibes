@@ -17,8 +17,9 @@ export interface CardRarityDef {
    */
   share: number;
   /**
-   * Poids de tirage d'un morceau de cette rareté (hors cartes garanties). Le tirage choisit
-   * d'abord la rareté selon ces poids, puis un morceau au hasard dedans.
+   * Poids de tirage (pour 10 000) d'un morceau de cette rareté, pour les cartes libres. Le tirage
+   * choisit d'abord la rareté selon ces poids, puis un morceau au hasard dedans.
+   * Revus le 02/12/2026 (Tim : trop de hautes raretés) : voir docs/EN_LIGNE.md pour les chances.
    */
   drawWeight: number;
   /** Disques d'or gagnés pour un doublon. */
@@ -28,19 +29,19 @@ export interface CardRarityDef {
 }
 
 export const CARD_RARITY_DEFS: Record<CardRarity, CardRarityDef> = {
-  faceb: { key: 'faceb', label: 'Face B', share: 35, drawWeight: 34, duplicateGold: 2, color: '#a3acb9' },
-  single: { key: 'single', label: 'Single', share: 27, drawWeight: 27, duplicateGold: 3, color: '#22d3ee' },
-  hit: { key: 'hit', label: 'Hit', share: 18, drawWeight: 19, duplicateGold: 5, color: '#a78bfa' },
-  tube: { key: 'tube', label: 'Tube', share: 11, drawWeight: 11, duplicateGold: 8, color: '#f472b6' },
-  classique: { key: 'classique', label: 'Classique', share: 6, drawWeight: 6, duplicateGold: 12, color: '#fbbf24' },
-  legende: { key: 'legende', label: 'Légende', share: 3, drawWeight: 3, duplicateGold: 20, color: '#ff4d6d' },
+  faceb: { key: 'faceb', label: 'Face B', share: 35, drawWeight: 6060, duplicateGold: 2, color: '#a3acb9' },
+  single: { key: 'single', label: 'Single', share: 27, drawWeight: 3090, duplicateGold: 3, color: '#22d3ee' },
+  hit: { key: 'hit', label: 'Hit', share: 18, drawWeight: 600, duplicateGold: 5, color: '#a78bfa' },
+  tube: { key: 'tube', label: 'Tube', share: 11, drawWeight: 175, duplicateGold: 8, color: '#f472b6' },
+  classique: { key: 'classique', label: 'Classique', share: 6, drawWeight: 60, duplicateGold: 12, color: '#fbbf24' },
+  legende: { key: 'legende', label: 'Légende', share: 3, drawWeight: 15, duplicateGold: 20, color: '#ff4d6d' },
 };
 
 /**
  * Cartes garanties dans chaque partie (demande de Tim, 02/12/2026) : au moins une carte Tube ou
  * plus (rareté tirée selon ces poids, dégressifs), et au moins deux cartes entre Single et Hit.
  */
-export const GUARANTEED_HIGH_WEIGHTS: Partial<Record<CardRarity, number>> = { tube: 70, classique: 22, legende: 8 };
+export const GUARANTEED_HIGH_WEIGHTS: Partial<Record<CardRarity, number>> = { tube: 94, classique: 5, legende: 1 };
 export const GUARANTEED_MID: { rarities: readonly CardRarity[]; count: number } = { rarities: ['single', 'hit'], count: 2 };
 
 export const cardRarityRank = (r: CardRarity) => CARD_RARITIES.indexOf(r);
@@ -85,4 +86,24 @@ export function artistBonusGold(fans: number | null | undefined): number {
   const hi = Math.log10(15_000_000);
   const t = Math.min(1, Math.max(0, (Math.log10(fans) - lo) / (hi - lo)));
   return Math.round(15 - t * 13);
+}
+
+/**
+ * Série de jours (demande de Tim, 02/12/2026) : jouer en ligne chaque jour augmente la chance de
+ * meilleures cartes, avec un plafond. PROPOSITION : +5 % par jour d'affilée à partir du 2e jour,
+ * jusqu'à +30 % (7 jours). Le bonus multiplie les chances de Tube, Classique et Légende (cartes
+ * libres et carte garantie). Une partie à plusieurs utilise la moyenne des bonus des joueurs.
+ */
+export const STREAK_RULES = { perDayPct: 5, maxPct: 30, timeZone: 'Europe/Paris' } as const;
+
+export function streakBonusPct(days: number): number {
+  return Math.max(0, Math.min(STREAK_RULES.maxPct, (days - 1) * STREAK_RULES.perDayPct));
+}
+
+/** Poids de tirage avec le bonus de série appliqué aux hautes raretés. */
+export function boostedWeights(weights: Partial<Record<CardRarity, number>>, bonusPct: number): Partial<Record<CardRarity, number>> {
+  const out: Partial<Record<CardRarity, number>> = { ...weights };
+  for (const r of ['tube', 'classique', 'legende'] as const) if (out[r]) out[r] = Math.round(out[r]! * (100 + bonusPct));
+  for (const r of ['faceb', 'single', 'hit'] as const) if (out[r]) out[r] = out[r]! * 100;
+  return out;
 }

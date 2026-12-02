@@ -113,6 +113,26 @@ describe('catalogue du mode en ligne', () => {
     expect(rows.every((r) => (r.deezerRank ?? 0) > 0)).toBe(true);
     expect(rows.find((r) => r.title === 'Flowers')!.deezerArtistId).toBe('77');
     expect(await poolNeedsBuild(db, new Date())).toBe(false);
+    expect(await poolNeedsBuild(db, new Date(), builder.sourceKeys())).toBe(false);
+    // Nouvelle source ajoutée (pays) : à compléter sans attendre la reconstruction hebdomadaire,
+    // et seules les nouvelles sources sont parcourues.
+    const calls: string[] = [];
+    const more = createPoolBuilder(db, {
+      fetch: (async (input: string | URL) => {
+        calls.push(String(input));
+        return base(input);
+      }) as typeof fetch,
+      sleep: async () => undefined,
+      appleIntervalMs: 0,
+      deezerIntervalMs: 0,
+      sources: { countries: ['fr', 'us'], artists: [], themes: [], extras: [] },
+    });
+    expect(await poolNeedsBuild(db, new Date(), more.sourceKeys())).toBe(true);
+    await more.build();
+    const charts = calls.filter((u) => u.includes('rss.applemarketingtools.com'));
+    expect(charts.length).toBe(1);
+    expect(charts[0]).toContain('/us/');
+    expect(await poolNeedsBuild(db, new Date(), more.sourceKeys())).toBe(false);
     await close();
   });
 

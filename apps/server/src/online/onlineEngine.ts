@@ -101,6 +101,14 @@ export interface OnlineEngineDeps {
   minPool?: number;
 }
 
+/**
+ * Carte gagnée avant la fin de l'extrait, artiste pas encore trouvé : l'artiste (et ce qui le
+ * trahit : album, pochette, lien) reste caché jusqu'à la fin du temps (demande de Tim, 02/12/2026).
+ */
+export function hideArtist(card: CardView): CardView {
+  return { ...card, artist: '', album: null, artworkUrl: null, appleMusicUrl: null, artistFans: null };
+}
+
 export const audioPath = (token: string) => `/api/online/audio/${token}`;
 
 export function createOnlineEngine(deps: OnlineEngineDeps) {
@@ -162,7 +170,11 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
       artistFound: p.artistFound.get(r.round) ?? null,
       artistGold: p.artistGold,
       guessesLeft: Math.max(0, ONLINE_RULES.maxGuessesPerRound - (p.guesses.get(r.round) ?? 0)),
-      cards: p.cards,
+      // Pendant l'extrait, la carte du morceau en cours ne dévoile pas l'artiste s'il reste à trouver.
+      cards:
+        r.phase === 'playing' && !p.artistFound.has(r.round)
+          ? p.cards.map((c) => (c.roundNumber === r.round ? { ...c, card: hideArtist(c.card) } : c))
+          : p.cards,
       missed: p.missed,
       // Seul le compte de test voit le morceau en cours (vérification du jeu par Tim).
       peek: p.tester && current ? { title: current.title, artist: current.artist } : null,
@@ -337,7 +349,9 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
   function maybeEndRoundEarly(r: Room): void {
     if (r.phase !== 'playing') return;
     const players = active(r);
-    if (players.length > 0 && players.every((p) => p.found.has(r.round))) {
+    // On écourte seulement quand chacun a trouvé le titre ET l'artiste : il reste toujours le
+    // temps de chercher l'artiste après le titre (demande de Tim, 02/12/2026).
+    if (players.length > 0 && players.every((p) => p.found.has(r.round) && p.artistFound.has(r.round))) {
       const soon = new Date(now().getTime() + 1_500);
       if (!r.phaseEndsAt || r.phaseEndsAt > soon) r.phaseEndsAt = soon;
     }
@@ -363,7 +377,10 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
       rooms.delete(r.id);
       return;
     }
-    const tracks = await deps.store.drawTracks(ONLINE_RULES.rounds);
+    // Bonus de série : moyenne des bonus des joueurs présents (PROPOSITION).
+    const streaks = await Promise.all(players.map((p) => deps.store.streak(p.userId)));
+    const bonusPct = Math.round(streaks.reduce((s, x) => s + x.bonusPct, 0) / players.length);
+    const tracks = await deps.store.drawTracks(ONLINE_RULES.rounds, bonusPct);
     if (tracks.length === 0) {
       for (const p of players) userRoom.delete(p.userId);
       rooms.delete(r.id);
@@ -517,7 +534,7 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
       p.cards.push({ roundNumber: round, card, count, duplicateGold });
       maybeEndRoundEarly(r);
       broadcast(r);
-      return { ok: true, correct: true, by: 'title', ms, card, count, duplicateGold };
+      return { ok: true, correct: true, by: 'title', ms, card: p.artistFound.has(round) ? card : hideArtist(card), count, duplicateGold };
     }
 
     if (!p.artistFound.has(round) && matchArtist(text, track.artist)) {
@@ -529,7 +546,8 @@ export function createOnlineEngine(deps: OnlineEngineDeps) {
       } catch (err) {
         deps.log?.error({ err }, 'online artist bonus failed');
       }
-      deps.emitMe(userId, myState(r, p));
+      maybeEndRoundEarly(r);
+      broadcast(r);
       return { ok: true, correct: false, artist: { gold }, guessesLeft };
     }
     deps.emitMe(userId, myState(r, p));

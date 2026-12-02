@@ -60,3 +60,6 @@ comportement par défaut (PROPOSITION) en attendant ; voir aussi
 32. Une partie quittée en salle d'attente (avant le départ) ne compte pas dans la limite d'une heure. OK ?
 33. Bonus artiste : 15 Disques d'or pour un artiste confidentiel (moins de 20 000 fans Deezer) jusqu'à 2 pour une star (15 millions de fans), 6 si inconnu. Le bonus compte aussi après avoir trouvé le titre. OK ?
 34. Invitation en ligne : la salle d'attente reste ouverte au moins 30 s après une invitation, 2 minutes au plus au total (sinon l'ami n'a pas le temps d'arriver). OK ?
+35. Série de jours : +5 % de chances de Tube, Classique et Légende par jour d'affilée à partir du 2e jour, jusqu'à +30 % au bout de 7 jours ; un jour manqué remet à zéro ; jour compté à l'heure de Paris ; à plusieurs, moyenne des bonus des joueurs. OK, ou plus fort (par exemple +10 %/jour, plafond +50 %) ?
+36. Raretés : sans série, un Classique tombe environ 1 partie sur 13 et une Légende 1 partie sur 57 (voir `docs/EN_LIGNE.md`). Ça te va, ou encore plus rare ?
+37. Styles de la collection : 16 styles (Jeux vidéo, Films & séries, Rap, R&B, Électro, Metal, Rock, Variété, K-pop, Latino, Afro, Jazz, Classique, Country, Enfants, Pop). Un style à ajouter ou fusionner ?

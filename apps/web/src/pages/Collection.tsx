@@ -2,6 +2,9 @@ import {
   CARD_RARITIES,
   CARD_RARITY_DEFS,
   cardRarityRank,
+  musicStyleLabel,
+  normalizeText,
+  type MusicStyleKey,
   type CardRarity,
   type CollectionDetail,
   type CollectionKind,
@@ -21,7 +24,27 @@ import { cardPreview, useCardPreview } from '../lib/cardPreview.js';
 import { onlineApi } from '../lib/online.js';
 import { PauseIcon, PlayIcon } from '../components/game/icons.js';
 
-const KIND_LABEL: Record<CollectionKind, string> = { theme: 'Thèmes', artist: 'Artistes', album: 'Albums', genre: 'Genres' };
+const KIND_LABEL: Record<CollectionKind, string> = { theme: 'Thèmes', artist: 'Artistes', album: 'Albums', genre: 'Styles' };
+const KIND_ONE: Record<CollectionKind, string> = { theme: 'Thème', artist: 'Artiste', album: 'Album', genre: 'Style musical' };
+
+/** Recherche tolérante (accents, casse). */
+const matches = (q: string, ...fields: Array<string | null | undefined>) => {
+  const n = normalizeText(q);
+  return !n || fields.some((f) => f && normalizeText(f).includes(n));
+};
+
+function SearchBox({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+  return (
+    <input
+      type="search"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      aria-label={placeholder}
+      className="min-h-11 w-full rounded-full border border-line bg-surface px-4 text-sm outline-none focus:border-accent sm:max-w-xs"
+    />
+  );
+}
 const PAGE = 24;
 
 /**
@@ -103,13 +126,22 @@ function Chip({ active, onClick, children, color }: { active: boolean; onClick: 
 
 function CardsTab({ cards }: { cards: OwnedCard[] }) {
   const [rarity, setRarity] = useState<CardRarity | null>(null);
-  const [sort, setSort] = useState<'recent' | 'rarity'>('recent');
+  const [style, setStyle] = useState<MusicStyleKey | null>(null);
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<'recent' | 'rarity' | 'artist'>('recent');
   const [limit, setLimit] = useState(PAGE * 2);
   const [open, setOpen] = useState<OwnedCard | null>(null);
+  const styles = useMemo(() => {
+    const counts = new Map<MusicStyleKey, number>();
+    for (const c of cards) counts.set(c.style, (counts.get(c.style) ?? 0) + 1);
+    return [...counts].sort((a, b) => b[1] - a[1]);
+  }, [cards]);
   const shown = useMemo(() => {
-    const list = rarity ? cards.filter((c) => c.rarity === rarity) : cards;
-    return sort === 'rarity' ? [...list].sort((a, b) => cardRarityRank(b.rarity) - cardRarityRank(a.rarity)) : list;
-  }, [cards, rarity, sort]);
+    const list = cards.filter((c) => (!rarity || c.rarity === rarity) && (!style || c.style === style) && matches(query, c.title, c.artist, c.album));
+    if (sort === 'rarity') return [...list].sort((a, b) => cardRarityRank(b.rarity) - cardRarityRank(a.rarity));
+    if (sort === 'artist') return [...list].sort((a, b) => a.artist.localeCompare(b.artist, 'fr') || a.title.localeCompare(b.title, 'fr'));
+    return list;
+  }, [cards, rarity, style, query, sort]);
 
   if (cards.length === 0) {
     return (
@@ -124,7 +156,33 @@ function CardsTab({ cards }: { cards: OwnedCard[] }) {
   }
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <SearchBox value={query} onChange={setQuery} placeholder="Chercher un titre, un artiste…" />
+        <select
+          value={style ?? ''}
+          onChange={(e) => setStyle((e.target.value || null) as MusicStyleKey | null)}
+          aria-label="Style musical"
+          className="min-h-11 rounded-full border border-line bg-surface px-4 text-sm"
+        >
+          <option value="">Tous les styles</option>
+          {styles.map(([k, n]) => (
+            <option key={k} value={k}>
+              {musicStyleLabel(k)} ({n})
+            </option>
+          ))}
+        </select>
+        <select
+          value={sort}
+          onChange={(e) => setSort(e.target.value as typeof sort)}
+          aria-label="Trier"
+          className="min-h-11 rounded-full border border-line bg-surface px-4 text-sm"
+        >
+          <option value="recent">Plus récentes</option>
+          <option value="rarity">Plus rares</option>
+          <option value="artist">Par artiste (A à Z)</option>
+        </select>
+      </div>
+      <div className="flex flex-wrap gap-2" aria-label="Rareté">
         <Chip active={!rarity} onClick={() => setRarity(null)}>
           Toutes
         </Chip>
@@ -133,16 +191,9 @@ function CardsTab({ cards }: { cards: OwnedCard[] }) {
             {CARD_RARITY_DEFS[r].label}
           </Chip>
         ))}
-        <span className="mx-1 hidden w-px bg-line sm:block" />
-        <Chip active={sort === 'recent'} onClick={() => setSort('recent')}>
-          Récentes
-        </Chip>
-        <Chip active={sort === 'rarity'} onClick={() => setSort('rarity')}>
-          Plus rares
-        </Chip>
       </div>
       {shown.length === 0 ? (
-        <p className="text-muted">Pas encore de carte de cette rareté.</p>
+        <p className="text-muted">Aucune carte ne correspond.</p>
       ) : (
         <div className="gv-grid">
           {shown.slice(0, limit).map((c) => (
@@ -274,31 +325,58 @@ function Ring({ owned, total, size = 44 }: { owned: number; total: number; size?
 }
 
 function CollectionsTab({ collections }: { collections: CollectionSummary[] }) {
-  const kinds = (['theme', 'artist', 'album', 'genre'] as const).filter((k) => collections.some((c) => c.kind === k));
-  const [kind, setKind] = useState<CollectionKind | 'started'>('started');
+  // Un type de collection à la fois (rangement demandé par Tim, 02/12/2026).
+  const kinds = (['artist', 'album', 'genre', 'theme'] as const).filter((k) => collections.some((c) => c.kind === k));
+  const [kind, setKind] = useState<CollectionKind>(kinds[0] ?? 'artist');
+  const [startedOnly, setStartedOnly] = useState(true);
+  const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(PAGE);
+  const ofKind = useMemo(() => collections.filter((c) => c.kind === kind), [collections, kind]);
+  const started = ofKind.filter((c) => c.owned > 0).length;
   const list = useMemo(() => {
-    const base = kind === 'started' ? collections.filter((c) => c.owned > 0) : collections.filter((c) => c.kind === kind);
-    return [...base].sort((a, b) => Number(a.completed) - Number(b.completed) || b.owned / b.total - a.owned / a.total);
-  }, [collections, kind]);
+    const base = ofKind.filter((c) => (!startedOnly || c.owned > 0 || query) && matches(query, c.name, c.subtitle));
+    if (kind === 'album') {
+      // Albums rangés par artiste, puis par nom.
+      return [...base].sort((a, b) => (a.subtitle ?? '').localeCompare(b.subtitle ?? '', 'fr') || a.name.localeCompare(b.name, 'fr'));
+    }
+    if (kind === 'genre' || kind === 'theme') return [...base].sort((a, b) => b.total - a.total);
+    return [...base].sort((a, b) => Number(a.completed) - Number(b.completed) || b.owned / b.total - a.owned / a.total || a.name.localeCompare(b.name, 'fr'));
+  }, [ofKind, startedOnly, query, kind]);
   const done = collections.filter((c) => c.completed).length;
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted">
         {done} collection{done > 1 ? 's' : ''} complétée{done > 1 ? 's' : ''} sur {collections.length}. Complète-les pour gagner des Disques.
       </p>
-      <div className="flex flex-wrap gap-2">
-        <Chip active={kind === 'started'} onClick={() => { setKind('started'); setLimit(PAGE); }}>
-          Commencées
-        </Chip>
+      <div className="grid grid-cols-2 gap-1 rounded-2xl border border-line bg-surface p-1 sm:inline-grid sm:grid-cols-4 sm:self-start" role="tablist" aria-label="Type de collection">
         {kinds.map((k) => (
-          <Chip key={k} active={kind === k} onClick={() => { setKind(k); setLimit(PAGE); }}>
+          <button
+            key={k}
+            type="button"
+            role="tab"
+            aria-selected={kind === k}
+            onClick={() => {
+              setKind(k);
+              setLimit(PAGE);
+            }}
+            className={`min-h-10 rounded-xl px-4 text-sm font-semibold transition ${kind === k ? 'bg-fg text-bg' : 'text-muted hover:text-fg'}`}
+          >
             {KIND_LABEL[k]}
-          </Chip>
+            <span className="ml-1.5 text-xs opacity-60">{collections.filter((c) => c.kind === k).length}</span>
+          </button>
         ))}
       </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <SearchBox value={query} onChange={setQuery} placeholder={`Chercher ${kind === 'album' ? 'un album' : kind === 'artist' ? 'un artiste' : kind === 'genre' ? 'un style' : 'un thème'}…`} />
+        <Chip active={startedOnly} onClick={() => setStartedOnly((v) => !v)}>
+          Commencées ({started})
+        </Chip>
+        <Chip active={!startedOnly} onClick={() => setStartedOnly((v) => !v)}>
+          Toutes ({ofKind.length})
+        </Chip>
+      </div>
       {list.length === 0 ? (
-        <p className="text-muted">Aucune collection commencée. Chaque carte gagnée en ouvre une.</p>
+        <p className="text-muted">{startedOnly && !query ? 'Aucune collection commencée ici. Chaque carte gagnée en ouvre une.' : 'Aucune collection ne correspond.'}</p>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {list.slice(0, limit).map((c) => (
@@ -310,7 +388,7 @@ function CollectionsTab({ collections }: { collections: CollectionSummary[] }) {
               >
                 <CollectionArt c={c} size="tile" />
                 <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-                  <span className="text-[10px] font-bold tracking-widest text-white/60 uppercase">{KIND_LABEL[c.kind].slice(0, -1)}</span>
+                  <span className="text-[10px] font-bold tracking-widest text-white/60 uppercase">{KIND_ONE[c.kind]}</span>
                   <span className="truncate text-base leading-tight font-bold">{c.name}</span>
                   <span className="truncate text-xs text-white/60">
                     {c.subtitle ? `${c.subtitle} · ` : ''}
@@ -362,7 +440,7 @@ export function CollectionDetailPage() {
           >
             <CollectionArt c={data} size="hero" />
             <div className="flex min-w-0 flex-1 flex-col gap-2">
-              <p className="text-xs font-bold tracking-widest text-white/70 uppercase">{KIND_LABEL[data.kind].slice(0, -1)}</p>
+              <p className="text-xs font-bold tracking-widest text-white/70 uppercase">{KIND_ONE[data.kind]}</p>
               <h1 className="text-3xl font-black tracking-tight md:text-4xl">{data.name}</h1>
               {data.subtitle && <p className="text-white/70">{data.subtitle}</p>}
               <div className="flex max-w-md items-center gap-3">

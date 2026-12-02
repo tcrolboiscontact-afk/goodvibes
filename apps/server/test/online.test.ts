@@ -3,7 +3,7 @@ import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { AddressInfo } from 'node:net';
 import { io as connect, type Socket } from 'socket.io-client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAccountService } from '../src/accounts/accountService.js';
 import { readWallet } from '../src/accounts/wallet.js';
 import { buildApp, type BuiltApp } from '../src/app.js';
@@ -199,8 +199,30 @@ describe('mode en ligne : partie', () => {
     const first = await findCurrent(a.userId);
     const res = await built.online.engine.guess(b.userId, TRACKS.find((t) => t.id === first)!.title);
     expect(res).toMatchObject({ ok: true, correct: true, by: 'title' });
+    // Titres trouvés : on laisse le temps de chercher l'artiste.
+    await tick(1_600);
+    expect(stateOf(a.userId)!.state.phase).toBe('playing');
+    const artist = TRACKS.find((t) => t.id === first)!.artist;
+    await built.online.engine.guess(a.userId, artist);
+    await built.online.engine.guess(b.userId, artist);
     await tick(1_600);
     expect(stateOf(a.userId)!.state.phase).toBe('reveal');
+  });
+
+  it('carte trouvée : l’artiste reste caché jusqu’à la fin du temps (ou jusqu’à ce qu’on le trouve)', async () => {
+    const { a, b } = await startDuo();
+    const first = await findCurrent(a.userId);
+    const track = TRACKS.find((t) => t.id === first)!;
+    const json = JSON.stringify(stateOf(a.userId));
+    expect(json).not.toContain(track.artist);
+    expect(stateOf(a.userId)!.me.cards[0]!.card).toMatchObject({ title: track.title, artist: '' });
+    await built.online.engine.guess(a.userId, track.artist);
+    expect(stateOf(a.userId)!.me.cards[0]!.card.artist).toBe(track.artist);
+    // L'autre joueur trouve le titre sans l'artiste : caché pour lui, révélé à la fin.
+    const res = await built.online.engine.guess(b.userId, track.title);
+    expect(res).toMatchObject({ ok: true, correct: true, card: { artist: '' } });
+    await tick(30_000);
+    expect(stateOf(b.userId)!.me.cards[0]!.card.artist).toBe(track.artist);
   });
 
   it('8 morceaux, classement par bonnes réponses puis rapidité, podium en Disques', async () => {
@@ -234,12 +256,12 @@ describe('mode en ligne : partie', () => {
     const results = [];
     for (const t of alpha) results.push(await built.online.store.grantCard(a.userId, t, `g:${t.id}`));
     expect(results.slice(0, 3).every((r) => r.completed.length === 0)).toBe(true);
-    expect(results[3]!.completed.map((c) => c.key)).toContain('artist:alpha');
+    expect(results[3]!.completed.map((c) => c.key)).toContain('artist:artiste-alpha');
     const coll = await db
       .select()
       .from(walletTransactions)
       .where(and(eq(walletTransactions.userId, a.userId), eq(walletTransactions.reason, 'collection')));
-    expect(coll.map((c) => c.ref)).toContain('artist:alpha');
+    expect(coll.map((c) => c.ref)).toContain('artist:artiste-alpha');
   });
 
   it('une partie par heure, comptée depuis le début de la dernière', async () => {
@@ -261,7 +283,7 @@ describe('mode en ligne : partie', () => {
     await tick(5_000);
     for (let round = 1; round <= 8; round++) {
       await findCurrent(a.userId);
-      await tick(2_000);
+      await tick(30_000);
       await tick(8_000);
     }
     expect(built.online.engine.roomCount()).toBe(0);
@@ -314,6 +336,24 @@ describe('mode en ligne : routes', () => {
     expect(outsider.statusCode).toBe(404);
   });
 
+  it('série de jours : statut et bonus moyen des joueurs au tirage', async () => {
+    await seed();
+    const [a, b] = await Promise.all([makeUser(1), makeUser(2)]);
+    const daysAgo = (d: number) => new Date(clock.getTime() - d * 86_400_000);
+    // a : hier et avant-hier (la partie d'aujourd'hui fera 3 jours, +10 %) ; b : rien.
+    await db.insert(onlineParticipations).values([1, 2].map((d) => ({ userId: a.userId, gameId: crypto.randomUUID(), startedAt: daysAgo(d) })));
+    const status = await app.inject({ method: 'GET', url: '/api/online/status', cookies: { mc_session: a.session } });
+    expect(status.json().streak).toEqual({ days: 2, playedToday: false, bonusPct: 10 });
+    const spy = vi.spyOn(built.online.store, 'drawTracks');
+    await built.online.engine.search(a);
+    await built.online.engine.search(b);
+    await tick(30_000);
+    expect(spy).toHaveBeenCalledWith(8, 5);
+    spy.mockRestore();
+    const after = await app.inject({ method: 'GET', url: '/api/online/status', cookies: { mc_session: a.session } });
+    expect(after.json().streak).toEqual({ days: 3, playedToday: true, bonusPct: 10 });
+  });
+
   it('collection : cartes possédées et silhouettes sans indice', async () => {
     await seed();
     const a = await makeUser(1);
@@ -322,8 +362,8 @@ describe('mode en ligne : routes', () => {
     const overview = await app.inject({ method: 'GET', url: '/api/collection', cookies: { mc_session: a.session } });
     const body = overview.json<{ cards: Array<{ trackId: string }>; collections: Array<{ key: string; owned: number; total: number }> }>();
     expect(body.cards.map((c) => c.trackId)).toEqual(['t0']);
-    expect(body.collections.find((c) => c.key === 'artist:alpha')).toMatchObject({ owned: 1, total: 4 });
-    const detail = await app.inject({ method: 'GET', url: '/api/collection/artist%3Aalpha', cookies: { mc_session: a.session } });
+    expect(body.collections.find((c) => c.key === 'artist:artiste-alpha')).toMatchObject({ owned: 1, total: 4 });
+    const detail = await app.inject({ method: 'GET', url: '/api/collection/artist%3Aartiste-alpha', cookies: { mc_session: a.session } });
     const d = detail.json<{ cards: Array<{ owned: boolean; card: Record<string, unknown> }> }>();
     const hidden = d.cards.filter((x) => !x.owned);
     expect(hidden).toHaveLength(3);
@@ -547,8 +587,67 @@ describe('notifications et écoute de la collection', () => {
     await seed();
     const a = await makeUser(1);
     const overview = await built.online.store.overview(a.userId);
-    const alpha = overview.collections.find((c) => c.key === 'artist:alpha')!;
+    const alpha = overview.collections.find((c) => c.key === 'artist:artiste-alpha')!;
     expect(alpha.coverUrls).toEqual([]);
     expect(alpha.rarityCounts).toEqual({ single: 4 });
   });
+});
+
+describe('tirage : simulation de 10 000 parties', () => {
+  it('chances d’apparition conformes aux valeurs annoncées', async () => {
+    const { createOnlineStore } = await import('../src/online/onlineStore.js');
+    const { randomInt } = await import('node:crypto');
+    const rarities = ['faceb', 'single', 'hit', 'tube', 'classique', 'legende'] as const;
+    await db.insert(onlineTracks).values(
+      rarities.flatMap((r, k) =>
+        Array.from({ length: 30 }, (_, i) => ({
+          id: `s${k}-${i}`,
+          title: `T${k}-${i}`,
+          artist: `A${k}-${i}`,
+          previewUrl: `https://audio-ssl.itunes.apple.com/p/${k}-${i}.m4a`,
+          rarity: r,
+        })),
+      ),
+    );
+    const store = createOnlineStore(db, { randomInt: (n) => randomInt(n), requirePreview: true });
+    const simulate = async (bonusPct: number) => {
+      const games = 10_000;
+      const count = Object.fromEntries(rarities.map((r) => [r, 0])) as Record<(typeof rarities)[number], number>;
+      const atLeastOne = { ...count };
+      for (let g = 0; g < games; g++) {
+        const draw = await store.drawTracks(8, bonusPct);
+        const seen = new Set<string>();
+        for (const t of draw) {
+          count[t.rarity as keyof typeof count]++;
+          seen.add(t.rarity);
+        }
+        for (const r of seen) atLeastOne[r as keyof typeof count]++;
+        expect(draw.filter((t) => ['tube', 'classique', 'legende'].includes(t.rarity)).length).toBeGreaterThanOrEqual(1);
+        expect(draw.filter((t) => ['single', 'hit'].includes(t.rarity)).length).toBeGreaterThanOrEqual(2);
+      }
+      const perGame = (r: keyof typeof count) => count[r] / games;
+      if (process.env.SIM_LOG) console.log(JSON.stringify({ bonusPct, perGame: rarities.map((r) => [r, perGame(r)]), atLeastOne }));
+      return { perGame, atLeastOne: (r: keyof typeof count) => atLeastOne[r] / games };
+    };
+    // Attendu sans série : Hit 0,63, Tube 1,03, Classique 0,08, Légende 0,018 par partie.
+    const base = await simulate(0);
+    expect(base.perGame('tube')).toBeGreaterThan(0.97);
+    expect(base.perGame('tube')).toBeLessThan(1.09);
+    expect(base.perGame('hit')).toBeGreaterThan(0.56);
+    expect(base.perGame('hit')).toBeLessThan(0.69);
+    expect(base.perGame('classique')).toBeGreaterThan(0.065);
+    expect(base.perGame('classique')).toBeLessThan(0.095);
+    expect(base.perGame('legende')).toBeGreaterThan(0.011);
+    expect(base.perGame('legende')).toBeLessThan(0.026);
+    expect(base.atLeastOne('legende')).toBeLessThan(0.03);
+    // Plus la rareté est haute, moins elle apparaît (le Tube est soutenu par la garantie).
+    expect(base.perGame('faceb')).toBeGreaterThan(base.perGame('hit'));
+    expect(base.perGame('classique')).toBeGreaterThan(base.perGame('legende'));
+    // Série au maximum (+30 %) : Légende 0,020, Classique 0,089 par partie environ.
+    const boosted = await simulate(30);
+    expect(boosted.perGame('classique')).toBeGreaterThan(0.075);
+    expect(boosted.perGame('classique')).toBeLessThan(0.105);
+    expect(boosted.perGame('legende')).toBeGreaterThan(0.013);
+    expect(boosted.perGame('legende')).toBeLessThan(0.029);
+  }, 240_000);
 });

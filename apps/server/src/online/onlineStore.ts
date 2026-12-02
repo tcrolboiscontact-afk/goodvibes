@@ -2,6 +2,9 @@ import {
   CARD_RARITIES,
   CARD_RARITY_DEFS,
   GUARANTEED_HIGH_WEIGHTS,
+  boostedWeights,
+  computeStreak,
+  type OnlineStreak,
   GUARANTEED_MID,
   collectionReward,
   isCardRarity,
@@ -77,12 +80,13 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
 
   /**
    * Tire `count` morceaux (demande de Tim, 02/12/2026) :
-   * - au moins un morceau Tube ou plus (Tube 70 %, Classique 22 %, Légende 8 %) ;
+   * - au moins un morceau Tube ou plus (Tube 94 %, Classique 5 %, Légende 1 %) ;
    * - au moins deux morceaux Single ou Hit ;
-   * - le reste selon les poids de rareté.
+   * - le reste selon les poids de rareté ;
+   * - `bonusPct` : bonus de série (Tube, Classique, Légende plus probables).
    * Pas deux fois le même artiste dans une partie tant que c'est possible ; ordre mélangé.
    */
-  async function drawTracks(count: number): Promise<OnlineTrackRow[]> {
+  async function drawTracks(count: number, bonusPct = 0): Promise<OnlineTrackRow[]> {
     const p = await pool();
     const picked: OnlineTrackRow[] = [];
     const usedIds = new Set<string>();
@@ -113,9 +117,10 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
       }
       return false;
     };
-    const baseWeights = Object.fromEntries(CARD_RARITIES.map((r) => [r, CARD_RARITY_DEFS[r].drawWeight])) as Record<CardRarity, number>;
+    // Bonus de série : multiplie les chances de Tube, Classique et Légende (pas la carte Single/Hit).
+    const baseWeights = boostedWeights(Object.fromEntries(CARD_RARITIES.map((r) => [r, CARD_RARITY_DEFS[r].drawWeight])), bonusPct);
     const midWeights = Object.fromEntries(GUARANTEED_MID.rarities.map((r) => [r, CARD_RARITY_DEFS[r].drawWeight]));
-    if (count > 0) pickAmong(GUARANTEED_HIGH_WEIGHTS);
+    if (count > 0) pickAmong(boostedWeights(GUARANTEED_HIGH_WEIGHTS, bonusPct));
     for (let i = 0; i < GUARANTEED_MID.count && picked.length < count; i++) pickAmong(midWeights);
     while (picked.length < count) if (!pickAmong(baseWeights)) break;
     // Mélange (Fisher-Yates) : la carte garantie n'arrive pas toujours en premier.
@@ -135,6 +140,17 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
       .orderBy(desc(onlineParticipations.startedAt))
       .limit(1);
     return row?.at ?? null;
+  }
+
+  /** Série de jours d'affilée en ligne (heure de Paris), à partir des 60 derniers débuts de partie. */
+  async function streak(userId: string): Promise<OnlineStreak> {
+    const rows = await db
+      .select({ at: onlineParticipations.startedAt })
+      .from(onlineParticipations)
+      .where(eq(onlineParticipations.userId, userId))
+      .orderBy(desc(onlineParticipations.startedAt))
+      .limit(60);
+    return computeStreak(rows.map((r) => r.at), now());
   }
 
   async function recordStart(gameId: string, userIds: readonly string[], at: Date): Promise<void> {
@@ -293,7 +309,7 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
     };
   }
 
-  return { pool, invalidate, poolSize, drawTracks, lastStart, recordStart, recordFinish, grantCard, creditArtist, creditPodium, ownedPreview, overview, detail, toCardView };
+  return { pool, invalidate, poolSize, drawTracks, lastStart, streak, recordStart, recordFinish, grantCard, creditArtist, creditPodium, ownedPreview, overview, detail, toCardView };
 }
 
 export type OnlineStore = ReturnType<typeof createOnlineStore>;

@@ -1,4 +1,4 @@
-import { CARD_RARITIES, collectionReward, isCardRarity, normalizeText, type CardView, type CollectionKind, type OwnedCard } from '@musicover/shared';
+import { CARD_RARITIES, collectionReward, isCardRarity, musicStyleLabel, musicStyleOf, normalizeText, type CardView, type CollectionKind, type OwnedCard } from '@musicover/shared';
 import type { OnlineTrackRow } from '../db/schema.js';
 import { THEME_SEEDS } from './poolSources.js';
 
@@ -7,7 +7,7 @@ import { THEME_SEEDS } from './poolSources.js';
  * par artiste, par album, par thème (Minecraft, Disney…) et par genre.
  * PROPOSITION : tailles minimales ci-dessous (une collection de 2 morceaux n'a pas d'intérêt).
  */
-export const COLLECTION_MIN_SIZE: Record<CollectionKind, number> = { artist: 4, album: 4, theme: 3, genre: 12 };
+export const COLLECTION_MIN_SIZE: Record<CollectionKind, number> = { artist: 4, album: 4, theme: 3, genre: 8 };
 
 export interface Collection {
   key: string;
@@ -29,14 +29,25 @@ export function buildCollections(tracks: readonly OnlineTrackRow[]): Collection[
     }
     g.trackIds.push(trackId);
   };
+  // Artiste principal (avant « feat. », « & », « , ») : « Damso & Hamza » range la carte chez Damso.
+  const mainName = (artist: string) => (artist.split(/,|&| feat\.? | ft\.? | x /i)[0] ?? artist).trim();
+  const spelling = new Map<string, string>();
   for (const t of tracks) {
-    add(`artist:${t.artistId ?? slug(t.artist)}`, 'artist', t.artist, null, t.id);
-    if (t.album && t.albumId) add(`album:${t.albumId}`, 'album', t.album, t.artist, t.id);
+    const main = mainName(t.artist);
+    const key = slug(main);
+    if (!spelling.has(key) || main === t.artist) spelling.set(key, main);
+  }
+  for (const t of tracks) {
+    const key = slug(mainName(t.artist));
+    add(`artist:${key}`, 'artist', spelling.get(key) ?? t.artist, null, t.id);
+    // Albums : pas de compilations « Various Artists » ni de singles isolés (taille minimale).
+    if (t.album && t.albumId && !/various artists|artistes divers|compilation/i.test(t.album)) add(`album:${t.albumId}`, 'album', t.album, mainName(t.artist), t.id);
     for (const theme of t.themes) {
       const label = THEME_SEEDS.find((s) => s.slug === theme)?.label ?? theme;
       add(`theme:${theme}`, 'theme', label, null, t.id);
     }
-    if (t.genre) add(`genre:${slug(t.genre)}`, 'genre', t.genre, null, t.id);
+    const style = musicStyleOf(t.genre, t.themes);
+    if (style !== 'autres') add(`genre:${style}`, 'genre', musicStyleLabel(style), null, t.id);
   }
   const order: CollectionKind[] = ['theme', 'artist', 'album', 'genre'];
   return [...groups.values()]
@@ -52,6 +63,7 @@ export function toCardView(t: OnlineTrackRow): CardView {
     album: t.album,
     artworkUrl: t.artworkUrl,
     genre: t.genre,
+    style: musicStyleOf(t.genre, t.themes),
     releaseYear: t.releaseYear,
     rarity: isCardRarity(t.rarity) ? t.rarity : CARD_RARITIES[0],
     popularity: t.deezerRank && t.deezerRank > 0 ? t.deezerRank : null,

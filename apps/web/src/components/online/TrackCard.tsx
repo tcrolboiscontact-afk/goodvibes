@@ -1,4 +1,4 @@
-import { CARD_RARITY_DEFS, cardRarityRank, popularityBars, type CardRarity, type CardView, type HiddenCard } from '@musicover/shared';
+import { CARD_RARITY_DEFS, cardRarityRank, musicStyleLabel, popularityBars, type CardRarity, type CardView, type HiddenCard } from '@musicover/shared';
 import { useRef, type CSSProperties, type PointerEvent } from 'react';
 import { prefersReducedMotion } from '../../lib/motion.js';
 
@@ -88,7 +88,7 @@ export function TrackCard({
         </div>
         <div className="gv-card-body">
           <p className="gv-title">{card.title}</p>
-          <p className="gv-artist">{card.artist}</p>
+          <p className="gv-artist">{card.artist || 'Artiste à trouver…'}</p>
           {size === 'sm' && (
             <div className="gv-sm-foot">
               <span>{card.releaseYear ?? ''}</span>
@@ -107,10 +107,16 @@ export function TrackCard({
                   <dd>{card.album}</dd>
                 </div>
               )}
-              {(card.releaseYear || card.genre) && (
+              {card.releaseYear && (
                 <div>
-                  <dt>{card.releaseYear ? 'Sortie' : 'Genre'}</dt>
-                  <dd>{[card.releaseYear, card.genre].filter(Boolean).join(' · ')}</dd>
+                  <dt>Sortie</dt>
+                  <dd>{card.releaseYear}</dd>
+                </div>
+              )}
+              {card.style !== 'autres' && (
+                <div>
+                  <dt>Style</dt>
+                  <dd>{musicStyleLabel(card.style)}</dd>
                 </div>
               )}
               <div>

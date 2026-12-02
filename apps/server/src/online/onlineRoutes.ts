@@ -98,10 +98,11 @@ export async function registerOnlineRoutes(app: FastifyInstance, deps: OnlineRou
 
   app.get('/api/online/status', async (req): Promise<OnlineStatus> => {
     const row = await requireUser(req);
-    const [next, size, cooldownMs] = await Promise.all([
+    const [next, size, cooldownMs, streak] = await Promise.all([
       deps.engine.nextGameAt(row.user.id),
       deps.store.poolSize(),
       deps.engine.cooldownFor(row.user.id),
+      deps.store.streak(row.user.id),
     ]);
     return {
       nextGameAt: next?.toISOString() ?? null,
@@ -110,6 +111,7 @@ export async function registerOnlineRoutes(app: FastifyInstance, deps: OnlineRou
       serverNow: now().toISOString(),
       cooldownMs,
       invitations: deps.engine.invitationsFor(row.user.id),
+      streak,
     };
   });
 

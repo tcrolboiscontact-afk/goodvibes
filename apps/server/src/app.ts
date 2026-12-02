@@ -300,10 +300,12 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
   let building = false;
   /** Catalogue réel : construit (ou repris) en arrière-plan s'il le faut. */
   async function buildPoolIfNeeded(): Promise<void> {
-    if (building || catalog.mode === 'demo' || !(await poolNeedsBuild(db, new Date()))) return;
+    if (building || catalog.mode === 'demo') return;
+    const builder = createPoolBuilder(db, { log: app.log });
+    if (!(await poolNeedsBuild(db, new Date(), builder.sourceKeys()))) return;
     building = true;
     try {
-      await createPoolBuilder(db, { log: app.log }).build();
+      await builder.build();
     } catch (err) {
       app.log.error({ err }, 'online pool build failed');
     } finally {

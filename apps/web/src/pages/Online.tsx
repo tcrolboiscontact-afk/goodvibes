@@ -9,6 +9,8 @@ import {
   type OnlinePlayerView,
   type OnlineRoomState,
   type OnlineStatus,
+  type OnlineStreak,
+  STREAK_RULES,
   type PublicPlayer,
 } from '@musicover/shared';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
@@ -158,6 +160,7 @@ function OnlineLobby({
       {status?.invitations.map((inv) => (
         <InvitationCard key={inv.id} invitation={inv} offset={status.offset} disabled={cooling || connecting} onJoin={onJoin} onDismiss={onDismiss} />
       ))}
+      {status?.streak && <StreakCard streak={status.streak} />}
       {status && !status.poolReady && <Notice>Le catalogue en ligne se prépare. Reviens dans quelques minutes.</Notice>}
       {cooling ? (
         <Card className="flex w-full flex-col items-center gap-1">
@@ -184,6 +187,30 @@ function OnlineLobby({
           Quitter la page, c’est quitter la partie. Tu gardes tes cartes.
         </Rule>
       </ul>
+    </div>
+  );
+}
+
+/** Série de jours d'affilée et bonus de rareté de la prochaine partie (calculés par le serveur). */
+function StreakCard({ streak }: { streak: OnlineStreak }) {
+  const maxed = streak.bonusPct >= STREAK_RULES.maxPct;
+  const title =
+    streak.days === 0
+      ? 'Joue chaque jour pour lancer ta série'
+      : `Série de ${streak.days} jour${streak.days > 1 ? 's' : ''}`;
+  const hint = streak.bonusPct > 0
+    ? `Prochaine partie : +${streak.bonusPct} % de chances de Tube, Classique et Légende${maxed ? ' (maximum)' : ''}.`
+    : streak.playedToday
+      ? 'Reviens demain : +5 % de chances de meilleures cartes.'
+      : `+${STREAK_RULES.perDayPct} % de chances de meilleures cartes par jour d’affilée, jusqu’à +${STREAK_RULES.maxPct} %.`;
+  return (
+    <div className="flex w-full items-center gap-3 rounded-2xl border border-line bg-surface/80 px-4 py-3 text-left" style={{ boxShadow: 'inset 3px 0 0 #fb923c' }}>
+      <span aria-hidden className="text-3xl">🔥</span>
+      <p className="min-w-0 flex-1">
+        <strong>{title}</strong>
+        <span className="block text-sm text-muted">{hint}</span>
+      </p>
+      {streak.bonusPct > 0 && <span className="rounded-full bg-orange-500/15 px-3 py-1 text-sm font-bold text-orange-400 tabular-nums">+{streak.bonusPct} %</span>}
     </div>
   );
 }
@@ -421,7 +448,9 @@ function Playing({
   const inputRef = useRef<HTMLInputElement>(null);
   const sameRound = me?.roundNumber === state.roundNumber;
   const lastCard = me?.cards.at(-1);
-  const found = won ?? (me?.found && sameRound && lastCard?.roundNumber === state.roundNumber ? { card: lastCard.card, count: lastCard.count, gold: lastCard.duplicateGold } : null);
+  // L'état serveur d'abord : il dévoile l'artiste dès qu'il est trouvé.
+  const fromMe = me?.found && sameRound && lastCard?.roundNumber === state.roundNumber ? { card: lastCard.card, count: lastCard.count, gold: lastCard.duplicateGold } : null;
+  const found = fromMe ?? won;
   const artistFound = sameRound ? me?.artistFound : null;
   const done = !!found && !!artistFound;
   const fraction = Math.min(1, remaining / ONLINE_RULES.snippetMs);
@@ -478,6 +507,7 @@ function Playing({
           <label htmlFor="online-guess" className="text-center text-lg font-semibold">
             {found ? 'Bonus : l’artiste ?' : 'Quel est le titre ?'}
           </label>
+          {found && <p className="-mt-2 text-center text-xs text-muted">Encore {Math.ceil(remaining / 1000)} s pour le trouver. Il sera dévoilé à la fin de l’extrait.</p>}
           {!found && (
             <p className="-mt-2 text-center text-xs text-muted">
               {artistFound ? `Artiste trouvé : +${artistFound.gold} Disques d’or.` : 'L’artiste rapporte aussi des Disques d’or.'}

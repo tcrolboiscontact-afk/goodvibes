@@ -67,9 +67,9 @@ export function HomeModeSwitch({ mode, onChange }: { mode: HomeMode; onChange: (
 
 /** Cartes d'exemple de l'accueil (morceaux fictifs). */
 const SAMPLE: CardView[] = [
-  { trackId: 'exemple-1', title: 'Ton prochain tube', artist: 'Artiste mystère', album: 'Premier album', artworkUrl: null, genre: 'Pop', releaseYear: 2024, rarity: 'hit', popularity: 700_000, appleMusicUrl: null, artistFans: null },
-  { trackId: 'exemple-22', title: 'Hymne éternel', artist: 'Légende du rock', album: 'Best of', artworkUrl: null, genre: 'Rock', releaseYear: 1975, rarity: 'legende', popularity: 990_000, appleMusicUrl: null, artistFans: null },
-  { trackId: 'exemple-333', title: 'Pépite cachée', artist: 'Groupe indé', album: 'Maquettes', artworkUrl: null, genre: 'Indé', releaseYear: 2019, rarity: 'classique', popularity: 880_000, appleMusicUrl: null, artistFans: null },
+  { trackId: 'exemple-1', title: 'Ton prochain tube', artist: 'Artiste mystère', album: 'Premier album', artworkUrl: null, genre: 'Pop', style: 'pop', releaseYear: 2024, rarity: 'hit', popularity: 700_000, appleMusicUrl: null, artistFans: null },
+  { trackId: 'exemple-22', title: 'Hymne éternel', artist: 'Légende du rock', album: 'Best of', artworkUrl: null, genre: 'Rock', style: 'rock', releaseYear: 1975, rarity: 'legende', popularity: 990_000, appleMusicUrl: null, artistFans: null },
+  { trackId: 'exemple-333', title: 'Pépite cachée', artist: 'Groupe indé', album: 'Maquettes', artworkUrl: null, genre: 'Indé', style: 'rock', releaseYear: 2019, rarity: 'classique', popularity: 880_000, appleMusicUrl: null, artistFans: null },
 ];
 
 /** Accueil du mode en ligne : concept, déroulé, raretés et récompenses. Textes courts. */
