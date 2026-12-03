@@ -125,10 +125,13 @@ export function useOnlineGame() {
   }, [close]);
 
   const leave = useCallback(() => {
+    // Partie terminée : la connexion est déjà fermée, mais il faut quand même quitter l'écran
+    // de fin (bouton « Retour » qui ne faisait rien, signalé par Tim le 03/12/2026).
     const s = socketRef.current;
-    if (!s) return;
-    s.emit('online.cancel', () => undefined);
-    close('idle');
+    if (s) {
+      s.emit('online.cancel', () => undefined);
+      close('idle');
+    } else setConnection('idle');
     setState(null);
     setMe(null);
   }, [close]);

@@ -566,7 +566,7 @@ function Playing({
         </Button>
       )}
       {found && (
-        <div className="flex flex-col items-center gap-3 text-center">
+        <div className="-mx-5 flex flex-col items-center gap-3 overflow-hidden px-5 py-2 text-center md:mx-0">
           <p className="text-2xl font-black text-success">Trouvé !</p>
           {won && <p className="text-sm text-muted">Carte ajoutée à ta collection.</p>}
           <TrackCard card={found.card} count={found.count} size="md" reveal animated={!!won} />
@@ -654,7 +654,9 @@ function Reveal({ card, me, remaining }: { card: CardView; me: OnlineMyState | n
   const mine = me?.cards.find((c) => c.card.trackId === card.trackId);
   const def = CARD_RARITY_DEFS[card.rarity];
   return (
-    <div className="flex flex-col items-center gap-3 text-center">
+    // Les rayons et l'éclat débordent largement de la carte : coupés au bord de l'écran, sinon
+    // Safari sur iPhone élargit la page et dézoome (signalé par Tim, 03/12/2026).
+    <div className="-mx-5 flex flex-col items-center gap-3 overflow-hidden px-5 py-2 text-center md:mx-0">
       <p className="text-sm font-semibold" style={{ color: def.color }}>
         {mine ? 'Dans ta collection' : 'À retenir pour la prochaine fois'}
       </p>
