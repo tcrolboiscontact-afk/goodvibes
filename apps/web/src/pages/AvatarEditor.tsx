@@ -1,7 +1,11 @@
 import {
   AVATAR_LAYERS,
   AVATAR_LAYER_LABEL,
+  CLOTH_COLORS,
   HAIR_COLORS,
+  TINT_LAYERS,
+  cleanTints,
+  findAvatarItem,
   OPTIONAL_LAYERS,
   RARITY_LABEL,
   avatarItemsOf,
@@ -11,6 +15,7 @@ import {
   type AvatarConfig,
   type AvatarCosmetic,
   type AvatarLayer,
+  type TintLayer,
   type AvatarState,
   type PictureMode,
 } from '@musicover/shared';
@@ -132,7 +137,7 @@ export function AvatarEditorPage() {
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
           <div className="flex flex-col items-center gap-4 lg:sticky lg:top-4">
             <div className="relative flex w-full justify-center rounded-3xl bg-surface p-4">
-              <AvatarView config={draft} crop="full" label="Ton avatar en pied" className="h-64 lg:h-96" />
+              <AvatarView config={draft} crop="full" animated label="Ton avatar en pied" className="h-64 lg:h-96" />
               <AvatarView config={draft} crop="head" label="Ton avatar en pastille" className="absolute right-3 bottom-3 size-14 rounded-full bg-[#2b2440] lg:size-16" />
             </div>
             <button
@@ -195,12 +200,41 @@ export function AvatarEditorPage() {
               </div>
             )}
 
+            {(TINT_LAYERS as readonly string[]).includes(layer) && findAvatarItem(draft[layer])?.zone && (
+              <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Couleur de la pièce">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={draft.tints?.[layer as TintLayer] === undefined}
+                  aria-label="Couleur d’origine"
+                  title="Couleur d’origine"
+                  onClick={() => setDraft(cleanTints({ ...draft, tints: { ...draft.tints, [layer]: undefined } }))}
+                  className={`size-9 rounded-full border-2 text-[10px] font-semibold ${draft.tints?.[layer as TintLayer] === undefined ? 'border-accent ring-2 ring-accent' : 'border-line'}`}
+                  style={{ background: findAvatarItem(draft[layer])?.zone }}
+                >
+                  <span className="sr-only">Origine</span>
+                </button>
+                {CLOTH_COLORS.map((c, i) => (
+                  <button
+                    key={c}
+                    type="button"
+                    role="radio"
+                    aria-checked={draft.tints?.[layer as TintLayer] === i}
+                    aria-label={`Couleur ${i + 1}`}
+                    onClick={() => setDraft({ ...draft, tints: { ...draft.tints, [layer]: i } })}
+                    className={`size-9 rounded-full border-2 ${draft.tints?.[layer as TintLayer] === i ? 'border-accent ring-2 ring-accent' : 'border-line'}`}
+                    style={{ background: c }}
+                  />
+                ))}
+              </div>
+            )}
+
             <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 xl:grid-cols-5">
               {OPTIONAL_LAYERS.includes(layer) && (
                 <li>
                   <button
                     type="button"
-                    onClick={() => setDraft({ ...draft, [layer]: null })}
+                    onClick={() => setDraft(cleanTints({ ...draft, [layer]: null }))}
                     aria-pressed={draft[layer] === null}
                     className={`flex h-full w-full flex-col items-center justify-center gap-1 rounded-xl border-2 p-2 text-sm text-muted ${draft[layer] === null ? 'border-accent' : 'border-line'}`}
                   >
@@ -220,7 +254,7 @@ export function AvatarEditorPage() {
                       <div className={`flex h-full flex-col items-center gap-1 rounded-xl border-2 p-2 ${selected ? 'border-accent ring-2 ring-accent' : RARITY_RING[it.rarity]}`}>
                         <button
                           type="button"
-                          onClick={() => setDraft({ ...draft, [layer]: it.key })}
+                          onClick={() => setDraft(cleanTints({ ...draft, [layer]: it.key }))}
                           className="flex w-full flex-col items-center gap-1"
                           aria-pressed={selected}
                           aria-label={`${it.label}${mine ? '' : ', essayer'}`}

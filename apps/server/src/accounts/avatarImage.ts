@@ -1,4 +1,4 @@
-import { AVATAR_CANVAS, AVATAR_HEAD_BOX, avatarDrawList, hairGradient, type AvatarConfig } from '@musicover/shared';
+import { AVATAR_CANVAS, AVATAR_HEAD_BOX, avatarDrawList, layerGradient, type AvatarConfig } from '@musicover/shared';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -43,9 +43,9 @@ export function createAvatarImages(dir: string | null) {
   async function compose(cfg: AvatarConfig): Promise<Buffer> {
     const { width, height } = AVATAR_CANVAS;
     const out = Buffer.alloc(width * height * 4);
-    const { table } = hairGradient(cfg.hairColor);
-    const lut = Array.from({ length: 256 }, (_, v) => table(v / 255));
     for (const l of avatarDrawList(cfg)) {
+      const grad = layerGradient(l, cfg);
+      const lut = grad ? Array.from({ length: 256 }, (_, v) => grad.table(v / 255)) : null;
       const src = await layer(l.file);
       const mask = l.mask ? await layer(l.mask) : null;
       for (let i = 0; i < src.length; i += 4) {
@@ -55,7 +55,7 @@ export function createAvatarImages(dir: string | null) {
         let r = src[i]!;
         let g = src[i + 1]!;
         let b = src[i + 2]!;
-        if (l.hair) [r, g, b] = lut[r]!;
+        if (lut) [r, g, b] = lut[r]!;
         // Superposition « source sur destination » (alpha non prémultiplié).
         const sa = a / 255;
         const da = out[i + 3]! / 255;

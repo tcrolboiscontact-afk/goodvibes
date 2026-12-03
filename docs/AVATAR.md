@@ -16,11 +16,23 @@ Les prix, raretés, pièces offertes, pièces de coffre et exclusivités VIP ci-
 - Consignes de génération : `/mnt/project-files/avatar-higgsfield/CONSIGNES_HIGGSFIELD.md` (124
   pièces, 11 messages), table code → job : `jobs.txt` dans le même dossier.
 - **Couches** (de l'arrière vers l'avant) : cheveux de derrière, corps (6 teintes de peau),
-  chaussures, bas, haut, cou, visage (lunettes…), oreilles, cheveux de devant, chapeau.
+  bas, chaussures (devant le bas pour les collants et leggings, retour de Tim du 03/12), haut, cou, visage (lunettes…), oreilles, cheveux de devant, chapeau.
 - **Cheveux** : dessinés en gris argent, recolorés à l'affichage par un dégradé (trait, ombre,
   teinte, reflet) : 14 couleurs, sans image en plus (`HAIR_PALETTES`).
 - **Chapeaux qui couvrent la tête** : un masque (`HAT-xx-mask.png`) cache les cheveux sous le
   chapeau.
+
+- **« Aucun »** : toutes les couches peuvent rester vides sauf la peau (demande de Tim, 03/12).
+  Une pièce perdue (fin du VIP) est remplacée par celle par défaut pour la coiffure, le haut, le
+  bas et les chaussures, retirée pour le reste.
+- **Couleur des vêtements** (demande de Tim, 03/12) : 70 pièces ont une zone de couleur unie
+  détectée automatiquement (la teinte vive dominante, ou le noir / blanc / gris dominant), fichier
+  `CODE-zone.webp` en gris, recolorée comme les cheveux par 16 couleurs (`CLOTH_PALETTES`).
+  Gratuit (PROPOSITION, question 46). Dans le code : `top_20~5` = kimono, couleur 5.
+- **Animation** : respiration et léger balancement en CSS (`.gv-avatar-idle`, transform seulement)
+  dans Ma salle et l'éditeur ; en pause avec la scène de Ma salle hors écran ; coupée si le
+  téléphone demande moins d'animations. Clignement des yeux prévu quand Tim aura généré les yeux
+  fermés (`CONSIGNES_HIGGSFIELD_2.md`).
 
 ## 2. Fichiers et poids
 
@@ -58,6 +70,11 @@ item('top', 'TOP-25', { key: 'top_25', label: 'Coupe-vent menthe', rarity: 'rare
   avec masque).
 - **Ne jamais changer une clé ni un fichier une fois en ligne** (les avatars enregistrés y
   renvoient). Pour tout régénérer, changer de dossier (`v3`) et `AVATAR_ASSET_BASE`.
+
+Pièces à refaire (génération ratée, 03/12) : TOP-03, TOP-06, TOP-21, TOP-24
+(`/mnt/project-files/avatar-higgsfield/CONSIGNES_HIGGSFIELD_2.md`). SVG : déconseillé (vectorisation
+lourde, formes non rangées par zone, pose non garantie au pixel près) ; test facultatif de 3 pièces
+dans le même fichier.
 
 Les tests vérifient que chaque pièce a ses images, une boîte valide, une clé unique, et que
 l'avatar par défaut n'utilise que des pièces offertes.

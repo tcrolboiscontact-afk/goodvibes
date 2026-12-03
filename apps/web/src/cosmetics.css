@@ -722,3 +722,28 @@
     radial-gradient(ellipse 20% 70% at 80% 0%, rgb(49 46 129 / 0.9), transparent);
   animation: mc-clouds 14s linear infinite;
 }
+
+/* Avatar animé (demande de Tim, 03/12/2026) : respiration et léger balancement, transform seulement
+   (calculé par la carte graphique, aucun coût sur le fil principal). Mis en pause avec la scène de
+   Ma salle hors écran ; coupé si l'utilisateur réduit les animations. */
+.gv-avatar-idle {
+  transform-origin: 50% 96%;
+  animation: gv-avatar-breathe 4.4s ease-in-out infinite;
+}
+@keyframes gv-avatar-breathe {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1) rotate(0deg);
+  }
+  30% {
+    transform: translateY(-0.3%) scale(1.004, 1.012) rotate(0.3deg);
+  }
+  65% {
+    transform: translateY(-0.15%) scale(1.002, 1.006) rotate(-0.25deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gv-avatar-idle {
+    animation: none;
+  }
+}

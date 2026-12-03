@@ -120,7 +120,7 @@ export function MyLoungePage() {
               onSlot={(s, card) => (editing || !card ? (setEditing(true), setSlot({ slot: s, card })) : setSlot({ slot: s, card }))}
             >
               <Link to="/avatar" className="lg-avatar" aria-label="Modifier mon avatar">
-                <img src={view.avatarUrl} alt="" draggable={false} />
+                <img src={view.avatarUrl} alt="" draggable={false} className="gv-avatar-idle" />
               </Link>
             </LoungeScene>
           </SceneBox>
@@ -248,7 +248,7 @@ export function FriendLoungePage() {
           <SceneBox>
             <LoungeScene decor={view.decor} cards={view.cards} furniture={view.furniture} vip={view.vip} onSlot={(_, card) => card && setOpen(card)}>
               <span className="lg-avatar">
-                <img src={view.avatarUrl} alt={`Avatar de ${view.nickname}`} draggable={false} />
+                <img src={view.avatarUrl} alt={`Avatar de ${view.nickname}`} draggable={false} className="gv-avatar-idle" />
               </span>
             </LoungeScene>
           </SceneBox>

@@ -33,6 +33,7 @@ describe('avatar illustré en couches (demande de Tim, 03/12/2026)', () => {
     for (const it of AVATAR_ITEMS) {
       expect(it.key).toMatch(/^[a-z0-9_]{1,40}$/);
       const files = it.layer === 'hair' ? [`${it.file}-front.webp`, ...(it.back ? [`${it.file}-back.webp`] : [])] : [`${it.file}.webp`];
+      if (it.zone) files.push(`${it.file}-zone.webp`);
       if (it.hidesHair) files.push(`${it.file}-mask.png`);
       for (const f of files) expect(existsSync(resolve(ASSETS, f)), f).toBe(true);
       const [x1, y1, x2, y2] = it.bbox;
@@ -86,9 +87,28 @@ describe('avatar illustré en couches (demande de Tim, 03/12/2026)', () => {
     expect(list.at(-1)).toBe('HAT-01');
     expect(list.at(-2)).toBe('HAIR-17-front');
     expect(list.indexOf('BOT-01')).toBeLessThan(list.indexOf('TOP-05'));
-    expect(list.indexOf('SHOE-03')).toBeLessThan(list.indexOf('BOT-01'));
+    // Chaussures devant le bas (collants, leggings : retour de Tim du 03/12/2026).
+    expect(list.indexOf('BOT-01')).toBeLessThan(list.indexOf('SHOE-03'));
     expect(avatarDrawList(cfg).filter((l) => l.hair).every((l) => l.mask === 'HAT-01-mask')).toBe(true);
     expect(avatarDrawList({ ...cfg, headwear: 'hat_07' }).some((l) => l.mask)).toBe(false);
+  });
+
+  it('« Aucun » sur toutes les couches sauf la peau ; couleur unie d’un vêtement dans le code', () => {
+    const nude: AvatarConfig = { ...DEFAULT_AVATAR, hair: null, top: null, bottom: null, shoes: null };
+    expect(isValidAvatar(nude)).toBe(true);
+    expect(decodeAvatar(encodeAvatar(nude))).toEqual(nude);
+    expect(avatarDrawList(nude).map((l) => l.file)).toEqual(['body-2']);
+    expect(isValidAvatar({ ...DEFAULT_AVATAR, body: null as unknown as string })).toBe(false);
+    const zoned = AVATAR_ITEMS.find((i) => i.layer === 'top' && i.zone)!;
+    const tinted: AvatarConfig = { ...DEFAULT_AVATAR, top: zoned.key, tints: { top: 4 } };
+    expect(encodeAvatar(tinted)).toContain(`.${zoned.key}~4.`);
+    expect(decodeAvatar(encodeAvatar(tinted))).toEqual(tinted);
+    expect(avatarDrawList(tinted).find((l) => l.tint !== undefined)).toEqual({ file: `${zoned.file}-zone`, tint: 4 });
+    expect(decodeAvatar(encodeAvatar(tinted).replace('~4', '~99'))).toBeNull();
+    expect(decodeAvatar(encodeAvatar(tinted).replace('~4', '~4~1'))).toBeNull();
+    const plain = AVATAR_ITEMS.find((i) => i.layer === 'top' && !i.zone);
+    if (plain) expect(isValidAvatar({ ...DEFAULT_AVATAR, top: plain.key, tints: { top: 1 } })).toBe(false);
+    expect(ownedAvatar(tinted, () => false)).toEqual(DEFAULT_AVATAR);
   });
 
   it('couleurs de cheveux : dégradé du trait au reflet, tables du filtre valides', () => {

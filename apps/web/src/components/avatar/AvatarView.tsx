@@ -1,4 +1,4 @@
-import { AVATAR_ASSET_BASE, AVATAR_CANVAS, AVATAR_HEAD_BOX, avatarDrawList, hairFilterTables, type AvatarConfig } from '@musicover/shared';
+import { AVATAR_ASSET_BASE, AVATAR_CANVAS, AVATAR_HEAD_BOX, avatarDrawList, gradientTables, hairFilterTables, layerGradient, type AvatarConfig } from '@musicover/shared';
 import { useId, type CSSProperties } from 'react';
 
 /**
@@ -12,14 +12,25 @@ export function AvatarView({
   crop = 'full',
   className,
   label,
+  animated = false,
 }: {
   config: AvatarConfig;
   crop?: 'full' | 'head';
   className?: string;
   label?: string;
+  /** Respiration et léger balancement (CSS, transform seulement ; coupé si l'utilisateur réduit les animations). */
+  animated?: boolean;
 }) {
-  const filterId = `gv-hair-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
-  const [r, g, b] = hairFilterTables(config.hairColor);
+  const baseId = `gv-av-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const layers = avatarDrawList(config);
+  // Un filtre par couleur à appliquer : cheveux (h) et zones de vêtements (t0, t5…).
+  const filterOf = (l: (typeof layers)[number]) => (l.hair ? `${baseId}-h` : l.tint !== undefined ? `${baseId}-t${l.tint}` : null);
+  const filters = new Map<string, [string, string, string]>();
+  for (const l of layers) {
+    const id = filterOf(l);
+    const grad = layerGradient(l, config);
+    if (id && grad && !filters.has(id)) filters.set(id, gradientTables(grad));
+  }
   const { width, height } = AVATAR_CANVAS;
   const { x, y, size } = AVATAR_HEAD_BOX;
   // Cadrage : on agrandit la toile pour ne montrer que la tête en pastille.
@@ -36,18 +47,21 @@ export function AvatarView({
       style={{ position: 'relative', overflow: 'hidden', aspectRatio: crop === 'head' ? '1 / 1' : `${width} / ${height}` }}
     >
       <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true" focusable="false">
-        <filter id={filterId} colorInterpolationFilters="sRGB">
-          <feComponentTransfer>
-            <feFuncR type="table" tableValues={r} />
-            <feFuncG type="table" tableValues={g} />
-            <feFuncB type="table" tableValues={b} />
-          </feComponentTransfer>
-        </filter>
+        {[...filters].map(([id, [r, g, b]]) => (
+          <filter key={id} id={id} colorInterpolationFilters="sRGB">
+            <feComponentTransfer>
+              <feFuncR type="table" tableValues={r} />
+              <feFuncG type="table" tableValues={g} />
+              <feFuncB type="table" tableValues={b} />
+            </feComponentTransfer>
+          </filter>
+        ))}
       </svg>
-      <div style={inner}>
-        {avatarDrawList(config).map((l) => {
+      <div style={inner} className={animated ? 'gv-avatar-idle' : undefined}>
+        {layers.map((l) => {
           const style: CSSProperties = { position: 'absolute', inset: 0, width: '100%', height: '100%' };
-          if (l.hair) style.filter = `url(#${filterId})`;
+          const fid = filterOf(l);
+          if (fid) style.filter = `url(#${fid})`;
           if (l.mask) {
             const m = `url(${AVATAR_ASSET_BASE}/${l.mask}.png)`;
             style.maskImage = m;
