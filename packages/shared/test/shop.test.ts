@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   ACHIEVEMENTS,
   BANNER_PRESETS,
-  DECOR_PRESETS,
-  FURNITURE_PRESETS,
   COSMETIC_KINDS,
   DAILY_GAME_CAP,
   EMOTE_KEYS,
@@ -34,8 +32,6 @@ const PRESETS: Record<string, readonly string[]> = {
   frame: FRAME_PRESETS,
   podium: PODIUM_PRESETS,
   emote: EMOTE_PRESETS,
-  decor: DECOR_PRESETS,
-  furniture: [...FURNITURE_PRESETS.floor, ...FURNITURE_PRESETS.sign],
 };
 
 describe('catalogue de la boutique', () => {

@@ -215,7 +215,12 @@ export function createAchievementService(db: Db, history: HistoryService, now: (
     return { owned: [...owned].sort(), equipped: onlyOwned(equippedFromProfile(profile), owned) };
   }
 
-  return { overview, shop, purchase, equip, ownedIds, collection };
+    /** Clés des succès obtenus (étagère à trophées de Ma salle). */
+  async function unlockedAchievements(userId: string): Promise<Set<string>> {
+    return new Set((await unlockedKeys(userId)).keys());
+  }
+
+  return { overview, shop, purchase, equip, ownedIds, collection, unlockedAchievements };
 }
 
 export type AchievementService = ReturnType<typeof createAchievementService>;

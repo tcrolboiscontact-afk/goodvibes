@@ -1,5 +1,10 @@
 import {
   DEFAULT_DECOR,
+  TROPHY_SLOTS,
+  VIP_TROPHY_SLOTS,
+  trophyOf,
+  type LoungeTrophy,
+  type TrophySlot,
   FURNITURE_SPOTS,
   NO_FURNITURE,
   findFurniture,
@@ -25,6 +30,8 @@ export interface LoungeServiceDeps {
   /** Cosmétiques possédés (« kind:key »), offerts et VIP compris. */
   ownedCosmetics: (userId: string) => Promise<Set<string>>;
   isVip: (userId: string) => Promise<boolean>;
+  /** Clés des succès obtenus (étagère à trophées). */
+  unlockedAchievements: (userId: string) => Promise<Set<string>>;
   now?: () => Date;
 }
 
@@ -61,7 +68,7 @@ export function createLoungeService(db: Db, deps: LoungeServiceDeps) {
   }
 
   async function view(ownerId: string, viewerId: string): Promise<LoungeView> {
-    const [[row], [profile], owned, vip] = await Promise.all([
+    const [[row], [profile], owned, vip, unlocked] = await Promise.all([
       db.select().from(userLounges).where(eq(userLounges.userId, ownerId)).limit(1),
       db
         .select({
@@ -77,6 +84,7 @@ export function createLoungeService(db: Db, deps: LoungeServiceDeps) {
         .limit(1),
       deps.ownedCosmetics(ownerId),
       deps.isVip(ownerId),
+      deps.unlockedAchievements(ownerId),
     ]);
     if (!profile) throw new DomainError('NOT_FOUND', 'Salle introuvable.');
     const decor = row && findDecor(row.decor) && owned.has(`decor:${row.decor}`) ? row.decor : DEFAULT_DECOR;
@@ -95,6 +103,13 @@ export function createLoungeService(db: Db, deps: LoungeServiceDeps) {
       const item = findFurniture(row?.furniture?.[spot]);
       if (item && fitsSpot(item, spot) && owned.has(`furniture:${item.key}`)) furniture[spot] = item.key;
     }
+    // Trophées : succès obtenus, places VIP seulement pour un VIP actif.
+    const trophies: LoungeTrophy[] = (row?.trophies ?? []).flatMap((t) => {
+      const def = unlocked.has(t.achievement) ? trophyOf(t.achievement) : null;
+      const slot = t.slot as TrophySlot;
+      if (!def || !TROPHY_SLOTS.includes(slot) || (!vip && VIP_TROPHY_SLOTS.includes(slot))) return [];
+      return [{ ...def, slot }];
+    });
     const likes = await likesOf(ownerId, viewerId);
     return {
       ownerId,
@@ -107,6 +122,7 @@ export function createLoungeService(db: Db, deps: LoungeServiceDeps) {
       decor,
       cards,
       furniture,
+      trophies,
       ambient: amb?.previewUrl ? { trackId: amb.id, title: amb.title, artist: amb.artist } : null,
       ...likes,
     };
@@ -167,12 +183,31 @@ export function createLoungeService(db: Db, deps: LoungeServiceDeps) {
         if (!owned.has(`furniture:${key}`)) throw new DomainError('FORBIDDEN', 'Ce meuble ne t’appartient pas encore.');
         furniture[spot] = key;
       }
-      if (furniture.left && furniture.left === furniture.right) throw new DomainError('VALIDATION', 'Ce meuble est déjà posé de l’autre côté.');
+      const placed = FURNITURE_SPOTS.map((s) => furniture[s]).filter((k): k is string => !!k);
+      if (new Set(placed).size !== placed.length) throw new DomainError('VALIDATION', 'Ce meuble est déjà posé ailleurs dans la salle.');
+    }
+    let trophies = row?.trophies ?? [];
+    if (body.trophies !== undefined) {
+      const unlocked = await deps.unlockedAchievements(userId);
+      const seenSlots = new Set<string>();
+      const seenKeys = new Set<string>();
+      for (const t of body.trophies) {
+        if (seenSlots.has(t.slot)) throw new DomainError('VALIDATION', 'Un seul trophée par place.');
+        if (seenKeys.has(t.achievement)) throw new DomainError('VALIDATION', 'Ce trophée est déjà sur l’étagère.');
+        seenSlots.add(t.slot);
+        seenKeys.add(t.achievement);
+        if (!trophyOf(t.achievement)) throw new DomainError('VALIDATION', 'Succès inconnu.');
+        if (!unlocked.has(t.achievement)) throw new DomainError('FORBIDDEN', 'Ce succès n’est pas encore obtenu.');
+      }
+      if (body.trophies.some((t) => VIP_TROPHY_SLOTS.includes(t.slot)) && !(await deps.isVip(userId))) {
+        throw new DomainError('FORBIDDEN', 'Place réservée aux VIP.');
+      }
+      trophies = body.trophies;
     }
     await db
       .insert(userLounges)
-      .values({ userId, decor, cards, ambientTrackId, furniture, updatedAt: now() })
-      .onConflictDoUpdate({ target: userLounges.userId, set: { decor, cards, ambientTrackId, furniture, updatedAt: now() } });
+      .values({ userId, decor, cards, ambientTrackId, furniture, trophies, updatedAt: now() })
+      .onConflictDoUpdate({ target: userLounges.userId, set: { decor, cards, ambientTrackId, furniture, trophies, updatedAt: now() } });
     return view(userId, userId);
   }
 

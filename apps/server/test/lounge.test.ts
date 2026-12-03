@@ -4,7 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import type { GoogleAuth, GoogleIdentity } from '../src/accounts/google.js';
-import { onlineTracks, userCards, userProfiles, userWallets } from '../src/db/schema.js';
+import { onlineTracks, userAchievements, userCards, userProfiles, userWallets } from '../src/db/schema.js';
 import type { Db } from '../src/db/types.js';
 import { createTestDb, testConfig } from './helpers.js';
 
@@ -72,12 +72,12 @@ const give = (u: User, ...ids: string[]) => db.insert(userCards).values(ids.map(
 const mine = async (u: User) => (await call(u, 'GET', '/api/lounge')).json<LoungeView>();
 
 describe('Ma salle (demande de Tim, 02/12/2026)', () => {
-  it('salle par défaut : boîte de nuit offerte, vide, aucun j’aime', async () => {
+  it('salle par défaut : chambre d’ado offerte, vide, aucun j’aime', async () => {
     const tim = await login('g-tim', 'Tim');
     const v = await mine(tim);
-    expect(v).toMatchObject({ decor: 'club', cards: [], ambient: null, likes: 0, mine: true, vip: false, nickname: 'Tim' });
+    expect(v).toMatchObject({ decor: 'bedroom', trophies: [], cards: [], ambient: null, likes: 0, mine: true, vip: false, nickname: 'Tim' });
     // Le décor offert apparaît comme possédé dans la boutique.
-    expect((await call(tim, 'GET', '/api/account/shop')).json().owned).toContain('decor:club');
+    expect((await call(tim, 'GET', '/api/account/shop')).json().owned).toContain('decor:bedroom');
   });
 
   it('poser des cartes : seulement les siennes, une par emplacement, pas deux fois la même', async () => {
@@ -125,7 +125,7 @@ describe('Ma salle (demande de Tim, 02/12/2026)', () => {
     await db.insert(userWallets).values({ userId: tim.id, gold: 1000, diamond: 0 });
     expect((await call(tim, 'POST', '/api/account/shop/purchase', { kind: 'decor', key: 'vinyl_shop' })).statusCode).toBe(200);
     // Le décor offert ne s'achète pas.
-    expect((await call(tim, 'POST', '/api/account/shop/purchase', { kind: 'decor', key: 'club' })).statusCode).toBe(403);
+    expect((await call(tim, 'POST', '/api/account/shop/purchase', { kind: 'decor', key: 'bedroom' })).statusCode).toBe(403);
     const v = (await call(tim, 'PUT', '/api/lounge', { decor: 'vinyl_shop' })).json<LoungeView>();
     expect(v.decor).toBe('vinyl_shop');
     expect(v.cards.map((c) => c.card.trackId)).toEqual(['t2']);
@@ -181,7 +181,7 @@ describe('Ma salle : meubles et contenu VIP (étape 4, 02/12/2026)', () => {
 
   it('plante offerte ; meuble acheté posé au sol ; enseigne au mur seulement', async () => {
     const tim = await login('g-tim', 'Tim');
-    expect((await mine(tim)).furniture).toEqual({ left: null, right: null, sign: null });
+    expect(Object.values((await mine(tim)).furniture).every((k) => k === null)).toBe(true);
     let v = (await call(tim, 'PUT', '/api/lounge', { furniture: { left: 'plant' } })).json<LoungeView>();
     expect(v.furniture.left).toBe('plant');
     // Pas encore acheté.
@@ -193,13 +193,14 @@ describe('Ma salle : meubles et contenu VIP (étape 4, 02/12/2026)', () => {
     // Mauvaise place.
     expect((await call(tim, 'PUT', '/api/lounge', { furniture: { sign: 'jukebox' } })).statusCode).toBe(400);
     expect((await call(tim, 'PUT', '/api/lounge', { furniture: { right: 'neon_heart' } })).statusCode).toBe(400);
-    // Le même meuble des deux côtés : refusé.
+    // Le même meuble à deux places : refusé.
     expect((await call(tim, 'PUT', '/api/lounge', { furniture: { right: 'plant' } })).statusCode).toBe(400);
+    expect((await call(tim, 'PUT', '/api/lounge', { furniture: { s8: 'plant' } })).statusCode).toBe(400);
     v = (await call(tim, 'PUT', '/api/lounge', { furniture: { right: 'jukebox', sign: 'neon_heart' } })).json<LoungeView>();
-    expect(v.furniture).toEqual({ left: 'plant', right: 'jukebox', sign: 'neon_heart' });
+    expect(v.furniture).toMatchObject({ left: 'plant', right: 'jukebox', s3: null, sign: 'neon_heart' });
     // Vider une place.
     v = (await call(tim, 'PUT', '/api/lounge', { furniture: { left: null } })).json<LoungeView>();
-    expect(v.furniture).toEqual({ left: null, right: 'jukebox', sign: 'neon_heart' });
+    expect(v.furniture).toMatchObject({ left: null, right: 'jukebox', sign: 'neon_heart' });
     // Les VIP ne s'achètent pas.
     expect((await call(tim, 'POST', '/api/account/shop/purchase', { kind: 'furniture', key: 'piano_gold' })).statusCode).not.toBe(200);
   });
@@ -212,7 +213,7 @@ describe('Ma salle : meubles et contenu VIP (étape 4, 02/12/2026)', () => {
     const v = (await call(tim, 'PUT', '/api/lounge', { decor: 'vip_lounge', furniture: { left: 'piano_gold', sign: 'neon_vip' } })).json<LoungeView>();
     expect(v).toMatchObject({ decor: 'vip_lounge', furniture: { left: 'piano_gold', right: null, sign: 'neon_vip' } });
     clock += 2 * 3_600_000;
-    expect(await mine(tim)).toMatchObject({ decor: 'club', furniture: { left: null, right: null, sign: null } });
+    expect(await mine(tim)).toMatchObject({ decor: 'bedroom', furniture: { left: null, right: null, sign: null } });
     await makeVip(tim, 1);
     expect(await mine(tim)).toMatchObject({ decor: 'vip_lounge', furniture: { left: 'piano_gold', sign: 'neon_vip' } });
   });
@@ -223,5 +224,33 @@ describe('Ma salle : meubles et contenu VIP (étape 4, 02/12/2026)', () => {
     await befriend(tim, riann);
     await call(tim, 'PUT', '/api/lounge', { furniture: { right: 'plant' } });
     expect((await call(riann, 'GET', `/api/friends/${tim.id}/lounge`)).json<LoungeView>().furniture.right).toBe('plant');
+  });
+
+  it('étagère à trophées : succès obtenus seulement, places VIP pour les VIP (03/12/2026)', async () => {
+    const tim = await login('g-tim', 'Tim');
+    const riann = await login('g-riann', 'Riann');
+    await befriend(tim, riann);
+    expect((await call(tim, 'PUT', '/api/lounge', { trophies: [{ slot: 't1', achievement: 'first_win' }] })).statusCode).toBe(403);
+    expect((await call(tim, 'PUT', '/api/lounge', { trophies: [{ slot: 't1', achievement: 'inconnu' }] })).statusCode).toBe(400);
+    await db.insert(userAchievements).values([
+      { userId: tim.id, achievementKey: 'first_win', unlockedAt: new Date(clock) },
+      { userId: tim.id, achievementKey: 'first_game', unlockedAt: new Date(clock) },
+    ]);
+    // Deux fois le même trophée, deux trophées à la même place : refusés.
+    expect((await call(tim, 'PUT', '/api/lounge', { trophies: [{ slot: 't1', achievement: 'first_win' }, { slot: 't2', achievement: 'first_win' }] })).statusCode).toBe(400);
+    expect((await call(tim, 'PUT', '/api/lounge', { trophies: [{ slot: 't1', achievement: 'first_win' }, { slot: 't1', achievement: 'first_game' }] })).statusCode).toBe(400);
+    expect((await call(tim, 'PUT', '/api/lounge', { trophies: [{ slot: 't6', achievement: 'first_win' }] })).statusCode).toBe(403);
+    const v = (await call(tim, 'PUT', '/api/lounge', { trophies: [{ slot: 't1', achievement: 'first_win' }, { slot: 't3', achievement: 'first_game' }] })).json<LoungeView>();
+    expect(v.trophies.map((t) => [t.slot, t.achievement, t.shape])).toEqual([
+      ['t1', 'first_win', 'cup'],
+      ['t3', 'first_game', 'note'],
+    ]);
+    expect((await call(riann, 'GET', `/api/friends/${tim.id}/lounge`)).json<LoungeView>().trophies).toHaveLength(2);
+    // VIP : places t6 et t7, masquées (pas effacées) quand le statut expire.
+    await makeVip(tim, 1);
+    await call(tim, 'PUT', '/api/lounge', { trophies: [{ slot: 't6', achievement: 'first_win' }] });
+    expect((await mine(tim)).trophies.map((t) => t.slot)).toEqual(['t6']);
+    clock += 2 * 3_600_000;
+    expect((await mine(tim)).trophies).toEqual([]);
   });
 });

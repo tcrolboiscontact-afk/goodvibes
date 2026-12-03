@@ -160,3 +160,13 @@ Un cosmétique par catégorie, marqué `vip: true` (ni en vente, ni récompense 
 | Effet de pseudo | `diamond` | Diamant : reflet bleuté et éclats qui scintillent (`name-effects.css`) |
 
 Le titre « VIP » vendu en boutique depuis le 01/12 reste en vente : il n'est pas lié au statut.
+
+## Décors débloqués par un succès (03/12/2026, PROPOSITION, question 47)
+
+| Succès | Condition | Récompense |
+| --- | --- | --- |
+| Sold out (`stage_100`) | Terminer 100 parties, entre amis et en ligne confondus | Décor Scène de concert |
+| Vue imprenable (`online_podiums_25`) | Finir 25 fois sur le podium en ligne | Décor Toit-terrasse |
+
+Chaque succès obtenu peut aussi être exposé comme trophée dans « Ma salle »
+(`docs/SALLES_ILLUSTREES.md`).

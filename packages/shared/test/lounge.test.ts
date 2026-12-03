@@ -1,37 +1,86 @@
 import { describe, expect, it } from 'vitest';
-import { DECORS, DECOR_LAYOUTS, DECOR_PRESETS, DEFAULT_DECOR, FURNITURE, FURNITURE_PRESETS, LOUNGE_SLOT_IDS, findDecor, fitsSpot, loungeUpdateSchema, usableSlots } from '../src/index.js';
+import {
+  DECORS,
+  DECOR_ART,
+  DEFAULT_DECOR,
+  FLOOR_SPOTS,
+  FLOOR_SPOT_POS,
+  FURNITURE,
+  LOUNGE_SLOT_IDS,
+  TROPHY_SHELF_ORDER,
+  TROPHY_SLOTS,
+  VIP_TROPHY_SLOTS,
+  allTrophies,
+  decorArt,
+  decorSlots,
+  depthScale,
+  findAchievement,
+  findDecor,
+  fitsSpot,
+  loungeUpdateSchema,
+  trophyOf,
+  usableSlots,
+} from '../src/index.js';
 
-describe('Ma salle : décors et emplacements', () => {
-  it('chaque rendu a les mêmes emplacements (les cartes suivent quand on change de décor), dans la scène', () => {
-    for (const preset of DECOR_PRESETS) {
-      const slots = DECOR_LAYOUTS[preset].slots;
-      expect(slots.map((s) => s.id), preset).toEqual([...LOUNGE_SLOT_IDS]);
-      expect(slots.filter((s) => s.vip).map((s) => s.id), preset).toEqual(['g', 'h']);
-      for (const s of slots) {
-        // Carré de largeur w (en % de la largeur) dans une scène 16:9 : hauteur = w * 16 / 9.
-        const halfW = s.w / 2;
-        const halfH = (s.w * 16) / 9 / 2;
-        expect(s.x - halfW, `${preset}:${s.id}`).toBeGreaterThanOrEqual(0);
-        expect(s.x + halfW, `${preset}:${s.id}`).toBeLessThanOrEqual(100);
-        expect(s.y - halfH, `${preset}:${s.id}`).toBeGreaterThanOrEqual(0);
-        // Au mur (le sol commence à 74 %).
-        expect(s.y + halfH, `${preset}:${s.id}`).toBeLessThanOrEqual(74);
-      }
-    }
-  });
-
-  it('décors : 4 couleurs, un décor offert par défaut', () => {
+describe('Ma salle : décors illustrés (03/12/2026)', () => {
+  it('chaque décor a ses mesures : 8 cadres au mur, étagère, 4 à 8 places dont left et right', () => {
     for (const d of DECORS) {
-      expect(d.colors).toHaveLength(4);
-      for (const c of d.colors) expect(c).toMatch(/^#[0-9a-f]{6}$/i);
+      const art = DECOR_ART[d.key];
+      expect(art, d.key).toBeDefined();
+      expect(Object.keys(art!.frames).sort(), d.key).toEqual([...LOUNGE_SLOT_IDS]);
+      for (const [id, q] of Object.entries(art!.frames)) {
+        for (const [x, y] of q) {
+          expect(x, `${d.key}:${id}`).toBeGreaterThanOrEqual(0);
+          expect(x, `${d.key}:${id}`).toBeLessThanOrEqual(100);
+          // Au mur, au-dessus du sol (le mur du fond s'arrête à 64 %).
+          expect(y, `${d.key}:${id}`).toBeGreaterThan(20);
+          expect(y, `${d.key}:${id}`).toBeLessThan(64);
+        }
+      }
+      expect(art!.shelf.x0).toBeLessThan(art!.shelf.x1);
+      expect(art!.spots.length, d.key).toBeGreaterThanOrEqual(4);
+      expect(art!.spots.length, d.key).toBeLessThanOrEqual(8);
+      expect(art!.spots).toContain('left');
+      expect(art!.spots).toContain('right');
+      for (const s of art!.spots) expect(FLOOR_SPOTS).toContain(s);
     }
-    expect(findDecor(DEFAULT_DECOR)?.starter).toBe(true);
   });
 
-  it('emplacements VIP réservés aux VIP', () => {
+  it('plus un décor est prestigieux, plus il a de places au sol', () => {
+    const order = ['common', 'rare', 'epic', 'legendary', 'mythic'];
+    const sorted = [...DECORS].sort((a, b) => order.indexOf(a.rarity) - order.indexOf(b.rarity));
+    for (let i = 1; i < sorted.length; i++) {
+      expect(decorArt(sorted[i]!.key).spots.length, sorted[i]!.key).toBeGreaterThanOrEqual(decorArt(sorted[i - 1]!.key).spots.length);
+    }
+  });
+
+  it('un décor gratuit par défaut, 1 à 4 paliers d’animation', () => {
+    expect(findDecor(DEFAULT_DECOR)?.starter).toBe(true);
+    expect(DECORS.filter((d) => d.starter).map((d) => d.key)).toEqual([DEFAULT_DECOR]);
+    for (const d of DECORS) {
+      expect([1, 2, 3, 4]).toContain(d.tier);
+      expect(d.accent).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(d.fx.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('décors débloqués par un succès : la récompense existe', () => {
+    expect(findAchievement('stage_100')).toBeTruthy();
+    expect(findAchievement('online_podiums_25')).toBeTruthy();
+  });
+
+  it('emplacements VIP réservés aux VIP, décor inconnu = décor par défaut', () => {
     expect(usableSlots('club', false)).toHaveLength(6);
     expect(usableSlots('club', true)).toHaveLength(8);
     expect(usableSlots('inconnu', false)).toHaveLength(6);
+    expect(decorSlots('inconnu')).toEqual(decorSlots(DEFAULT_DECOR));
+    expect(decorSlots('club').filter((s) => s.vip).map((s) => s.id)).toEqual(['g', 'h']);
+  });
+
+  it('perspective : 1 au premier plan, plus petit au fond', () => {
+    expect(depthScale(95)).toBeCloseTo(1);
+    expect(depthScale(64)).toBeCloseTo(0.56);
+    expect(depthScale(FLOOR_SPOT_POS.s3.y)).toBeLessThan(depthScale(FLOOR_SPOT_POS.left.y));
   });
 
   it('modification validée : champs connus seulement', () => {
@@ -42,29 +91,45 @@ describe('Ma salle : décors et emplacements', () => {
   });
 });
 
-describe('meubles de Ma salle (étape 4, 02/12/2026)', () => {
-  it('chaque meuble : dessin de sa place, 2 couleurs, place correcte', () => {
+describe('meubles de Ma salle', () => {
+  it('chaque meuble au sol a une hauteur réaliste, place correcte', () => {
     for (const f of FURNITURE) {
-      expect(FURNITURE_PRESETS[f.place] as readonly string[], f.key).toContain(f.preset);
-      expect(f.colors).toHaveLength(2);
-      for (const c of f.colors) expect(c).toMatch(/^#[0-9a-f]{6}$/i);
-      if (f.preset === 'text') expect(f.text?.length ?? 0).toBeGreaterThan(0);
+      if (f.place === 'floor') {
+        expect(f.height, f.key).toBeGreaterThan(0.3);
+        expect(f.height, f.key).toBeLessThan(2.2);
+      }
       expect(fitsSpot(f, 'sign')).toBe(f.place === 'sign');
-      expect(fitsSpot(f, 'left')).toBe(f.place === 'floor');
+      expect(fitsSpot(f, 's5')).toBe(f.place === 'floor');
     }
     expect(FURNITURE.some((f) => f.starter)).toBe(true);
     expect(FURNITURE.filter((f) => f.vip).length).toBeGreaterThanOrEqual(2);
   });
 
   it('schéma : places connues seulement, null pour vider', () => {
-    expect(loungeUpdateSchema.safeParse({ furniture: { left: 'jukebox', sign: null } }).success).toBe(true);
+    expect(loungeUpdateSchema.safeParse({ furniture: { left: 'jukebox', s8: 'plant', sign: null } }).success).toBe(true);
     expect(loungeUpdateSchema.safeParse({ furniture: { middle: 'jukebox' } }).success).toBe(false);
     expect(loungeUpdateSchema.safeParse({ furniture: { left: 'Jukebox!' } }).success).toBe(false);
   });
+});
 
-  it('décor exclusif VIP : emplacements a à h, g et h VIP', () => {
-    const vip = DECORS.filter((d) => d.vip);
-    expect(vip.length).toBeGreaterThanOrEqual(1);
-    for (const d of vip) expect(DECOR_LAYOUTS[d.preset].slots.map((s) => s.id)).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
+describe('étagère à trophées (03/12/2026)', () => {
+  it('5 places + 2 VIP aux deux bouts', () => {
+    expect(TROPHY_SLOTS).toHaveLength(7);
+    expect(VIP_TROPHY_SLOTS).toEqual(['t6', 't7']);
+    expect(TROPHY_SHELF_ORDER[0]).toBe('t6');
+    expect(TROPHY_SHELF_ORDER[6]).toBe('t7');
+  });
+
+  it('chaque succès donne un trophée, métal selon la difficulté', () => {
+    const all = allTrophies();
+    expect(all.length).toBeGreaterThan(20);
+    for (const t of all) expect(['bronze', 'silver', 'gold', 'diamond']).toContain(t.tier);
+    expect(trophyOf('first_win')?.shape).toBe('cup');
+    expect(trophyOf('inconnu')).toBeNull();
+  });
+
+  it('schéma : 7 trophées au plus, places connues', () => {
+    expect(loungeUpdateSchema.safeParse({ trophies: [{ slot: 't1', achievement: 'first_win' }] }).success).toBe(true);
+    expect(loungeUpdateSchema.safeParse({ trophies: [{ slot: 't9', achievement: 'first_win' }] }).success).toBe(false);
   });
 });

@@ -199,6 +199,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   a('host_20', 'Maestro', 'Être maître du jeu de 20 parties', 20, 'banner', 'stage_lights'),
   a('huge_party', 'Stade plein', `Jouer une partie à ${HUGE_PARTY_PLAYERS} joueurs ou plus`, 1, 'podium', 'stadium'),
   a('games_100', 'Légende de soirée', 'Terminer 100 parties', 100, 'banner', 'legend'),
+  a('stage_100', 'Sold out', 'Terminer 100 parties, entre amis et en ligne confondus', 100, 'decor', 'concert_stage'),
   a('wins_25', 'Dynastie', 'Gagner 25 parties', 25, 'frame', 'laurel'),
   // Mode « Goodvibes en ligne » (demande de Tim, 02/12/2026). PROPOSITION : objectifs et récompenses.
   o('online_first', 'Sur les ondes', 'Terminer une partie en ligne', 1, 'title', 'on_air'),
@@ -222,6 +223,8 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   o('artists_300', 'Puits de science', 'Reconnaître 300 fois l’artiste', 300, 'nameEffect', 'signal'),
   o('online_win', 'Premier de la salle', 'Gagner une partie en ligne à 2 joueurs ou plus', 1, 'frame', 'signal'),
   o('online_podiums_10', 'Devant la scène', 'Finir 10 fois sur le podium en ligne (2 joueurs ou plus)', 10, 'banner', 'on_air'),
+  // Décors de Ma salle débloqués par un succès (salles illustrées, 03/12/2026, PROPOSITION question 47).
+  o('online_podiums_25', 'Vue imprenable', 'Finir 25 fois sur le podium en ligne (2 joueurs ou plus)', 25, 'decor', 'rooftop'),
   o('online_wins_10', 'Roi des ondes', 'Gagner 10 parties en ligne', 10, 'podium', 'card_rain'),
   o('online_streak_3', 'Inarrêtable', 'Gagner 3 parties en ligne d’affilée', 3, 'nameEffect', 'jackpot'),
   o('online_perfect', 'Oreille parfaite', `Trouver les ${ONLINE_RULES.rounds} titres d’une partie en ligne`, 1, 'title', 'perfect_pitch'),
@@ -350,6 +353,7 @@ function onlineAchievementValues(s: OnlineAchievementStats): Record<string, numb
     artists_300: s.artistsFound,
     online_win: s.wins,
     online_podiums_10: s.podiums,
+    online_podiums_25: s.podiums,
     online_wins_10: s.wins,
     online_streak_3: s.bestWinStreak,
     online_perfect: s.perfectGames,
@@ -371,6 +375,7 @@ export function achievementValues(records: readonly PlayerGameRecord[], online: 
     big_party: has((s.biggestGame ?? 0) >= BIG_PARTY_PLAYERS),
     huge_party: has((s.biggestGame ?? 0) >= HUGE_PARTY_PLAYERS),
     games_100: s.gamesPlayed,
+    stage_100: s.gamesPlayed + online.games,
     wins_25: s.gamesWon,
     podiums_3: s.podiums,
     correct_25: s.correctGuesses,

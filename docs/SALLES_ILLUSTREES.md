@@ -82,13 +82,37 @@ pied de micro, bac de vinyles, lampadaire, borne d'arcade, télé rétro, table 
 gramophone, fauteuil velours, micro d'or VIP, harpe dorée VIP). Néons : les 5 existants + 4
 (casque, vinyle, étoile, couronne). Prix au barème habituel.
 
-## 5. Données à prévoir
+## 5. Ce qui est en place (03/12/2026)
 
-- Migration 0021 : `user_lounges.trophies` (JSON `[{ slot, achievement }]`), revérifié à la
-  lecture (succès obtenu, places VIP).
-- `user_lounges.furniture` passe de `{ left, right, sign }` à `{ left, right, s3…s8, sign }` sans
-  migration des données existantes (`left` et `right` existent dans tous les décors). Une place
-  absente du décor choisi est masquée et gardée, comme les cadres VIP.
-- Passage de la Boîte de nuit offerte au décor payant : les comptes existants la gardent (droits
-  ajoutés par la migration).
-- Images dans `apps/web/public/lounge/v1/` ; ne jamais changer une clé de décor ou de meuble.
+- **Images** : `apps/web/public/lounge/v1/` (4,5 Mo en tout, chargées seulement avec la page).
+  - `decor/<clé>.webp` (1920 px, lumières éteintes), `-s` (1280 px), `-glow` (calque des
+    lumières, 960 px, qui pulse) et `-thumb` (480 px, lumières allumées, pour les vignettes).
+  - `furniture/<clé>.webp` (+ `-glow` pour les meubles lumineux), `neon/<clé>.webp` (posé en
+    mode « écran » sur le mur), `trophy/<forme>.webp` (argent, teinté en CSS selon le palier).
+- **Mesures** : `packages/shared/src/lounge/art.ts` (`DECOR_ART`) : les 8 cadres (4 coins
+  chacun), l'étagère, les places au sol, l'enseigne et les points d'accroche des effets. Les
+  cartes sont déformées en perspective dans les cadres (`matrix3d`, `apps/web/src/lib/quad.ts`).
+- **Meubles** : posés à leur hauteur réelle (l'avatar mesure 1,65 m), réduits selon la profondeur
+  de la place (`depthScale`), avec une ombre au sol, devant ou derrière l'avatar selon la place.
+- **Étagère** : 5 places (`t1` à `t5`) + 2 VIP aux deux bouts (`t6`, `t7`). Le serveur n'accepte
+  que des succès obtenus et revérifie à chaque lecture (place VIP masquée, pas effacée, quand le
+  statut expire).
+- **Migration 0021** : `user_lounges.trophies`, décor par défaut `bedroom`, et la Boîte de nuit
+  offerte aux comptes existants (elle était gratuite pour tous jusqu'ici).
+- `user_lounges.furniture` accepte `left`, `right`, `s3` à `s8` et `sign`. Une place absente du
+  décor choisi est masquée et gardée. Un meuble ne peut être posé qu'à une seule place.
+- **Provisoire** : chambre, karaoké, studio, toit-terrasse et backstage utilisent les images
+  d'origine (des cadres manquent) et les cadres de la salle de base, en attendant les versions
+  retouchées (message 10 des consignes Higgsfield).
+
+## 6. Ajouter un décor ou un meuble
+
+1. Générer l'image avec les modèles de `CONSIGNES_HIGGSFIELD_SALLES.md` (décor : édition de la
+   salle de base, puis sa version lumières éteintes ; meuble : fond blanc, et version éteinte
+   s'il a des lumières ; néon : sur fond noir).
+2. Donner les identifiants des images : je lance la découpe (`build.py`) et la mesure des cadres
+   (`frames.py`), je vérifie sur une maquette.
+3. Ajouter la ligne dans `DECORS` / `FURNITURE` et ses mesures dans `DECOR_ART`. **Ne jamais
+   changer une clé une fois en ligne.**
+4. Les tests vérifient chaque décor : 8 cadres dans le mur, étagère, 4 à 8 places dont `left` et
+   `right`, plus de places pour un décor plus prestigieux.

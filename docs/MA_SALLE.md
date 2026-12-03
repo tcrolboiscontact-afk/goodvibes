@@ -52,7 +52,7 @@ par seconde sur 5 s, temps du fil principal, nombre d'animations actives).
 
 - **Page** `/salle` (bouton « Ma salle » dans Mon compte). Visite d'un ami : bouton
   « Visiter sa salle » sur son profil (`/amis/:id/salle`), réservée aux amis (vérifié par le serveur).
-- **Décors** : Boîte de nuit (offerte à tous) et Disquaire (en boutique). Un décor s'achète en
+- **Décors** : Boîte de nuit et Disquaire (en boutique ; depuis le 03/12/2026 la Chambre d’ado est le décor offert, voir SALLES_ILLUSTREES.md). Un décor s'achète en
   Disques dorés ou de diamant, depuis la boutique (catégorie « Décors ») ou directement depuis
   « Changer de décor ».
 - **Cartes au mur** : 6 emplacements par décor (affiches scotchées, cadres, pochettes de vinyle
@@ -157,68 +157,17 @@ Depuis le 03/12/2026, les pièces sont des illustrations Higgsfield : voir `docs
 
 ## 7. Ajouter un décor
 
-### Même dessin, autres couleurs (une ligne, aucun code)
-
-Dans `packages/shared/src/lounge/decors.ts`, liste `DECORS` :
-
-```ts
-decor({ key: 'club_rouge', label: 'Club rouge', rarity: 'epic', preset: 'club', colors: ['#1a0505', '#ef4444', '#f59e0b', '#2a0a0a'], description: 'Ambiance feutrée et néons rouges' }),
-```
-
-- `key` : identifiant unique (minuscules, chiffres, `_`). **Ne jamais le changer une fois en
-  ligne.**
-- `preset` : le dessin (`club` ou `vinyl_shop`).
-- `colors` : 4 couleurs dans l'ordre **mur, accent 1, accent 2, sol**.
-- `rarity` fixe le prix par défaut (comme les autres cosmétiques) ; `price` pour un prix
-  particulier ; `vip: true` pour une exclusivité VIP ; `chest: true` pour un décor à
-  trouver seulement dans les coffres.
-
-### Nouveau dessin (studio, loft, salle de concert, karaoké…)
-
-Il faut un peu de code, ou un dessin de Tim :
-
-1. ajouter le nom du dessin dans `DECOR_PRESETS` et ses emplacements dans `DECOR_LAYOUTS`
-   (positions en % de la scène, les mêmes identifiants a à h, g et h réservés aux VIP) ;
-2. dessiner le décor dans `apps/web/src/lounge.css` (classes `.lg-<preset>`) et ses objets dans
-   `Ornaments` (`LoungeScene.tsx`).
-
-**Si tu dessines toi-même le fond** : une image **1600 × 900 px** (16:9), **WebP, 120 Ko au
-plus**, sans les cartes (elles sont posées par le jeu), avec des murs dégagés aux endroits des
-cadres. Le sol commence à 74 % de la hauteur. Dépose-la dans
-`apps/web/public/cosmetics/decors/` et dis-moi où tu veux les 8 cadres : je fais le reste.
-
-Les tests (`pnpm test`) vérifient chaque décor : 4 couleurs, emplacements dans le mur, mêmes
-identifiants partout, emplacements VIP g et h.
+Depuis le 03/12/2026, les décors sont des illustrations Higgsfield : marche à suivre dans
+`docs/SALLES_ILLUSTREES.md` (section 6). En bref : une image lumières allumées et une image
+lumières éteintes de la salle de base, découpées par le script, puis une ligne dans `DECORS`
+(`decors.ts`) et ses mesures dans `DECOR_ART` (`art.ts`).
 
 ## 8. Ajouter un meuble ou une enseigne
 
-### Même dessin, autres couleurs (une ligne, aucun code)
-
-Dans `packages/shared/src/lounge/furniture.ts`, liste `FURNITURE` :
-
-```ts
-floor({ key: 'jukebox_rose', label: 'Jukebox rose', rarity: 'epic', preset: 'jukebox', colors: ['#9d174d', '#f9a8d4'], description: 'Le jukebox en rose bonbon' }),
-sign({ key: 'neon_live', label: 'Néon LIVE', rarity: 'rare', preset: 'text', text: 'LIVE', colors: ['#22c55e', '#ffffff'], description: 'En direct' }),
-```
-
-- `floor(...)` : meuble au sol (places gauche et droite) ; `sign(...)` : enseigne au mur.
-- `preset` : le dessin. Au sol : `plant`, `turntables`, `guitar`, `synth`, `jukebox`, `amp`,
-  `piano`. Enseignes : `heart`, `note`, `bolt`, `diamond`, `text` (avec `text: 'MOT'`, 12
-  caractères au plus).
-- `colors` : 2 couleurs, **principale puis accent** (pour un néon : couleur du tube, puis cœur
-  lumineux).
-- `starter: true` offert à tous, `vip: true` (+ `forSale: false`) exclusivité VIP, `chest: true`
-  seulement dans les coffres. **Ne jamais changer une clé une fois en ligne.**
-
-### Nouveau dessin
-
-Une fonction SVG de plus dans `apps/web/src/components/lounge/Furniture.tsx` (cadre de 160 de
-haut, largeur au choix dans `FLOOR_WIDTH`), puis le nom dans `FURNITURE_PRESETS`. Si tu
-dessines toi-même un meuble, exporte-le **en SVG simple** (formes pleines, sans image ni texte),
-160 px de haut, posé sur le bas du cadre : je l'intègre.
-
-Les tests vérifient chaque meuble : dessin connu pour sa place, 2 couleurs valides, texte pour
-une enseigne `text`.
+Même chose (`docs/SALLES_ILLUSTREES.md`, section 6) : une illustration sur fond blanc (et sa
+version éteinte si elle a des lumières), détourée par le script, puis une ligne dans
+`FURNITURE` (`furniture.ts`) avec sa hauteur réelle en mètres, et sa largeur dans
+`FURNITURE_WIDTH` (`apps/web/src/components/lounge/Furniture.tsx`).
 
 ## 9. Valeurs par défaut (PROPOSITION, à valider par Tim)
 

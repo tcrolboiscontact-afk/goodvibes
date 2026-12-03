@@ -3,8 +3,12 @@ import {
   CURRENCY_LABEL,
   DECORS,
   FURNITURE,
-  FURNITURE_SPOTS,
   FURNITURE_SPOT_LABEL,
+  TROPHY_SHELF_ORDER,
+  TROPHY_TIER_LABEL,
+  VIP_TROPHY_SLOTS,
+  allTrophies,
+  decorArt,
   RARITY_LABEL,
   fitsSpot,
   cardRarityRank,
@@ -15,7 +19,9 @@ import {
   type FurnitureCosmetic,
   type FurnitureSpot,
   type LoungeFurniture,
+  type LoungeTrophy,
   type LoungeView,
+  type TrophySlot,
   type OwnedCard,
   type WallSlot,
 } from '@musicover/shared';
@@ -23,13 +29,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Link, useParams } from 'react-router';
 import '../lounge.css';
 import { Amount } from '../components/cosmetics/Currency.js';
-import { FurnitureThumb } from '../components/lounge/Furniture.js';
-import { LoungeScene } from '../components/lounge/LoungeScene.js';
+import { FurnitureThumb, TrophyArt } from '../components/lounge/Furniture.js';
+import { DecorThumb, LoungeScene } from '../components/lounge/LoungeScene.js';
 import { TrackCard } from '../components/online/TrackCard.js';
 import { StyledName, TitleTag } from '../components/PlayerName.js';
 import { SiteHeader } from '../components/SiteHeader.js';
 import { Notice, Screen } from '../components/ui.js';
-import { useAccount } from '../lib/account.js';
+import { accountApi, useAccount } from '../lib/account.js';
 import { errorMessage } from '../lib/api.js';
 import { cardPreview, useCardPreview } from '../lib/cardPreview.js';
 import { loungeApi, useAmbient } from '../lib/lounge.js';
@@ -48,7 +54,8 @@ export function MyLoungePage() {
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [slot, setSlot] = useState<{ slot: WallSlot; card: CardView | null } | null>(null);
-  const [picker, setPicker] = useState<'decor' | 'ambient' | 'furniture' | null>(null);
+  const [picker, setPicker] = useState<'decor' | 'ambient' | 'furniture' | 'trophies' | null>(null);
+  const [trophySlot, setTrophySlot] = useState<TrophySlot>('t1');
   const [cards, setCards] = useState<OwnedCard[] | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -115,9 +122,14 @@ export function MyLoungePage() {
               decor={view.decor}
               cards={view.cards}
               furniture={view.furniture}
+              trophies={view.trophies}
               vip={view.vip}
               editing={editing}
               onSlot={(s, card) => (editing || !card ? (setEditing(true), setSlot({ slot: s, card })) : setSlot({ slot: s, card }))}
+              onTrophy={(s) => {
+                setTrophySlot(s);
+                setPicker('trophies');
+              }}
             >
               <Link to="/avatar" className="lg-avatar" aria-label="Modifier mon avatar">
                 <img src={view.avatarUrl} alt="" draggable={false} className="gv-avatar-idle" />
@@ -138,6 +150,9 @@ export function MyLoungePage() {
             </button>
             <button type="button" onClick={() => setPicker('furniture')} className="min-h-11 rounded-full border border-line px-5 text-sm font-medium hover:bg-surface">
               Meubles
+            </button>
+            <button type="button" onClick={() => setPicker('trophies')} className="min-h-11 rounded-full border border-line px-5 text-sm font-medium hover:bg-surface">
+              Trophées
             </button>
             <button type="button" onClick={() => setPicker('ambient')} className="min-h-11 rounded-full border border-line px-5 text-sm font-medium hover:bg-surface">
               Son d’ambiance
@@ -182,7 +197,21 @@ export function MyLoungePage() {
       )}
       {view && picker === 'furniture' && (
         <Sheet title="Meubles et enseigne" onClose={() => setPicker(null)}>
-          <FurniturePicker furniture={view.furniture} saving={busy} onPlace={(spot, key) => void save({ furniture: { [spot]: key } })} />
+          <FurniturePicker decor={view.decor} furniture={view.furniture} saving={busy} onPlace={(spot, key) => void save({ furniture: { [spot]: key } })} />
+        </Sheet>
+      )}
+      {view && picker === 'trophies' && (
+        <Sheet title="Étagère à trophées" onClose={() => setPicker(null)}>
+          <TrophyPicker
+            view={view}
+            slot={trophySlot}
+            onSlot={setTrophySlot}
+            saving={busy}
+            onPlace={(slot, key) => {
+              const rest = view.trophies.filter((t) => t.slot !== slot && t.achievement !== key).map((t) => ({ slot: t.slot, achievement: t.achievement }));
+              void save({ trophies: key ? [...rest, { slot, achievement: key }] : rest });
+            }}
+          />
         </Sheet>
       )}
       {view && picker === 'ambient' && (
@@ -211,6 +240,7 @@ export function FriendLoungePage() {
   const [view, setView] = useState<LoungeView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<CardView | null>(null);
+  const [trophy, setTrophy] = useState<LoungeTrophy | null>(null);
   const [liking, setLiking] = useState(false);
 
   useEffect(() => {
@@ -246,7 +276,15 @@ export function FriendLoungePage() {
         <>
           <LoungeHeader view={view} />
           <SceneBox>
-            <LoungeScene decor={view.decor} cards={view.cards} furniture={view.furniture} vip={view.vip} onSlot={(_, card) => card && setOpen(card)}>
+            <LoungeScene
+              decor={view.decor}
+              cards={view.cards}
+              furniture={view.furniture}
+              trophies={view.trophies}
+              vip={view.vip}
+              onSlot={(_, card) => card && setOpen(card)}
+              onTrophy={(_, t) => t && setTrophy(t)}
+            >
               <span className="lg-avatar">
                 <img src={view.avatarUrl} alt={`Avatar de ${view.nickname}`} draggable={false} className="gv-avatar-idle" />
               </span>
@@ -270,6 +308,11 @@ export function FriendLoungePage() {
         </>
       )}
       {open && <CardSheet card={open} friendId={userId} onClose={() => setOpen(null)} />}
+      {trophy && (
+        <Sheet title="Trophée" onClose={() => setTrophy(null)}>
+          <TrophyInfo trophy={trophy} />
+        </Sheet>
+      )}
     </Screen>
   );
 }
@@ -519,7 +562,7 @@ function DecorPicker({ current, onInstall }: { current: string; onInstall: (key:
           const missing = price ? Math.max(0, price.amount - state.wallet[price.currency]) : 0;
           return (
             <li key={d.key} className="flex flex-col gap-2 rounded-2xl border border-line p-2">
-              <LoungeScene decor={d.key} cards={[]} vip={false} still />
+              <DecorThumb decor={d.key} />
               <div className="flex items-center justify-between gap-2 px-1">
                 <span className="flex min-w-0 flex-col">
                   <span className="truncate font-semibold">{d.label}</span>
@@ -556,15 +599,27 @@ function DecorPicker({ current, onInstall }: { current: string; onInstall: (key:
 }
 
 /** Meubles (étape 4) : une place à la fois, poser ce qu'on a, acheter le reste. */
-function FurniturePicker({ furniture, onPlace, saving }: { furniture: LoungeFurniture; onPlace: (spot: FurnitureSpot, key: string | null) => void; saving: boolean }) {
+function FurniturePicker({
+  decor,
+  furniture,
+  onPlace,
+  saving,
+}: {
+  decor: string;
+  furniture: LoungeFurniture;
+  onPlace: (spot: FurnitureSpot, key: string | null) => void;
+  saving: boolean;
+}) {
   const shop = useShop();
   const [spot, setSpot] = useState<FurnitureSpot>('left');
+  // Places du décor installé (4 à 8 au sol selon le décor), puis l'enseigne.
+  const spots: FurnitureSpot[] = [...decorArt(decor).spots, 'sign'];
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   if (!shop.state) return <Notice>{shop.error ?? 'Chargement…'}</Notice>;
   const state = shop.state;
   const owned = new Set(state.owned);
-  const other = spot === 'left' ? furniture.right : spot === 'right' ? furniture.left : null;
+  const elsewhereKeys = new Set(spots.filter((s) => s !== spot).map((s) => furniture[s]));
   async function buy(f: FurnitureCosmetic) {
     setBusy(true);
     setMessage(null);
@@ -583,7 +638,7 @@ function FurniturePicker({ furniture, onPlace, saving }: { furniture: LoungeFurn
   return (
     <div className="flex flex-col gap-3">
       <div className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto px-1" role="tablist" aria-label="Place du meuble">
-        {FURNITURE_SPOTS.map((s) => (
+        {spots.map((s) => (
           <button
             key={s}
             type="button"
@@ -617,7 +672,7 @@ function FurniturePicker({ furniture, onPlace, saving }: { furniture: LoungeFurn
           const price = priceOf(f);
           const missing = price ? Math.max(0, price.amount - state.wallet[price.currency]) : 0;
           const placed = furniture[spot] === f.key;
-          const elsewhere = other === f.key;
+          const elsewhere = elsewhereKeys.has(f.key);
           return (
             <li key={f.key} className={`flex flex-col items-center gap-1 rounded-xl border-2 p-2 ${placed ? 'border-accent ring-2 ring-accent' : 'border-line'}`}>
               <span className="flex h-20 w-full items-center justify-center rounded-lg bg-[#160b26] p-1">
@@ -653,6 +708,117 @@ function FurniturePicker({ furniture, onPlace, saving }: { furniture: LoungeFurn
           );
         })}
       </ul>
+    </div>
+  );
+}
+
+function TrophyInfo({ trophy }: { trophy: LoungeTrophy }) {
+  return (
+    <div className="flex items-center gap-4">
+      <span className="flex h-24 w-20 shrink-0 items-end justify-center rounded-xl bg-[#160b26] p-2">
+        <TrophyArt shape={trophy.shape} tier={trophy.tier} className="h-full w-auto" />
+      </span>
+      <span className="flex min-w-0 flex-col gap-1">
+        <span className="font-semibold">{trophy.name}</span>
+        <span className="text-sm text-muted">{trophy.description}</span>
+        <span className="text-xs font-medium text-muted">Trophée {TROPHY_TIER_LABEL[trophy.tier]}</span>
+      </span>
+    </div>
+  );
+}
+
+/** Étagère à trophées : une place à la fois, parmi les succès obtenus. */
+function TrophyPicker({
+  view,
+  slot,
+  onSlot,
+  onPlace,
+  saving,
+}: {
+  view: LoungeView;
+  slot: TrophySlot;
+  onSlot: (slot: TrophySlot) => void;
+  onPlace: (slot: TrophySlot, achievement: string | null) => void;
+  saving: boolean;
+}) {
+  const [unlocked, setUnlocked] = useState<Set<string> | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    accountApi.achievements().then(
+      (a) => setUnlocked(new Set(a.achievements.filter((x) => x.unlockedAt).map((x) => x.key))),
+      (err: unknown) => setError(errorMessage(err)),
+    );
+  }, []);
+  const all = useMemo(() => allTrophies(), []);
+  const current = view.trophies.find((t) => t.slot === slot) ?? null;
+  const locked = VIP_TROPHY_SLOTS.includes(slot) && !view.vip;
+  const tierRank = { diamond: 0, gold: 1, silver: 2, bronze: 3 } as const;
+  const list = all.filter((t) => unlocked?.has(t.achievement)).sort((a, b) => tierRank[a.tier] - tierRank[b.tier]);
+  const shown = new Map(view.trophies.map((t) => [t.achievement, t.slot]));
+  const slotIndex = (s: TrophySlot) => TROPHY_SHELF_ORDER.indexOf(s) + 1;
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-muted">Expose tes plus beaux succès : 5 places, 7 pour un VIP. Le métal dépend de la difficulté du succès.</p>
+      <div className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto px-1" role="tablist" aria-label="Place sur l’étagère">
+        {TROPHY_SHELF_ORDER.map((s) => {
+          const vipOnly = VIP_TROPHY_SLOTS.includes(s);
+          return (
+            <button
+              key={s}
+              type="button"
+              role="tab"
+              aria-selected={slot === s}
+              onClick={() => onSlot(s)}
+              className={`min-h-10 shrink-0 rounded-full px-4 text-sm font-medium ${slot === s ? 'bg-fg text-bg' : 'border border-line text-muted hover:text-fg'}`}
+            >
+              {vipOnly ? `VIP ${slotIndex(s)}` : `Place ${slotIndex(s)}`}
+            </button>
+          );
+        })}
+      </div>
+      {locked && <Notice>Cette place est réservée aux membres VIP.</Notice>}
+      {error && <Notice tone="error">{error}</Notice>}
+      {!unlocked && !error && <Notice>Chargement de tes succès…</Notice>}
+      {unlocked && !locked && (
+        <>
+          {current && (
+            <button type="button" disabled={saving} onClick={() => onPlace(slot, null)} className="min-h-11 rounded-xl border border-line text-sm font-medium hover:bg-bg">
+              Retirer « {current.name} »
+            </button>
+          )}
+          {list.length === 0 ? (
+            <Notice>
+              Pas encore de succès : joue pour en débloquer.{' '}
+              <Link to="/compte" className="underline">
+                Voir mes succès
+              </Link>
+            </Notice>
+          ) : (
+            <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+              {list.map((t) => {
+                const at = shown.get(t.achievement);
+                return (
+                  <li key={t.achievement}>
+                    <button
+                      type="button"
+                      disabled={saving || at === slot}
+                      onClick={() => onPlace(slot, t.achievement)}
+                      className={`flex w-full flex-col items-center gap-1 rounded-xl border-2 p-2 text-center ${at === slot ? 'border-accent' : 'border-line hover:bg-bg'}`}
+                      aria-label={`${t.name}, trophée ${TROPHY_TIER_LABEL[t.tier]}`}
+                    >
+                      <span className="flex h-16 w-full items-end justify-center rounded-lg bg-[#160b26] p-1">
+                        <TrophyArt shape={t.shape} tier={t.tier} className="h-full w-auto" />
+                      </span>
+                      <span className="line-clamp-2 text-xs font-semibold">{t.name}</span>
+                      <span className="text-[11px] text-muted">{at ? (at === slot ? 'Ici' : 'Déplacer ici') : TROPHY_TIER_LABEL[t.tier]}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
+      )}
     </div>
   );
 }

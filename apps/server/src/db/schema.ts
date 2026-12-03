@@ -661,11 +661,13 @@ export const userLounges = pgTable('user_lounges', {
   userId: uuid('user_id')
     .primaryKey()
     .references(() => users.id, { onDelete: 'cascade' }),
-  decor: varchar('decor', { length: 40 }).notNull().default('club'),
+  decor: varchar('decor', { length: 40 }).notNull().default('bedroom'),
   cards: jsonb('cards').$type<Array<{ slot: string; trackId: string }>>().notNull().default([]),
   ambientTrackId: varchar('ambient_track_id', { length: 40 }),
-  /** Meubles posés (étape 4) : { left, right, sign } → clé de meuble. */
-  furniture: jsonb('furniture').$type<Partial<Record<'left' | 'right' | 'sign', string | null>>>().notNull().default({}),
+  /** Meubles posés (étape 4, places au sol étendues le 03/12/2026) : place → clé de meuble. */
+  furniture: jsonb('furniture').$type<Partial<Record<string, string | null>>>().notNull().default({}),
+  /** Étagère à trophées (03/12/2026) : place t1 à t7 → clé de succès obtenu. */
+  trophies: jsonb('trophies').$type<Array<{ slot: string; achievement: string }>>().notNull().default([]),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 

@@ -1,9 +1,9 @@
 /*
- * « Ma salle » (demande de Tim, 02/12/2026). Scène 2,5D en CSS pur, chargée seulement avec la page.
- * Règles de fluidité (docs/MA_SALLE.md) : n'animer que transform et opacity, moins de 15
- * animations continues par scène, tout en pause hors écran / onglet caché, rien en « réduire les
- * animations ». Les tailles sont en cqw (largeur de la scène) : le décor garde ses proportions.
- * Couleurs du décor : --c0 mur, --c1 accent 1, --c2 accent 2, --c3 sol.
+ * « Ma salle » (salles illustrées du 03/12/2026, docs/SALLES_ILLUSTREES.md). Des calques
+ * d'images et quelques effets CSS, chargés seulement avec la page.
+ * Règles de fluidité : n'animer que transform et opacity ; effets regroupés en quelques calques
+ * (points dessinés en box-shadow, un seul élément animé par groupe) ; tout en pause hors écran /
+ * onglet caché, rien en « réduire les animations ». Tailles en cqw (largeur de la scène).
  */
 
 .lg-viewport {
@@ -19,101 +19,462 @@
 .lg-scene {
   position: relative;
   container-type: inline-size;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 1920 / 1084;
   width: 100%;
   overflow: hidden;
   border-radius: 1.25rem;
-  background: var(--c0);
+  background: #120a1f;
   isolation: isolate;
   user-select: none;
   -webkit-user-select: none;
 }
 /* Téléphone : la salle reste assez grande pour lire les pochettes ; on la parcourt du doigt. */
 .lg-viewport > .lg-scene {
-  min-width: 640px;
+  min-width: 860px;
 }
-
-.lg-wall {
-  position: absolute;
-  inset: 0 0 26% 0;
-}
-.lg-floor {
-  position: absolute;
-  inset: 74% 0 0 0;
-  overflow: hidden;
-  perspective: 30cqw;
-  perspective-origin: 50% 0;
-}
-.lg-floor-plane {
-  position: absolute;
-  inset: 0 -40% -60% -40%;
-  transform: rotateX(58deg);
-  transform-origin: 50% 0;
-}
-.lg-floor::after {
-  /* Ombre au pied du mur. */
-  content: '';
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 40%;
-  background: linear-gradient(rgb(0 0 0 / 0.55), transparent);
-}
-.lg-ornaments,
-.lg-ornaments > * {
-  position: absolute;
-  pointer-events: none;
-}
-.lg-ornaments {
-  inset: 0;
-}
-.lg-booth > *,
-.lg-counter > * {
-  position: absolute;
-}
-.lg-front {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.lg-front > * {
-  pointer-events: auto;
-}
-
-/* Avatar du propriétaire, debout au premier plan (image WebP composée par le serveur, fixe). */
-.lg-avatar {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  height: 60%;
-  aspect-ratio: 2 / 3;
-  transform: translateX(-50%);
-  filter: drop-shadow(0 1.2cqw 1cqw rgb(0 0 0 / 0.55));
-  z-index: 3;
-}
-.lg-avatar img {
+.lg-thumb {
   display: block;
   width: 100%;
-  height: 100%;
+  aspect-ratio: 1920 / 1084;
+  object-fit: cover;
+  border-radius: 0.75rem;
+  background: #120a1f;
 }
 
-/* ---------- Emplacements de cartes ---------- */
+.lg-bg,
+.lg-glow {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.lg-glow {
+  z-index: 1;
+  will-change: opacity;
+  animation: lg-glow 4.5s ease-in-out infinite alternate;
+}
+.lg-tier-3 .lg-glow {
+  animation-duration: 2.6s;
+}
+.lg-tier-4 .lg-glow {
+  animation-duration: 1.8s;
+}
+.lg-glow-flicker {
+  animation: lg-flicker 7s linear infinite;
+}
+@keyframes lg-glow {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes lg-flicker {
+  0%,
+  18%,
+  22%,
+  60%,
+  63%,
+  100% {
+    opacity: 1;
+  }
+  20%,
+  61.5% {
+    opacity: 0.35;
+  }
+  40% {
+    opacity: 0.8;
+  }
+}
+.lg-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+  background: radial-gradient(ellipse 75% 70% at 50% 55%, transparent 60%, rgb(0 0 0 / 0.35));
+}
+
+/* ---------- Effets du décor ---------- */
+
+.lg-fx {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.lg-fx > * {
+  position: absolute;
+  display: block;
+  will-change: transform, opacity;
+}
+.lg-haze {
+  inset: 40% -30% -10% -30%;
+  background:
+    radial-gradient(ellipse 30% 40% at 30% 60%, rgb(255 255 255 / 0.13), transparent 70%),
+    radial-gradient(ellipse 35% 35% at 70% 50%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%);
+  animation: lg-drift 16s ease-in-out infinite alternate;
+}
+@keyframes lg-drift {
+  from {
+    transform: translateX(-8%);
+  }
+  to {
+    transform: translateX(8%);
+  }
+}
+.lg-cloud {
+  top: 4%;
+  width: 40cqw;
+  height: 9cqw;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgb(255 236 220 / 0.35), transparent 70%);
+  animation: lg-cloud 60s linear infinite;
+}
+.lg-cloud-2 {
+  top: 13%;
+  width: 30cqw;
+  animation-duration: 85s;
+  animation-delay: -40s;
+}
+@keyframes lg-cloud {
+  from {
+    transform: translateX(-45cqw);
+  }
+  to {
+    transform: translateX(105cqw);
+  }
+}
+/* Boule à facettes : une trame de reflets qui tourne autour de la boule, et son éclat. */
+.lg-disco-spots {
+  width: 150cqw;
+  height: 150cqw;
+  margin: -75cqw 0 0 -75cqw;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 255 255 / 0.55) 0 0.22cqw, transparent 0.32cqw) 0 0 / 4.2cqw 4.2cqw;
+  -webkit-mask-image: radial-gradient(circle, transparent 4%, #000 12%, #000 40%, transparent 62%);
+  mask-image: radial-gradient(circle, transparent 4%, #000 12%, #000 40%, transparent 62%);
+  mix-blend-mode: screen;
+  opacity: 0.55;
+  animation: lg-spin 26s linear infinite;
+}
+.lg-tier-4 .lg-disco-spots {
+  animation-duration: 16s;
+}
+.lg-disco-flare {
+  width: 7cqw;
+  height: 7cqw;
+  margin: -3.5cqw 0 0 -3.5cqw;
+  background:
+    linear-gradient(90deg, transparent 47%, #fff 50%, transparent 53%),
+    linear-gradient(0deg, transparent 47%, #fff 50%, transparent 53%),
+    radial-gradient(circle, rgb(255 255 255 / 0.9), transparent 35%);
+  mix-blend-mode: screen;
+  animation: lg-flare 2.2s ease-in-out infinite;
+}
+@keyframes lg-flare {
+  0%,
+  100% {
+    opacity: 0.15;
+    transform: scale(0.5) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1) rotate(45deg);
+  }
+}
+@keyframes lg-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* Projecteurs : des cônes de lumière qui balaient la salle. */
+.lg-beam {
+  width: 12cqw;
+  height: 60cqw;
+  margin-left: -6cqw;
+  transform-origin: 50% 0;
+  background: linear-gradient(to bottom, hsl(calc(290deg + var(--hue, 0deg)) 100% 70% / 0.55), transparent 85%);
+  clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%);
+  mix-blend-mode: screen;
+  animation: lg-swing-l 6.5s ease-in-out infinite alternate;
+}
+.lg-beam-r {
+  animation-name: lg-swing-r;
+}
+.lg-tier-4 .lg-beam {
+  animation-duration: 4s;
+}
+@keyframes lg-swing-l {
+  from {
+    transform: rotate(-38deg);
+  }
+  to {
+    transform: rotate(12deg);
+  }
+}
+@keyframes lg-swing-r {
+  from {
+    transform: rotate(38deg);
+  }
+  to {
+    transform: rotate(-12deg);
+  }
+}
+/* Lasers : trois rayons fins depuis le haut de la scène. */
+.lg-lasers {
+  left: 50%;
+  top: 4%;
+  width: 0;
+  height: 0;
+}
+.lg-lasers i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0.25cqw;
+  height: 80cqw;
+  transform-origin: 50% 0;
+  background: linear-gradient(to bottom, #5eead4, rgb(94 234 212 / 0));
+  mix-blend-mode: screen;
+  animation: lg-laser 5s ease-in-out infinite alternate;
+}
+.lg-lasers i:nth-child(2) {
+  background: linear-gradient(to bottom, #f472b6, rgb(244 114 182 / 0));
+  animation-duration: 3.7s;
+  animation-delay: -1.2s;
+}
+.lg-lasers i:nth-child(3) {
+  background: linear-gradient(to bottom, #a3e635, rgb(163 230 53 / 0));
+  animation-duration: 4.4s;
+  animation-delay: -2.6s;
+}
+@keyframes lg-laser {
+  from {
+    transform: rotate(-60deg);
+    opacity: 0.9;
+  }
+  50% {
+    opacity: 0.3;
+  }
+  to {
+    transform: rotate(60deg);
+    opacity: 0.9;
+  }
+}
+/* Poursuite sur le rideau (backstage). */
+.lg-spot {
+  width: 24cqw;
+  height: 24cqw;
+  margin: -12cqw 0 0 -12cqw;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 244 214 / 0.32), transparent 65%);
+  mix-blend-mode: screen;
+  animation: lg-spot 9s ease-in-out infinite alternate;
+}
+@keyframes lg-spot {
+  from {
+    transform: translate(-6cqw, 2cqw);
+  }
+  to {
+    transform: translate(3cqw, -2cqw);
+  }
+}
+.lg-chandelier,
+.lg-lamp {
+  width: 22cqw;
+  height: 22cqw;
+  margin: -11cqw 0 0 -11cqw;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 236 179 / 0.45), transparent 60%);
+  mix-blend-mode: screen;
+  animation: lg-pulse 3.2s ease-in-out infinite;
+}
+.lg-lamp {
+  width: 16cqw;
+  height: 16cqw;
+  margin: -8cqw 0 0 -8cqw;
+  animation-duration: 4.5s;
+}
+/* Points lumineux dessinés en box-shadow : un seul élément animé par groupe. */
+.lg-dots {
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  border-radius: 50%;
+}
+.lg-twinkle-a {
+  box-shadow:
+    32.7cqw 6.2cqw 0 0.13cqw rgb(255 250 220 / 0.9),
+    8.1cqw 17.0cqw 0 0.11cqw rgb(255 250 220 / 0.9),
+    6.7cqw 16.2cqw 0 0.08cqw rgb(255 250 220 / 0.9),
+    43.5cqw 4.0cqw 0 0.09cqw rgb(255 250 220 / 0.9),
+    42.6cqw 25.2cqw 0 0.09cqw rgb(255 250 220 / 0.9),
+    22.9cqw 19.6cqw 0 0.16cqw rgb(255 250 220 / 0.9),
+    57.6cqw 13.1cqw 0 0.16cqw rgb(255 250 220 / 0.9),
+    5.6cqw 26.0cqw 0 0.10cqw rgb(255 250 220 / 0.9),
+    15.1cqw 5.3cqw 0 0.10cqw rgb(255 250 220 / 0.9);
+  animation: lg-pulse 2.8s ease-in-out infinite;
+}
+.lg-twinkle-b {
+  box-shadow:
+    81.0cqw 7.1cqw 0 0.13cqw rgb(255 240 200 / 0.85),
+    63.6cqw 12.4cqw 0 0.12cqw rgb(255 240 200 / 0.85),
+    7.2cqw 3.7cqw 0 0.10cqw rgb(255 240 200 / 0.85),
+    67.7cqw 14.0cqw 0 0.11cqw rgb(255 240 200 / 0.85),
+    58.4cqw 14.7cqw 0 0.10cqw rgb(255 240 200 / 0.85),
+    78.8cqw 21.6cqw 0 0.10cqw rgb(255 240 200 / 0.85),
+    57.3cqw 16.7cqw 0 0.15cqw rgb(255 240 200 / 0.85),
+    72.5cqw 10.1cqw 0 0.16cqw rgb(255 240 200 / 0.85),
+    12.6cqw 13.7cqw 0 0.14cqw rgb(255 240 200 / 0.85);
+  animation: lg-pulse 2.8s ease-in-out infinite;
+  animation-delay: -1.4s;
+}
+.lg-sparkle-a {
+  box-shadow:
+    15.9cqw 25.5cqw 0 0.10cqw rgb(255 236 170 / 0.95),
+    66.5cqw 38.7cqw 0 0.16cqw rgb(255 236 170 / 0.95),
+    86.8cqw 17.1cqw 0 0.17cqw rgb(255 236 170 / 0.95),
+    59.2cqw 29.8cqw 0 0.15cqw rgb(255 236 170 / 0.95),
+    83.3cqw 47.3cqw 0 0.15cqw rgb(255 236 170 / 0.95),
+    66.1cqw 4.9cqw 0 0.17cqw rgb(255 236 170 / 0.95),
+    64.4cqw 49.7cqw 0 0.18cqw rgb(255 236 170 / 0.95),
+    28.9cqw 20.5cqw 0 0.17cqw rgb(255 236 170 / 0.95),
+    3.2cqw 24.2cqw 0 0.12cqw rgb(255 236 170 / 0.95),
+    12.5cqw 4.8cqw 0 0.18cqw rgb(255 236 170 / 0.95);
+  animation: lg-pulse 1.9s ease-in-out infinite;
+}
+.lg-sparkle-b {
+  box-shadow:
+    13.7cqw 13.9cqw 0 0.14cqw rgb(255 255 255 / 0.9),
+    86.4cqw 5.9cqw 0 0.14cqw rgb(255 255 255 / 0.9),
+    54.8cqw 44.4cqw 0 0.18cqw rgb(255 255 255 / 0.9),
+    85.7cqw 15.4cqw 0 0.14cqw rgb(255 255 255 / 0.9),
+    36.2cqw 44.4cqw 0 0.20cqw rgb(255 255 255 / 0.9),
+    15.8cqw 10.5cqw 0 0.12cqw rgb(255 255 255 / 0.9),
+    23.9cqw 25.3cqw 0 0.16cqw rgb(255 255 255 / 0.9),
+    26.7cqw 2.2cqw 0 0.14cqw rgb(255 255 255 / 0.9),
+    37.2cqw 29.2cqw 0 0.20cqw rgb(255 255 255 / 0.9),
+    68.7cqw 26.7cqw 0 0.16cqw rgb(255 255 255 / 0.9);
+  animation: lg-pulse 1.9s ease-in-out infinite;
+  animation-delay: -0.95s;
+}
+.lg-dust {
+  box-shadow:
+    67.3cqw 10.5cqw 0 0.10cqw rgb(255 255 255 / 0.35),
+    77.4cqw 48.2cqw 0 0.10cqw rgb(255 255 255 / 0.35),
+    39.5cqw 26.4cqw 0 0.06cqw rgb(255 255 255 / 0.35),
+    63.2cqw 10.9cqw 0 0.05cqw rgb(255 255 255 / 0.35),
+    21.5cqw 15.5cqw 0 0.07cqw rgb(255 255 255 / 0.35),
+    6.2cqw 8.0cqw 0 0.06cqw rgb(255 255 255 / 0.35),
+    10.9cqw 24.7cqw 0 0.05cqw rgb(255 255 255 / 0.35),
+    86.7cqw 36.2cqw 0 0.06cqw rgb(255 255 255 / 0.35),
+    25.7cqw 24.0cqw 0 0.07cqw rgb(255 255 255 / 0.35),
+    13.0cqw 47.1cqw 0 0.11cqw rgb(255 255 255 / 0.35),
+    46.7cqw 30.3cqw 0 0.06cqw rgb(255 255 255 / 0.35),
+    11.0cqw 23.8cqw 0 0.07cqw rgb(255 255 255 / 0.35),
+    82.2cqw 15.4cqw 0 0.05cqw rgb(255 255 255 / 0.35),
+    94.2cqw 32.3cqw 0 0.06cqw rgb(255 255 255 / 0.35),
+    54.2cqw 9.2cqw 0 0.08cqw rgb(255 255 255 / 0.35),
+    96.9cqw 47.7cqw 0 0.09cqw rgb(255 255 255 / 0.35);
+  animation: lg-dust 14s ease-in-out infinite alternate;
+}
+@keyframes lg-dust {
+  from {
+    transform: translate(0, 0);
+  }
+  to {
+    transform: translate(1.5cqw, -4cqw);
+  }
+}
+.lg-confetti {
+  top: -57cqw;
+  border-radius: 0;
+  animation: lg-fall 11s linear infinite;
+}
+.lg-confetti-a {
+  box-shadow:
+    26.6cqw 21.0cqw 0 0.20cqw #f472b6,
+    76.6cqw 30.0cqw 0 0.26cqw #facc15,
+    33.3cqw 13.1cqw 0 0.26cqw #38bdf8,
+    97.5cqw 47.4cqw 0 0.26cqw #a78bfa,
+    81.2cqw 41.3cqw 0 0.20cqw #34d399,
+    51.7cqw 20.4cqw 0 0.18cqw #fb923c,
+    3.7cqw 16.2cqw 0 0.21cqw #f472b6,
+    68.9cqw 53.1cqw 0 0.22cqw #facc15,
+    92.8cqw 54.8cqw 0 0.28cqw #38bdf8,
+    36.7cqw 13.0cqw 0 0.20cqw #a78bfa,
+    20.3cqw 12.1cqw 0 0.24cqw #34d399,
+    89.2cqw 46.8cqw 0 0.23cqw #fb923c,
+    65.0cqw 44.5cqw 0 0.19cqw #f472b6,
+    65.7cqw 50.5cqw 0 0.26cqw #facc15,
+    74.5cqw 27.0cqw 0 0.20cqw #38bdf8,
+    78.3cqw 19.1cqw 0 0.26cqw #a78bfa;
+}
+.lg-confetti-b {
+  box-shadow:
+    96.2cqw 22.6cqw 0 0.22cqw #a78bfa,
+    93.8cqw 40.5cqw 0 0.20cqw #34d399,
+    13.4cqw 9.2cqw 0 0.27cqw #fb923c,
+    80.0cqw 9.0cqw 0 0.26cqw #f472b6,
+    97.1cqw 36.8cqw 0 0.22cqw #facc15,
+    54.8cqw 8.1cqw 0 0.18cqw #38bdf8,
+    96.1cqw 36.4cqw 0 0.23cqw #a78bfa,
+    92.5cqw 24.6cqw 0 0.27cqw #34d399,
+    82.0cqw 12.5cqw 0 0.21cqw #fb923c,
+    29.7cqw 14.1cqw 0 0.24cqw #f472b6,
+    26.4cqw 23.8cqw 0 0.19cqw #facc15,
+    90.2cqw 20.3cqw 0 0.23cqw #38bdf8,
+    58.2cqw 50.2cqw 0 0.22cqw #a78bfa,
+    90.9cqw 28.3cqw 0 0.23cqw #34d399,
+    52.3cqw 2.0cqw 0 0.22cqw #fb923c,
+    18.9cqw 1.2cqw 0 0.26cqw #f472b6;
+  animation-duration: 14s;
+  animation-delay: -6s;
+}
+@keyframes lg-fall {
+  from {
+    transform: translate(0, 0);
+  }
+  to {
+    transform: translate(-2cqw, 114cqw);
+  }
+}
+@keyframes lg-pulse {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* ---------- Cartes dans les cadres (perspective en matrix3d) ---------- */
 
 .lg-slot {
   position: absolute;
-  aspect-ratio: 1;
+  left: 0;
+  top: 0;
+  width: 100px;
+  height: 100px;
+  transform-origin: 0 0;
   display: block;
   padding: 0;
   border: 0;
   background: #1b1b1f;
-  box-shadow: 0 0.6cqw 1.2cqw rgb(0 0 0 / 0.45);
-  z-index: 2;
+  z-index: 3;
+  overflow: hidden;
 }
 button.lg-slot {
   cursor: pointer;
 }
 button.lg-slot:focus-visible {
-  outline: 0.35cqw solid #fff;
-  outline-offset: 0.3cqw;
+  outline: 4px solid #fff;
+  outline-offset: -4px;
 }
 .lg-slot img,
 .lg-art-fallback {
@@ -125,77 +486,30 @@ button.lg-slot:focus-visible {
 .lg-art-fallback {
   background: linear-gradient(135deg, hsl(var(--h) 70% 55%), hsl(calc(var(--h) + 60) 70% 30%));
 }
-.lg-slot-poster {
-  border: 0.45cqw solid #f4f1ea;
-}
-.lg-slot-poster::before,
-.lg-slot-poster::after {
-  /* Morceaux de scotch. */
-  content: '';
-  position: absolute;
-  top: -0.9cqw;
-  width: 3cqw;
-  height: 1.2cqw;
-  background: rgb(255 255 240 / 0.55);
-  z-index: 1;
-}
-.lg-slot-poster::before {
-  left: -0.6cqw;
-  transform: rotate(-35deg);
-}
-.lg-slot-poster::after {
-  right: -0.6cqw;
-  transform: rotate(35deg);
-}
-.lg-slot-frame {
-  border: 0.8cqw solid #3a2a1c;
-  outline: 0.2cqw solid #b08850;
-  outline-offset: -0.5cqw;
-}
-.lg-slot-cover {
-  overflow: visible;
-}
-.lg-slot-cover::after {
-  /* Le disque qui dépasse de la pochette. */
-  content: '';
-  position: absolute;
-  inset: 4%;
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--rc, #ef4444) 0 14%, #111 15% 17%, #222 18%, #111 40%, #2a2a2a 41%, #0d0d0d 70%);
-  transform: translateX(32%);
-  z-index: -1;
-}
 .lg-slot-free {
-  background: rgb(255 255 255 / 0.06);
-  border: 0.3cqw dashed rgb(255 255 255 / 0.55);
-  box-shadow: none;
-}
-.lg-slot-free::before,
-.lg-slot-free::after {
-  display: none;
+  background: rgb(255 255 255 / 0.12);
+  outline: 4px dashed rgb(255 255 255 / 0.75);
+  outline-offset: -6px;
 }
 .lg-empty {
   display: flex;
   height: 100%;
   align-items: center;
   justify-content: center;
-  color: rgb(255 255 255 / 0.85);
-  font-size: 3cqw;
+  color: rgb(255 255 255 / 0.9);
+  font-size: 48px;
   font-weight: 700;
+  text-shadow: 0 0 8px rgb(0 0 0 / 0.6);
 }
 .lg-slot-locked .lg-empty {
-  font-size: 1.5cqw;
+  font-size: 26px;
   color: #a5f3fc;
 }
-
-/* Rareté : halo fixe dès Tube ; Classique et Légende brillent (opacité / translation seulement). */
+/* Rareté : liseré dès Tube ; Classique et Légende brillent (opacité / translation seulement). */
 .lg-r-tube,
 .lg-r-classique,
 .lg-r-legende {
-  box-shadow:
-    0 0 0 0.25cqw var(--rc),
-    0 0 2.2cqw var(--rc),
-    0 0.6cqw 1.2cqw rgb(0 0 0 / 0.45);
+  box-shadow: inset 0 0 0 5px var(--rc);
 }
 .lg-shine {
   position: absolute;
@@ -208,7 +522,7 @@ button.lg-slot:focus-visible {
   position: absolute;
   inset: -20% auto -20% -60%;
   width: 45%;
-  background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.55), transparent);
+  background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.6), transparent);
   transform: translateX(0) skewX(-15deg);
   animation: lg-sweep 4.5s ease-in-out infinite;
 }
@@ -219,7 +533,7 @@ button.lg-slot:focus-visible {
   content: '';
   position: absolute;
   inset: 0;
-  box-shadow: inset 0 0 2cqw var(--rc);
+  box-shadow: inset 0 0 22px var(--rc);
   animation: lg-pulse 2.4s ease-in-out infinite;
 }
 @keyframes lg-sweep {
@@ -231,516 +545,162 @@ button.lg-slot:focus-visible {
     transform: translateX(420%) skewX(-15deg);
   }
 }
-@keyframes lg-pulse {
-  0%,
-  100% {
-    opacity: 0.25;
-  }
-  50% {
-    opacity: 1;
-  }
-}
 
-/* ---------- Boîte de nuit ---------- */
+/* ---------- Étagère à trophées ---------- */
 
-.lg-club .lg-wall {
-  background:
-    radial-gradient(ellipse 45% 70% at 50% 35%, color-mix(in srgb, var(--c1) 35%, transparent), transparent 70%),
-    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.035) 0 0.3cqw, transparent 0.3cqw 6cqw),
-    linear-gradient(var(--c0), color-mix(in srgb, var(--c0) 70%, var(--c3)));
-}
-.lg-club .lg-floor {
-  background: var(--c3);
-}
-.lg-club .lg-floor-plane {
-  background:
-    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.6) 0 0.4cqw, transparent 0.4cqw 8cqw),
-    repeating-linear-gradient(0deg, rgb(0 0 0 / 0.6) 0 0.4cqw, transparent 0.4cqw 8cqw),
-    conic-gradient(from 0deg at 50% 50%, color-mix(in srgb, var(--c1) 55%, #000) 25%, color-mix(in srgb, var(--c2) 45%, #000) 0 50%, color-mix(in srgb, var(--c1) 55%, #000) 0 75%, color-mix(in srgb, var(--c2) 45%, #000) 0);
-  background-size:
-    auto,
-    auto,
-    16cqw 16cqw;
-}
-.lg-club .lg-floor-plane::after {
-  /* Dalles qui s'allument : un seul calque dont on anime l'opacité. */
-  content: '';
+.lg-trophy {
   position: absolute;
-  inset: 0;
-  background: conic-gradient(from 0deg at 50% 50%, transparent 25%, rgb(255 255 255 / 0.22) 0 50%, transparent 0 75%, rgb(255 255 255 / 0.22) 0);
-  background-size: 16cqw 16cqw;
-  animation: lg-pulse 1.8s steps(2, jump-none) infinite;
-}
-.lg-neon-line {
-  left: 4%;
-  right: 4%;
-  top: 3.5%;
-  height: 0.35cqw;
-  border-radius: 1cqw;
-  background: var(--c2);
-  box-shadow:
-    0 0 1cqw var(--c2),
-    0 0 3cqw var(--c2);
-}
-.lg-disco {
-  left: 50%;
-  top: 3%;
-  width: 7cqw;
-  aspect-ratio: 1;
-  margin-left: -3.5cqw;
-  border-radius: 50%;
-  overflow: hidden;
-  clip-path: circle(50%);
-  background: radial-gradient(circle at 35% 30%, #fff, #9ca3af 45%, #374151 80%);
-  box-shadow: 0 0 3cqw rgb(255 255 255 / 0.45);
-}
-.lg-disco-facets {
-  position: absolute;
-  inset: -50%;
-  background:
-    repeating-linear-gradient(0deg, rgb(0 0 0 / 0.35) 0 0.15cqw, transparent 0.15cqw 0.9cqw),
-    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.35) 0 0.15cqw, transparent 0.15cqw 0.9cqw),
-    repeating-conic-gradient(from 0deg, rgb(255 255 255 / 0.5) 0 8deg, transparent 8deg 22deg);
-  mix-blend-mode: overlay;
-  animation: lg-spin 9s linear infinite;
-}
-.lg-beam {
-  top: 9%;
-  left: 50%;
-  width: 26cqw;
-  height: 60cqw;
-  margin-left: -13cqw;
-  transform-origin: 50% 0;
-  clip-path: polygon(48% 0, 52% 0, 100% 100%, 0 100%);
-  opacity: 0.22;
-  mix-blend-mode: screen;
-}
-.lg-beam-l {
-  background: linear-gradient(var(--c1), transparent 75%);
-  animation: lg-swing-l 6s ease-in-out infinite alternate;
-}
-.lg-beam-r {
-  background: linear-gradient(var(--c2), transparent 75%);
-  animation: lg-swing-r 7s ease-in-out infinite alternate;
-}
-@keyframes lg-swing-l {
-  from {
-    transform: rotate(35deg);
-  }
-  to {
-    transform: rotate(5deg);
-  }
-}
-@keyframes lg-swing-r {
-  from {
-    transform: rotate(-35deg);
-  }
-  to {
-    transform: rotate(-5deg);
-  }
-}
-@keyframes lg-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-.lg-sign {
-  left: 50%;
-  top: 31%;
-  transform: translateX(-50%);
-  font-size: 2.6cqw;
-  font-weight: 800;
-  letter-spacing: 0.5cqw;
-  color: #fff;
-  white-space: nowrap;
-  text-shadow:
-    0 0 0.4cqw var(--c1),
-    0 0 1.2cqw var(--c1),
-    0 0 2.5cqw var(--c1);
-}
-.lg-booth {
-  left: 34%;
-  width: 32%;
-  top: 56%;
-  height: 22%;
-  border-radius: 0.6cqw 0.6cqw 0 0;
-  background:
-    linear-gradient(90deg, transparent 8%, color-mix(in srgb, var(--c2) 70%, transparent) 8% 9%, transparent 9% 91%, color-mix(in srgb, var(--c2) 70%, transparent) 91% 92%, transparent 92%),
-    linear-gradient(#26262e, #0e0e12);
-  box-shadow:
-    0 -0.25cqw 0 color-mix(in srgb, var(--c1) 80%, #fff),
-    0 1cqw 2cqw rgb(0 0 0 / 0.6);
-  z-index: 1;
-}
-.lg-deck {
-  top: -2.2cqw;
-  width: 5.4cqw;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle, var(--c1) 0 12%, #111 13% 16%, transparent 17%),
-    repeating-radial-gradient(circle, #1a1a1a 0 0.25cqw, #2b2b2b 0.25cqw 0.4cqw);
-  transform: scaleY(0.4);
-}
-.lg-deck::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: linear-gradient(90deg, transparent 48%, rgb(255 255 255 / 0.35) 50%, transparent 52%);
-  animation: lg-spin 1.8s linear infinite;
-}
-.lg-deck-l {
-  left: 10%;
-}
-.lg-deck-r {
-  right: 10%;
-}
-.lg-mixer {
-  left: 41%;
-  top: -1.3cqw;
-  width: 18%;
-  height: 1.6cqw;
-  border-radius: 0.3cqw;
-  background: repeating-linear-gradient(90deg, #444 0 0.5cqw, #1a1a1a 0.5cqw 1cqw);
-}
-.lg-speaker {
-  top: 54%;
-  width: 6%;
-  height: 32%;
-  border-radius: 0.6cqw;
-  background: linear-gradient(#22222a, #101014);
-  box-shadow: 0 1cqw 1.5cqw rgb(0 0 0 / 0.6);
+  z-index: 3;
+  width: 4.6cqw;
+  height: 4.3cqw;
+  padding: 0;
+  border: 0;
+  background: none;
+  transform: translate(-50%, -100%);
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-evenly;
-  z-index: 1;
+  align-items: flex-end;
+  justify-content: center;
 }
-.lg-speaker i {
+button.lg-trophy {
+  cursor: pointer;
+}
+button.lg-trophy:focus-visible {
+  outline: 0.25cqw solid #fff;
+  outline-offset: 0.2cqw;
+  border-radius: 0.4cqw;
+}
+.lg-trophy-img {
   display: block;
-  width: 70%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(circle, #555 0 18%, #0a0a0a 20% 55%, #333 57% 62%, #111 64%);
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 0.3cqw 0.25cqw rgb(0 0 0 / 0.55));
 }
-.lg-speaker i:last-child {
-  width: 82%;
-  animation: lg-thump 0.48s ease-out infinite;
+.lg-tier-bronze {
+  filter: sepia(0.9) saturate(2.2) hue-rotate(-12deg) brightness(0.82) drop-shadow(0 0.3cqw 0.25cqw rgb(0 0 0 / 0.55));
 }
-@keyframes lg-thump {
-  0%,
-  100% {
-    transform: scale(1);
-  }
-  20% {
-    transform: scale(1.06);
-  }
+.lg-tier-silver {
+  filter: saturate(0.3) brightness(1.05) drop-shadow(0 0.3cqw 0.25cqw rgb(0 0 0 / 0.55));
 }
-.lg-speaker-l {
-  left: 1.5%;
+.lg-tier-gold {
+  filter: sepia(1) saturate(3.2) hue-rotate(2deg) brightness(1.08) drop-shadow(0 0 0.5cqw rgb(250 204 21 / 0.55));
 }
-.lg-speaker-r {
-  right: 1.5%;
+.lg-tier-diamond {
+  filter: grayscale(1) brightness(1.2) sepia(0.35) hue-rotate(160deg) saturate(2.5) drop-shadow(0 0 0.6cqw rgb(125 211 252 / 0.8));
 }
-
-/* ---------- Disquaire ---------- */
-
-.lg-vinyl_shop .lg-wall {
-  background:
-    radial-gradient(ellipse 30% 40% at 38% 18%, rgb(255 200 120 / 0.18), transparent),
-    radial-gradient(ellipse 30% 40% at 62% 18%, rgb(255 200 120 / 0.18), transparent),
-    linear-gradient(transparent 62%, rgb(0 0 0 / 0.25) 62% 63%, transparent 63%),
-    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.18) 0 0.25cqw, transparent 0.25cqw 4.5cqw),
-    linear-gradient(color-mix(in srgb, var(--c0) 85%, #fff), var(--c0));
-}
-.lg-vinyl_shop .lg-floor {
-  background: var(--c3);
-}
-.lg-vinyl_shop .lg-floor-plane {
-  background:
-    conic-gradient(color-mix(in srgb, var(--c3) 60%, #fff) 25%, color-mix(in srgb, var(--c3) 70%, #000) 0 50%, color-mix(in srgb, var(--c3) 60%, #fff) 0 75%, color-mix(in srgb, var(--c3) 70%, #000) 0);
-  background-size: 12cqw 12cqw;
-}
-.lg-vinyl_shop .lg-sign {
-  top: 7%;
-  font-size: 3cqw;
-  color: color-mix(in srgb, var(--c2) 40%, #fff);
-  text-shadow:
-    0 0 0.4cqw var(--c2),
-    0 0 1.2cqw var(--c2),
-    0 0 2.5cqw var(--c2);
-  animation: lg-flicker 7s linear infinite;
-}
-@keyframes lg-flicker {
-  0%,
-  91%,
-  93%,
-  96%,
-  100% {
-    opacity: 1;
-  }
-  92%,
-  95% {
-    opacity: 0.55;
-  }
-}
-.lg-lamp {
-  top: 0;
-  width: 4cqw;
-  height: 12cqw;
-  margin-left: -2cqw;
-  transform-origin: 50% 0;
-  animation: lg-sway 5s ease-in-out infinite alternate;
-}
-.lg-lamp::before {
-  content: '';
+.lg-trophy-spark {
   position: absolute;
-  left: 50%;
-  top: 0;
-  width: 0.2cqw;
-  height: 8cqw;
-  background: #111;
-}
-.lg-lamp::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 8cqw;
-  width: 4cqw;
-  height: 2.4cqw;
-  border-radius: 2cqw 2cqw 0.4cqw 0.4cqw;
-  background: var(--c1);
-  box-shadow: 0 1.5cqw 2.5cqw rgb(255 210 140 / 0.65);
-}
-.lg-lamp-l {
-  left: 40%;
-}
-.lg-lamp-r {
-  left: 60%;
-  animation-duration: 6s;
-  animation-direction: alternate-reverse;
-}
-@keyframes lg-sway {
-  from {
-    transform: rotate(-3deg);
-  }
-  to {
-    transform: rotate(3deg);
-  }
-}
-.lg-shelf {
-  top: 36%;
-  width: 25%;
-  height: 36%;
+  left: 30%;
+  top: 10%;
+  width: 1.4cqw;
+  height: 1.4cqw;
   background:
-    /* Trois étagères de tranches de disques. */
-    linear-gradient(#5b3a24 0 0) 0 31% / 100% 0.6cqw no-repeat,
-    linear-gradient(#5b3a24 0 0) 0 64% / 100% 0.6cqw no-repeat,
-    linear-gradient(#5b3a24 0 0) 0 97% / 100% 0.6cqw no-repeat,
-    repeating-linear-gradient(90deg, #1f2937 0 0.45cqw, #b91c1c 0.45cqw 0.7cqw, #111 0.7cqw 1.2cqw, var(--c1) 1.2cqw 1.45cqw, #0f172a 1.45cqw 2cqw, #e5e7eb 2cqw 2.2cqw, #1e3a8a 2.2cqw 2.8cqw);
-  box-shadow: 0 1cqw 1.5cqw rgb(0 0 0 / 0.35);
-}
-.lg-shelf-l {
-  left: 2%;
-}
-.lg-shelf-r {
-  right: 2%;
-}
-.lg-crate {
-  top: 76%;
-  width: 18%;
-  height: 16%;
-  border-radius: 0.3cqw;
-  background:
-    repeating-linear-gradient(90deg, #111 0 1cqw, #374151 1cqw 1.15cqw, var(--c2) 1.15cqw 1.3cqw, #111 1.3cqw 2cqw) top / 100% 30% no-repeat,
-    repeating-linear-gradient(0deg, #8b5a2b 0 1.6cqw, #6b4423 1.6cqw 1.9cqw);
-  box-shadow: 0 1cqw 1.4cqw rgb(0 0 0 / 0.5);
-  z-index: 1;
-}
-.lg-crate-l {
-  left: 6%;
-}
-.lg-crate-r {
-  right: 6%;
-}
-.lg-counter {
-  left: 32%;
-  width: 36%;
-  top: 60%;
-  height: 20%;
-  border-radius: 0.5cqw 0.5cqw 0 0;
-  background:
-    linear-gradient(#a0703f 0 0) top / 100% 1cqw no-repeat,
-    repeating-linear-gradient(90deg, #6b4423 0 3.8cqw, #5a381c 3.8cqw 4cqw);
-  box-shadow: 0 1cqw 2cqw rgb(0 0 0 / 0.55);
-  z-index: 1;
-}
-.lg-counter .lg-deck {
-  left: 40%;
-  top: -2.4cqw;
-}
-
-/* ---------- Meubles et enseignes (étape 4) ---------- */
-
-.lg-furn {
-  position: absolute;
-  bottom: 3%;
-  height: 38%;
-  width: auto;
-  z-index: 2;
-  transform: translateX(-50%);
-  filter: drop-shadow(0 1cqw 0.8cqw rgb(0 0 0 / 0.55));
+    linear-gradient(90deg, transparent 45%, #fff 50%, transparent 55%),
+    linear-gradient(0deg, transparent 45%, #fff 50%, transparent 55%);
+  animation: lg-flare 2.6s ease-in-out infinite;
   pointer-events: none;
 }
-.lg-furn-left {
-  left: 26%;
+.lg-trophy-free {
+  border-radius: 0.5cqw;
+  outline: 0.2cqw dashed rgb(255 255 255 / 0.7);
+  background: rgb(255 255 255 / 0.1);
 }
-.lg-furn-right {
-  left: 74%;
+.lg-trophy-free .lg-empty,
+.lg-trophy .lg-empty {
+  font-size: 2cqw;
+  width: 100%;
 }
-.lg-juke-glow {
-  animation: lg-juke 2.4s ease-in-out infinite;
+.lg-trophy.lg-slot-locked .lg-empty {
+  font-size: 1.1cqw;
 }
-@keyframes lg-juke {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.45;
-  }
+.lg-trophy-name {
+  position: absolute;
+  bottom: calc(100% + 0.4cqw);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 0.3cqw 0.7cqw;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.75);
+  color: #fff;
+  font-size: 1.1cqw;
+  font-weight: 600;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
 }
-svg.lg-neon {
-  width: 13cqw;
-  height: auto;
-  overflow: visible;
-  transform: translate(-50%, -30%);
-  filter: drop-shadow(0 0 0.35cqw var(--f0)) drop-shadow(0 0 1.2cqw var(--f0));
+.lg-trophy:hover .lg-trophy-name,
+.lg-trophy:focus-visible .lg-trophy-name {
+  opacity: 1;
+}
+
+/* ---------- Enseigne, meubles, avatar ---------- */
+
+.lg-sign {
+  position: absolute;
+  z-index: 3;
+  width: auto;
+  transform: translate(-50%, -50%);
+  mix-blend-mode: screen;
+  pointer-events: none;
   animation: lg-flicker 9s linear infinite;
 }
 .lg-neon-thumb {
-  overflow: visible;
-  filter: drop-shadow(0 0 3px var(--f0)) drop-shadow(0 0 8px var(--f0));
+  background: #0b0716;
+  border-radius: 0.5rem;
 }
-
-/* ---------- Salon VIP (exclusivité VIP) ---------- */
-
-.lg-vip_lounge .lg-wall {
-  background:
-    radial-gradient(ellipse 40% 55% at 50% 10%, color-mix(in srgb, var(--c1) 28%, transparent), transparent 70%),
-    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.28) 0 1.2cqw, rgb(255 255 255 / 0.03) 1.2cqw 1.6cqw, transparent 1.6cqw 4cqw),
-    linear-gradient(color-mix(in srgb, var(--c0) 80%, #000), var(--c0));
-}
-.lg-vip_lounge .lg-floor {
-  background: color-mix(in srgb, var(--c3) 60%, #000);
-}
-.lg-vip_lounge .lg-floor-plane {
-  background:
-    linear-gradient(90deg, transparent 38%, var(--c3) 38% 62%, transparent 62%),
-    linear-gradient(90deg, transparent 37.4%, var(--c1) 37.4% 38%, transparent 38% 62%, var(--c1) 62% 62.6%, transparent 62.6%),
-    repeating-linear-gradient(90deg, #1a1210 0 3cqw, #24180f 3cqw 6cqw);
-}
-.lg-molding {
-  left: 0;
-  right: 0;
-  top: 64%;
-  height: 0.5cqw;
-  background: linear-gradient(90deg, transparent, var(--c1), transparent);
-  opacity: 0.7;
-}
-.lg-curtain {
-  top: 0;
-  bottom: 22%;
-  width: 9%;
-  background:
-    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.35) 0 0.8cqw, rgb(255 255 255 / 0.06) 0.8cqw 1.4cqw, transparent 1.4cqw 2.4cqw),
-    linear-gradient(color-mix(in srgb, var(--c3) 70%, #c81e4a), var(--c3));
-  box-shadow: 0 0 2cqw rgb(0 0 0 / 0.6);
-}
-.lg-curtain-l {
-  left: 0;
-  border-bottom-right-radius: 60% 18%;
-}
-.lg-curtain-r {
-  right: 0;
-  border-bottom-left-radius: 60% 18%;
-}
-.lg-chandelier {
-  left: 50%;
-  top: 0;
-  width: 12%;
-  height: 16%;
-  transform: translateX(-50%);
-  background:
-    linear-gradient(90deg, transparent 49%, var(--c1) 49% 51%, transparent 51%) top / 100% 40% no-repeat,
-    radial-gradient(ellipse 50% 30% at 50% 62%, var(--c1) 0 60%, transparent 62%),
-    radial-gradient(circle at 20% 82%, #fff 0 0.45cqw, transparent 0.5cqw),
-    radial-gradient(circle at 50% 92%, #fff 0 0.5cqw, transparent 0.55cqw),
-    radial-gradient(circle at 80% 82%, #fff 0 0.45cqw, transparent 0.5cqw);
-}
-.lg-chandelier-glow {
+.lg-furn {
   position: absolute;
-  left: -60%;
-  right: -60%;
-  top: 20%;
-  height: 160%;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+}
+.lg-furn img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.lg-furn-shadow {
+  position: absolute;
+  left: -8%;
+  right: -8%;
+  bottom: -6%;
+  height: 14%;
   border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--c1) 45%, transparent), transparent);
-  animation: lg-juke 4s ease-in-out infinite;
+  background: radial-gradient(ellipse at center, rgb(0 0 0 / 0.55), transparent 70%);
 }
-.lg-vip_lounge .lg-sign {
-  top: 25%;
-  font-size: 3.4cqw;
-  font-family: Georgia, 'Times New Roman', serif;
-  letter-spacing: 1cqw;
-  color: color-mix(in srgb, var(--c1) 55%, #fff);
-  text-shadow:
-    0 0 0.4cqw var(--c1),
-    0 0 1.4cqw var(--c1);
+.lg-furn-glow {
+  will-change: opacity;
+  animation: lg-glow 1.6s ease-in-out infinite alternate;
 }
-.lg-stage {
-  left: 30%;
-  width: 40%;
-  top: 66%;
-  height: 10%;
-  border-radius: 50% 50% 0 0 / 30% 30% 0 0;
-  background: linear-gradient(color-mix(in srgb, var(--c1) 35%, #2a1a0a), #140c05);
-  box-shadow: 0 -0.3cqw 0 var(--c1);
+.lg-front {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
-.lg-post {
-  top: 66%;
-  width: 1.2%;
-  height: 18%;
-  border-radius: 1cqw 1cqw 0.2cqw 0.2cqw;
-  background: linear-gradient(90deg, #92400e, var(--c1), #92400e);
+.lg-avatar {
+  position: absolute;
+  left: 50%;
+  /* L'avatar en pied mesure 52 % de la scène, pieds à 95 % (LOUNGE_AVATAR). */
+  bottom: 2.5%;
+  height: 57.3%;
+  aspect-ratio: 2 / 3;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 1.2cqw 1cqw rgb(0 0 0 / 0.55));
+  pointer-events: auto;
 }
-.lg-post-l {
-  left: 36%;
-}
-.lg-post-r {
-  right: 36%;
-}
-.lg-rope {
-  left: 36.6%;
-  right: 36.6%;
-  top: 68%;
-  height: 4%;
-  border-bottom: 0.7cqw solid #b91c1c;
-  border-radius: 0 0 50% 50%;
+.lg-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-/* ---------- Pauses : hors écran, onglet caché, aperçu figé, réduire les animations ---------- */
+/* ---------- Pauses : hors écran, onglet caché, réduire les animations ---------- */
 
 .lg-scene[data-paused] *,
 .lg-scene[data-paused] *::before,
 .lg-scene[data-paused] *::after {
   animation-play-state: paused !important;
-}
-.lg-still *,
-.lg-still *::before,
-.lg-still *::after {
-  animation: none !important;
 }
 @media (prefers-reduced-motion: reduce) {
   .lg-scene *,

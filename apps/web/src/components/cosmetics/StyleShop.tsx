@@ -36,7 +36,7 @@ import { Card, Notice } from '../ui.js';
 import { BannerRow, colorVars } from './Banner.js';
 import { Amount, CurrencyIcon } from './Currency.js';
 import { EmoteArt } from './EmoteArt.js';
-import { LoungeScene } from '../lounge/LoungeScene.js';
+import { DecorThumb, LoungeScene } from '../lounge/LoungeScene.js';
 import { FurnitureThumb } from '../lounge/Furniture.js';
 import '../../lounge.css';
 import { Link } from 'react-router';
@@ -166,7 +166,7 @@ export function Preview({ c, me, big = false }: { c: AnyCosmetic; me: Me; big?: 
       );
     case 'decor':
       // Vignette figée (aucune animation) ; en grand, le décor vit.
-      return <LoungeScene decor={c.key} cards={[]} vip={false} still={!big} className="w-full" />;
+      return big ? <LoungeScene decor={c.key} cards={[]} vip={false} className="w-full" /> : <DecorThumb decor={c.key} />;
     case 'podium': {
       const p = findPodium(c.key);
       return (

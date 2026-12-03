@@ -1,10 +1,13 @@
 import { z } from 'zod';
 import type { CardView } from '../online/dto.js';
 import { LOUNGE_SLOT_IDS, type LoungeSlotId } from './decors.js';
-import type { LoungeFurniture } from './furniture.js';
+import { FURNITURE_SPOTS, type FurnitureSpot, type LoungeFurniture } from './furniture.js';
+import { TROPHY_SLOTS, type LoungeTrophy } from './trophies.js';
 
+export * from './art.js';
 export * from './decors.js';
 export * from './furniture.js';
+export * from './trophies.js';
 
 /**
  * « Ma salle » (demande de Tim, 02/12/2026) : une pièce de profil dans un décor musical, où le
@@ -40,6 +43,8 @@ export interface LoungeView {
   cards: LoungeCard[];
   /** Meubles posés (étape 4) : clés de meubles possédés, null si la place est vide. */
   furniture: LoungeFurniture;
+  /** Trophées exposés sur l'étagère (succès obtenus ; places VIP seulement pour un VIP actif). */
+  trophies: LoungeTrophy[];
   ambient: LoungeAmbient | null;
   likes: number;
   /** Le visiteur a déjà aimé cette salle. */
@@ -65,13 +70,14 @@ export const loungeUpdateSchema = z
     ambientTrackId: z.string().min(1).max(40).nullable().optional(),
     /** Places absentes : inchangées ; null : place vidée. */
     furniture: z
-      .object({
-        left: furnitureKey,
-        right: furnitureKey,
-        sign: furnitureKey,
-      })
+      .object(Object.fromEntries(FURNITURE_SPOTS.map((s) => [s, furnitureKey])) as Record<FurnitureSpot, typeof furnitureKey>)
       .partial()
       .strict()
+      .optional(),
+    /** Toute l'étagère : un succès par place au plus. */
+    trophies: z
+      .array(z.object({ slot: z.enum(TROPHY_SLOTS), achievement: z.string().regex(/^[a-z0-9_]{1,40}$/) }).strict())
+      .max(TROPHY_SLOTS.length)
       .optional(),
   })
   .strict();

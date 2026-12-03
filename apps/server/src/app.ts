@@ -264,6 +264,7 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
   const lounge = createLoungeService(db, {
     ownedCosmetics: (userId) => achievements.ownedIds(userId),
     isVip: (userId) => isVip(db, userId, overrides.now?.() ?? new Date()),
+    unlockedAchievements: (userId) => achievements.unlockedAchievements(userId),
     now: overrides.now,
   });
   await registerLoungeRoutes(app, { accounts, lounge, requireFriend: (a, b) => friends.requireFriend(a, b) });
