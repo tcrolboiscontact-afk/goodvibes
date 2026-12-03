@@ -93,7 +93,7 @@ describe('comptes Google (VALIDÉ 30/11)', () => {
 
     const { session, me } = await login();
     expect(exchanged).toEqual([{ code: 'bon-code', verifier: 'verifier-abc' }]);
-    expect(me.json().account).toEqual({ email: 'tim@example.test', nickname: 'Tim Dupont', photoUrl: null, composition: [], equipped: { title: null, nameEffect: null, banner: null, frame: null, podium: null }, friendCode: expect.stringMatching(/^[A-Z0-9]{8}$/), username: null, hasPassword: false, googleLinked: true, picture: 'photo', pictureUrl: '/api/avatar/2.skin_2.hair_01.1.top_05.bot_01.shoe_03.-.-.-.-.webp' });
+    expect(me.json().account).toEqual({ email: 'tim@example.test', nickname: 'Tim Dupont', photoUrl: null, composition: [], equipped: { title: null, nameEffect: null, banner: null, frame: null, podium: null }, friendCode: expect.stringMatching(/^[A-Z0-9]{8}$/), username: null, hasPassword: false, googleLinked: true, picture: 'photo', pictureUrl: '/api/avatar/2.skin_2.hair_01.1.top_05.bot_01.shoe_03.-.-.-.-.webp?v=3' });
     // Seul le hash du jeton de session est stocké.
     const rows = await db.select().from(userSessions);
     expect(rows).toHaveLength(1);

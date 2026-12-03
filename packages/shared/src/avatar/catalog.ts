@@ -438,8 +438,14 @@ export function seededAvatar(seed: string): AvatarConfig {
 
 /** Adresse de l'image d'un avatar (composée par le serveur). head : tête et épaules ; full : en pied. */
 export function avatarUrl(c: AvatarConfig, crop: 'head' | 'full' = 'head'): string {
-  return `/api/avatar/${encodeAvatar(c)}.webp${crop === 'full' ? '?crop=full' : ''}`;
+  return `/api/avatar/${encodeAvatar(c)}.webp?v=${AVATAR_RENDER_VERSION}${crop === 'full' ? '&crop=full' : ''}`;
 }
+
+/**
+ * Version des images composées : l'image est gardée un an par le navigateur, donc on augmente ce
+ * nombre à chaque fois que des pièces sont redécoupées (sinon les joueurs verraient l'ancienne).
+ */
+export const AVATAR_RENDER_VERSION = 3;
 
 /** Image de profil : la photo, ou l'avatar (au choix du joueur, et toujours quand il n'a pas de photo). */
 export const PICTURE_MODES = ['photo', 'avatar'] as const;

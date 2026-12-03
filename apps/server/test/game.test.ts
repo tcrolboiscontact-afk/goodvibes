@@ -133,7 +133,7 @@ describe('lancement', () => {
   it('photo facultative (Tim, 02/12/2026) : sans photo, avatar tiré du joueur, et la partie se lance', async () => {
     const t = await setup(3, 1, { photos: false });
     const last = t.players[t.players.length - 1]!;
-    for (const p of last.room.players) expect(p.photoUrl).toMatch(/^\/api\/avatar\/.+\.webp$/);
+    for (const p of last.room.players) expect(p.photoUrl).toMatch(/^\/api\/avatar\/.+\.webp\?v=\d+$/);
     expect((await post(t, t.host, '/start')).statusCode).toBe(200);
   });
 
