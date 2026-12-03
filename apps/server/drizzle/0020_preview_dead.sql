@@ -1,0 +1,1 @@
+ALTER TABLE "online_tracks" ADD COLUMN "preview_dead_at" timestamp with time zone;

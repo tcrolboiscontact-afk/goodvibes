@@ -115,6 +115,28 @@ describe('iTunes Search', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it('file d’attente : au-delà du quota, l’appel attend son tour (20 s max)', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({ results: [] }));
+    let t = 0;
+    const waits: number[] = [];
+    const cat = createItunesCatalog({
+      fetch: fetchMock as unknown as typeof fetch,
+      maxRequestsPerMinute: 2,
+      now: () => t,
+      sleep: async (ms) => {
+        waits.push(ms);
+      },
+    });
+    await cat.search('b1');
+    t = 45_000;
+    await cat.search('b2');
+    t = 50_000;
+    await cat.search('b3'); // créneau libre à 60 s : 10 s d'attente
+    expect(waits).toEqual([10_000]);
+    await expect(cat.search('b4')).rejects.toSatisfy(err('CATALOG_RATE_LIMITED')); // créneau à 105 s : trop loin
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
   it('messages clairs : quota Apple et réseau', async () => {
     const quota = createItunesCatalog({ fetch: (async () => new Response('', { status: 403 })) as unknown as typeof fetch });
     await expect(quota.search('x')).rejects.toSatisfy(err('CATALOG_RATE_LIMITED'));

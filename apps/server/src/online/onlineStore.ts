@@ -17,7 +17,7 @@ import {
   type CollectionSummary,
   type RandomInt,
 } from '@musicover/shared';
-import { and, desc, eq, getTableColumns, gt, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { credit } from '../accounts/wallet.js';
 import { onlineParticipations, onlineTracks, userCards, userProfiles, walletTransactions, type OnlineTrackRow } from '../db/schema.js';
 import { DomainError } from '../errors.js';
@@ -154,7 +154,7 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
     const usedArtists = new Set<string>();
     const available = (r: CardRarity, strictArtist: boolean, inStyle: boolean) =>
       (p.byRarity.get(r) ?? []).filter(
-        (t) => !usedIds.has(t.id) && (!strictArtist || !usedArtists.has(t.artist)) && (!inStyle || styleOfTrack(t) === wanted),
+        (t) => !usedIds.has(t.id) && !t.previewDeadAt && (!strictArtist || !usedArtists.has(t.artist)) && (!inStyle || styleOfTrack(t) === wanted),
       );
     // Essais successifs : artiste différent, puis même artiste ; dans le style choisi, puis tous styles.
     const passes: Array<[boolean, boolean]> = wanted
@@ -354,6 +354,24 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
   }
 
   /** Extrait d'une carte possédée (null sinon). */
+  /**
+   * Extrait disparu chez Apple (validé par Tim, 03/12/2026) : le morceau n'est plus tiré, un autre
+   * le remplace au tirage suivant. Il reste dans les collections (cartes déjà gagnées) et revient
+   * si la mise à jour du catalogue trouve un nouvel extrait.
+   */
+  async function disablePreview(previewUrl: string): Promise<void> {
+    const at = now();
+    const rows = await db
+      .update(onlineTracks)
+      .set({ previewDeadAt: at })
+      .where(and(eq(onlineTracks.previewUrl, previewUrl), isNull(onlineTracks.previewDeadAt)))
+      .returning({ id: onlineTracks.id });
+    for (const { id } of rows) {
+      const t = cache?.byId.get(id);
+      if (t) t.previewDeadAt = at;
+    }
+  }
+
   async function ownedPreview(userId: string, trackId: string): Promise<string | null> {
     const [row] = await db
       .select({ previewUrl: onlineTracks.previewUrl })
@@ -457,7 +475,7 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
     };
   }
 
-  return { pool, invalidate, poolSize, drawTracks, lastStart, recentStarts, playedTogether, missingAt, streak, recordStart, recordFinish, grantCard, creditArtist, creditPodium, ownedPreview, victoryTrack, setVictoryTrack, overview, detail, toCardView };
+  return { pool, invalidate, poolSize, drawTracks, lastStart, recentStarts, playedTogether, missingAt, streak, recordStart, recordFinish, grantCard, creditArtist, creditPodium, ownedPreview, disablePreview, victoryTrack, setVictoryTrack, overview, detail, toCardView };
 }
 
 export type OnlineStore = ReturnType<typeof createOnlineStore>;

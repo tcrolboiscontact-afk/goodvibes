@@ -17,7 +17,8 @@ export interface OnlineRoutesDeps {
   engine: OnlineEngine;
   store: OnlineStore;
   /** Téléchargement d'un extrait (injectable en test). */
-  fetchAudio?: (url: string) => Promise<{ body: Buffer; contentType: string } | null>;
+  /** 'gone' : l'extrait n'existe plus chez Apple (404/410), le morceau est alors désactivé. */
+  fetchAudio?: (url: string) => Promise<AudioFile | null | 'gone'>;
   now?: () => Date;
   /** Refuse (403) si les deux comptes ne sont pas amis. */
   requireFriend?: (userId: string, friendId: string) => Promise<void>;
@@ -38,9 +39,15 @@ export function isAllowedPreviewUrl(url: string): boolean {
   }
 }
 
-async function defaultFetchAudio(url: string) {
+type AudioFile = { body: Buffer; contentType: string };
+
+/** Mémoire des extraits limitée par taille (validé par Tim, 03/12/2026) : ~80 Mo sur 512 Mo. */
+export const AUDIO_CACHE_MAX_BYTES = 80 * 1024 * 1024;
+
+async function defaultFetchAudio(url: string): Promise<AudioFile | null | 'gone'> {
   if (!isAllowedPreviewUrl(url)) return null;
   const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+  if (res.status === 404 || res.status === 410) return 'gone';
   if (!res.ok) return null;
   const body = Buffer.from(await res.arrayBuffer());
   if (body.length > 5 * 1024 * 1024) return null;
@@ -68,8 +75,27 @@ export function parseRange(header: string | undefined, size: number): { start: n
 export async function registerOnlineRoutes(app: FastifyInstance, deps: OnlineRoutesDeps): Promise<void> {
   const now = deps.now ?? (() => new Date());
   const fetchAudio = deps.fetchAudio ?? defaultFetchAudio;
-  /** Cache des extraits (5 joueurs écoutent le même) : 40 entrées au plus. */
-  const audioCache = new Map<string, Promise<{ body: Buffer; contentType: string } | null>>();
+  /** Cache des extraits (5 joueurs écoutent le même), borné en octets (plus anciens évincés). */
+  const audioCache = new Map<string, Promise<AudioFile | null | 'gone'>>();
+  const audioSizes = new Map<string, number>();
+  let audioBytes = 0;
+
+  function forgetAudio(url: string) {
+    audioCache.delete(url);
+    audioBytes -= audioSizes.get(url) ?? 0;
+    audioSizes.delete(url);
+  }
+
+  function rememberSize(url: string, size: number) {
+    if (audioCache.has(url) && !audioSizes.has(url)) {
+      audioSizes.set(url, size);
+      audioBytes += size;
+    }
+    for (const key of audioCache.keys()) {
+      if (audioBytes <= AUDIO_CACHE_MAX_BYTES && audioCache.size <= 400) break;
+      if (key !== url) forgetAudio(key);
+    }
+  }
 
   async function requireUser(req: FastifyRequest) {
     const row = await deps.accounts.fromSession(req.cookies[SESSION_COOKIE]);
@@ -80,15 +106,17 @@ export async function registerOnlineRoutes(app: FastifyInstance, deps: OnlineRou
   async function sendAudio(req: FastifyRequest, reply: FastifyReply, previewUrl: string) {
     let pending = audioCache.get(previewUrl);
     if (!pending) {
-      if (audioCache.size >= 40) audioCache.delete(audioCache.keys().next().value!);
       pending = fetchAudio(previewUrl).catch(() => null);
       audioCache.set(previewUrl, pending);
     }
     const file = await pending;
-    if (!file) {
-      audioCache.delete(previewUrl);
+    if (!file || file === 'gone') {
+      forgetAudio(previewUrl);
+      // Extrait mort : le morceau sort du tirage, remplacé au tirage suivant (Tim, 03/12/2026).
+      if (file === 'gone') await deps.store.disablePreview(previewUrl).catch(() => undefined);
       throw new DomainError('NOT_FOUND', 'Extrait indisponible.');
     }
+    rememberSize(previewUrl, file.body.length);
     reply
       .header('content-type', file.contentType)
       .header('accept-ranges', 'bytes')

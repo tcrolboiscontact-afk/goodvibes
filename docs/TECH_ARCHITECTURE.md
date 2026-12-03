@@ -83,7 +83,15 @@ l'interface `AppleMusicCatalog` : `search`, `getSong`). Variable
     `limit=25`). `trackId` = identifiant du catalogue Apple Music. Pochette
     `artworkUrl100` agrandie en 300×300. Les résultats sans `previewUrl` sont
     filtrés. Cache des recherches 10 min, limite de débit côté serveur
-    (18 requêtes/min, Apple tolère ~20/min/IP). PROPOSITION, développement.
+    (18 requêtes/min, Apple tolère ~20/min/IP) : au-delà, file d'attente
+    (créneau réservé, 20 s d'attente au plus, puis `CATALOG_RATE_LIMITED`).
+    PROPOSITION, développement.
+-   Hors démonstration, le catalogue est enveloppé par `withLocalCatalog`
+    (`apple-music/localFirstCatalog.ts`, validé par Tim le 03/12/2026) :
+    recherche d'abord dans `online_tracks` (mots du titre, de l'artiste et de
+    l'album, accents ignorés, extrait vivant), Apple seulement s'il y a moins
+    de 10 résultats locaux ; si Apple refuse, les résultats locaux suffisent.
+    `getSong` relit aussi un morceau connu sans appel réseau.
 -   `apple-music` : API Apple Music officielle (`/v1/catalog/fr/search`),
     jeton développeur JWT ES256 signé côté serveur depuis `APPLE_TEAM_ID`,
     `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY_PATH` (fichier .p8 hors dépôt).

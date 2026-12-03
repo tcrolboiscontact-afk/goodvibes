@@ -97,6 +97,7 @@ En démonstration (`MUSIC_SOURCE=demo`), le catalogue de démonstration est util
 - Le titre, l'artiste et l'adresse de l'extrait ne quittent jamais le serveur avant la révélation. Le son passe par `/api/online/audio/<jeton>` : jeton aléatoire par manche, valable pour les seuls joueurs de la partie, quelques dizaines de secondes. Le serveur ne relaie que des extraits Apple (`*.apple.com`, `*.mzstatic.com`), avec plages d'octets (Safari).
 - Réponses, temps (horloge serveur), classement, cartes et Disques sont calculés par le serveur. Gains idempotents (journal `wallet_transactions` : motifs `online`, `card`, `collection`, `artist`).
 - Le morceau en cours (`peek`) n'est envoyé qu'au compte de test, choisi par le serveur d'après le code ami.
+- Extraits relayés gardés en mémoire jusqu'à 80 Mo (les plus anciens sortent d'abord). Un extrait disparu chez Apple (404/410) marque le morceau `preview_dead_at` (migration 0020) : il n'est plus tiré, un autre le remplace au tirage suivant, mais il reste dans les collections ; il revient si la mise à jour du catalogue trouve un nouvel extrait (validé par Tim, 03/12/2026).
 - Écoute en Collection : `/api/collection/cards/<id>/audio` vérifie que la carte est possédée ; une silhouette n'a pas d'identifiant côté client.
 - Invitations : amitié vérifiée par le serveur ; rejoindre respecte la limite d'une heure et les 5 places.
 - Notifications : abonnements par appareil (table `push_subscriptions`, supprimés avec le compte ou quand le navigateur les révoque) ; adresse HTTPS obligatoire ; protection CSRF.

@@ -20,6 +20,7 @@ import { ZodError } from 'zod';
 import type { AppleMusicCatalog } from './apple-music/catalog.js';
 import { registerCelebrationRoute } from './apple-music/celebration.js';
 import { registerDeveloperTokenRoute } from './apple-music/developerTokenRoute.js';
+import { withLocalCatalog } from './apple-music/localFirstCatalog.js';
 import { createCatalog } from './apple-music/source.js';
 import type { AppConfig } from './config.js';
 import type { Db } from './db/types.js';
@@ -68,7 +69,7 @@ export interface BuildOverrides {
   /** Photos d'artistes simulées (tests). */
   artistImage?: (artistName: string) => Promise<string | null>;
   /** Extraits du mode en ligne simulés (tests). */
-  onlineFetchAudio?: (url: string) => Promise<{ body: Buffer; contentType: string } | null>;
+  onlineFetchAudio?: (url: string) => Promise<{ body: Buffer; contentType: string } | null | 'gone'>;
   /** Envoi des notifications simulé (tests). */
   pushSender?: PushSender;
 }
@@ -106,7 +107,9 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
     trustProxy: true,
   });
 
-  const catalog = overrides.catalog ?? createCatalog(config.music);
+  const baseCatalog = overrides.catalog ?? createCatalog(config.music);
+  // Recherche d'abord dans le catalogue du mode en ligne, puis chez Apple (Tim, 03/12/2026).
+  const catalog = baseCatalog.mode === 'demo' ? baseCatalog : withLocalCatalog(baseCatalog, db);
   const game = createGameService(db, { catalog, now: overrides.now, randomInt: overrides.randomInt });
   const rooms = createRoomService(db, {
     maxPlayersPerRoom: config.maxPlayersPerRoom,

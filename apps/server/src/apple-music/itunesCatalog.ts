@@ -20,6 +20,12 @@ export interface ItunesOptions {
   /** Requêtes sortantes max par minute (Apple tolère ~20/min/IP). */
   maxRequestsPerMinute?: number;
   timeoutMs?: number;
+  /**
+   * Attente max dans la file quand le quota par minute est atteint (défaut 20 s) :
+   * au-delà, la recherche est refusée avec un message clair plutôt que de rester bloquée.
+   */
+  maxQueueWaitMs?: number;
+  sleep?: (ms: number) => Promise<void>;
 }
 
 interface ItunesTrack {
@@ -62,24 +68,38 @@ export function createItunesCatalog(opts: ItunesOptions = {}): AppleMusicCatalog
   const ttl = opts.cacheTtlMs ?? 10 * 60_000;
   const maxPerMinute = opts.maxRequestsPerMinute ?? 18;
   const timeoutMs = opts.timeoutMs ?? 8_000;
+  const maxQueueWaitMs = opts.maxQueueWaitMs ?? 20_000;
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
 
   const searchCache = new Map<string, { at: number; results: CatalogSong[] }>();
   /** Morceaux déjà vus (recherche ou lookup) : évite de rappeler Apple pour relire un titre. */
   const songs = new Map<string, CatalogEntry>();
   const requestTimes: number[] = [];
 
-  function takeSlot(): void {
+  /**
+   * File d'attente des appels (validé par Tim, 03/12/2026) : quand le quota par minute est
+   * atteint, l'appel attend son tour (créneau réservé) au lieu d'échouer tout de suite.
+   * Les créneaux réservés restent triés : l'attente ne dépasse jamais maxQueueWaitMs.
+   */
+  async function takeSlot(): Promise<void> {
     const t = now();
     while (requestTimes.length && t - requestTimes[0]! >= 60_000) requestTimes.shift();
-    if (requestTimes.length >= maxPerMinute) {
-      const wait = Math.ceil((60_000 - (t - requestTimes[0]!)) / 1000);
-      throw new DomainError('CATALOG_RATE_LIMITED', `Trop de recherches d’un coup : réessaie dans ${wait} s.`);
+    let slot = t;
+    if (requestTimes.length >= maxPerMinute) slot = requestTimes[requestTimes.length - maxPerMinute]! + 60_000;
+    slot = Math.max(slot, requestTimes.at(-1) ?? slot);
+    const wait = slot - t;
+    if (wait > maxQueueWaitMs) {
+      throw new DomainError(
+        'CATALOG_RATE_LIMITED',
+        `Trop de recherches d’un coup : réessaie dans ${Math.ceil(wait / 1000)} s.`,
+      );
     }
-    requestTimes.push(t);
+    requestTimes.push(slot);
+    if (wait > 0) await sleep(wait);
   }
 
   async function call(path: string, params: Record<string, string>): Promise<ItunesTrack[]> {
-    takeSlot();
+    await takeSlot();
     const url = `${ITUNES_BASE_URL}${path}?${new URLSearchParams(params).toString()}`;
     let res: Response;
     try {

@@ -109,7 +109,10 @@ automatiquement le service.
   les ROOM sont purgées 24 h après fermeture) ; la base se met en veille
   sans activité et se réveille en quelques secondes.
 - **iTunes Search** : environ 20 recherches par minute pour tout le
-  serveur ; au-delà, un message demande de patienter.
+  serveur. La recherche entre amis interroge d'abord le catalogue du mode
+  en ligne (aucun appel à Apple) ; au-delà de 18 appels par minute, les
+  suivants attendent leur tour (20 s au plus) avant qu'un message demande
+  de patienter.
 
 ## Sécurité en production (déjà en place)
 

@@ -231,6 +231,8 @@ export function createPoolBuilder(db: Db, opts: PoolBuildOptions = {}) {
           target: onlineTracks.id,
           set: {
             previewUrl: values.previewUrl,
+            // Un morceau à l'extrait mort revient si Apple fournit un nouvel extrait.
+            previewDeadAt: sql`case when ${onlineTracks.previewUrl} is distinct from excluded.preview_url then null else ${onlineTracks.previewDeadAt} end`,
             artworkUrl: values.artworkUrl,
             updatedAt: values.updatedAt,
             themes: sql`(select coalesce(jsonb_agg(distinct e), '[]'::jsonb) from jsonb_array_elements(${onlineTracks.themes} || excluded.themes) e)`,

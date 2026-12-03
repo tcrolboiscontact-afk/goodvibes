@@ -570,6 +570,11 @@ export const onlineTracks = pgTable(
     /** Sources qui ont ajouté le morceau (chart:fr, artist:…, theme:…). */
     sources: jsonb('sources').$type<string[]>().notNull().default([]),
     enabled: boolean('enabled').notNull().default(true),
+    /**
+     * Extrait disparu chez Apple (404) : le morceau n'est plus tiré mais reste dans les
+     * collections (cartes déjà gagnées). Remis à null si un nouvel extrait est trouvé.
+     */
+    previewDeadAt: timestamp('preview_dead_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

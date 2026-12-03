@@ -11,6 +11,8 @@ import { adminActions, vipPerkUses, friendships, onlineParticipations, onlineTra
 import type { Db } from '../src/db/types.js';
 import type { OnlineUser } from '../src/online/onlineEngine.js';
 import { parseRange } from '../src/online/onlineRoutes.js';
+import { withLocalCatalog } from '../src/apple-music/localFirstCatalog.js';
+import { DomainError } from '../src/errors.js';
 import { createTestDb, testConfig } from './helpers.js';
 
 let db: Db;
@@ -20,6 +22,7 @@ let app: FastifyInstance;
 let clock = new Date('2026-12-02T10:00:00Z');
 const states = new Map<string, OnlineRoomState>();
 const mine = new Map<string, OnlineMyState>();
+const deadUrls = new Set<string>();
 const pushed: Array<{ endpoint: string; payload: { title: string; body: string; url: string } }> = [];
 
 /** 12 morceaux : 4 de « Artiste A » (collection), les autres d'artistes différents. */
@@ -58,6 +61,7 @@ beforeEach(async () => {
   states.clear();
   mine.clear();
   pushed.length = 0;
+  deadUrls.clear();
   const t = await createTestDb();
   db = t.db;
   closeDb = t.close;
@@ -66,7 +70,7 @@ beforeEach(async () => {
     manualTimers: true,
     now: () => clock,
     randomInt: (n) => r++ % n,
-    onlineFetchAudio: async () => ({ body: Buffer.from('0123456789'), contentType: 'audio/mp4' }),
+    onlineFetchAudio: async (url) => (deadUrls.has(url) ? 'gone' : { body: Buffer.from('0123456789'), contentType: 'audio/mp4' }),
     pushSender: async (sub, payload) => {
       pushed.push({ endpoint: sub.endpoint, payload: JSON.parse(payload) as { title: string; body: string; url: string } });
       return 201;
@@ -683,6 +687,53 @@ describe('notifications et écoute de la collection', () => {
     expect(own.statusCode).toBe(200);
     const other = await app.inject({ method: 'GET', url: '/api/collection/cards/t3/audio', cookies: { mc_session: b.session } });
     expect(other.statusCode).toBe(404);
+  });
+
+  it('extrait mort chez Apple : morceau plus tiré, carte gardée', async () => {
+    await seed();
+    const a = await makeUser(1);
+    const [track] = await db.select().from(onlineTracks).where(eq(onlineTracks.id, 't3'));
+    await built.online.store.grantCard(a.userId, track!, 'g:1');
+    await built.online.store.drawTracks(1); // catalogue chargé en mémoire
+    deadUrls.add(track!.previewUrl!);
+    const res = await app.inject({ method: 'GET', url: '/api/collection/cards/t3/audio', cookies: { mc_session: a.session } });
+    expect(res.statusCode).toBe(404);
+    const [after] = await db.select().from(onlineTracks).where(eq(onlineTracks.id, 't3'));
+    expect(after!.previewDeadAt).not.toBeNull();
+    for (let i = 0; i < 5; i++) {
+      const draw = await built.online.store.drawTracks(11, 0, { guarantees: false });
+      expect(draw).toHaveLength(11);
+      expect(draw.map((t) => t.id)).not.toContain('t3');
+    }
+    // Toujours dans la collection du joueur.
+    expect(await built.online.store.ownedPreview(a.userId, 't3')).toBe(track!.previewUrl);
+  });
+
+  it('recherche entre amis : d’abord notre catalogue, Apple seulement si peu de résultats', async () => {
+    await seed();
+    const inner = {
+      mode: 'itunes' as const,
+      search: vi.fn(async () => [{ catalogId: '999', title: 'Soleil (remix)', artistName: 'Autre', albumName: '', artworkUrl: null, previewDurationMs: null }]),
+      getSong: vi.fn(async () => null),
+    };
+    await db.insert(onlineTracks).values(
+      Array.from({ length: 12 }, (_, i) => ({ ...TRACKS[0]!, id: String(1000 + i), title: `Étoile ${i}`, artist: 'Zoé', albumId: `z${i}` })),
+    );
+    const cat = withLocalCatalog(inner, db);
+    // 12 résultats locaux (accents ignorés) : Apple n'est pas appelé.
+    const many = await cat.search('etoile zoe', 25);
+    expect(many).toHaveLength(12);
+    expect(inner.search).not.toHaveBeenCalled();
+    // Peu de résultats locaux : complétés par Apple, sans doublon.
+    await db.insert(onlineTracks).values({ ...TRACKS[0]!, id: '2000', title: 'Soleil levant', albumId: 'sl' });
+    const few = await cat.search('soleil', 25);
+    expect(few.map((s) => s.catalogId)).toEqual(['2000', '999']);
+    // Apple refuse (quota) : les résultats locaux suffisent.
+    inner.search.mockRejectedValueOnce(new DomainError('CATALOG_RATE_LIMITED', 'quota'));
+    expect((await cat.search('soleil levant', 25)).map((s) => s.catalogId)).toEqual(['2000']);
+    // Relecture d'un morceau connu sans appel réseau ; identifiants « t3 » (non Apple) ignorés.
+    expect((await cat.getSong('2000'))?.previewUrl).toBe(TRACKS[0]!.previewUrl);
+    expect(inner.getSong).not.toHaveBeenCalled();
   });
 
   it('collection d’un ami : visible et écoutable entre amis seulement', async () => {
