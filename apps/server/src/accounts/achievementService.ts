@@ -18,6 +18,7 @@ import {
   isVipActive,
   vipCosmeticIds,
   starterCosmeticIds,
+  legacyAvatarGrantIds,
 } from '@musicover/shared';
 import { and, eq, gte, ne, sql } from 'drizzle-orm';
 import { players, rooms, userAchievements, userCosmetics, userProfiles, userWallets, walletTransactions, type UserProfileRow } from '../db/schema.js';
@@ -79,9 +80,12 @@ export function createAchievementService(db: Db, history: HistoryService, now: (
       db.select({ kind: userCosmetics.kind, key: userCosmetics.key }).from(userCosmetics).where(eq(userCosmetics.userId, userId)),
       isVip(db, userId, now()),
     ]);
+    const boughtIds = bought.map((b) => cosmeticId(b.kind as EquippableKind, b.key));
     return new Set([
       ...rewardIds([...keys.keys()]),
-      ...bought.map((b) => cosmeticId(b.kind as EquippableKind, b.key)),
+      ...boughtIds,
+      // Anciennes pièces d'avatar SVG achetées (avant le 03/12/2026) : donnent les pièces illustrées.
+      ...legacyAvatarGrantIds(boughtIds),
       // Exclusivités VIP : possédées tant que le statut est actif.
       ...(vip ? vipCosmeticIds() : []),
       // Offerts à tous (premier décor de Ma salle…).

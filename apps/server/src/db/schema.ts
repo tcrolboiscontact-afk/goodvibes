@@ -15,7 +15,7 @@ import {
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
-import type { AvatarConfig, PictureMode, PlayerStatus, RoomStatus } from '@musicover/shared';
+import type { AvatarConfig, LegacyAvatarConfig, PictureMode, PlayerStatus, RoomStatus } from '@musicover/shared';
 
 const bytea = customType<{ data: Buffer; driverData: Buffer | Uint8Array }>({
   dataType: () => 'bytea',
@@ -307,7 +307,8 @@ export const userProfiles = pgTable('user_profiles', {
    * null = avatar par défaut. `picture` : image montrée aux autres (photo ou avatar ; l'avatar
    * remplace toujours une photo absente).
    */
-  avatar: jsonb('avatar').$type<AvatarConfig>(),
+  // Ancien format SVG (avant le 03/12/2026) converti à la lecture (readAvatar).
+  avatar: jsonb('avatar').$type<AvatarConfig | LegacyAvatarConfig>(),
   picture: varchar('picture', { length: 10 }).$type<PictureMode>().notNull().default('photo'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });

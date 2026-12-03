@@ -79,13 +79,13 @@
   pointer-events: auto;
 }
 
-/* Avatar du propriétaire, debout au premier plan (image SVG fixe, aucune animation). */
+/* Avatar du propriétaire, debout au premier plan (image WebP composée par le serveur, fixe). */
 .lg-avatar {
   position: absolute;
   left: 50%;
-  bottom: 2%;
-  height: 56%;
-  aspect-ratio: 156 / 296;
+  bottom: 0;
+  height: 60%;
+  aspect-ratio: 2 / 3;
   transform: translateX(-50%);
   filter: drop-shadow(0 1.2cqw 1cqw rgb(0 0 0 / 0.55));
   z-index: 3;

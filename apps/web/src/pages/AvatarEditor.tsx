@@ -4,8 +4,8 @@ import {
   HAIR_COLORS,
   OPTIONAL_LAYERS,
   RARITY_LABEL,
-  avatarDataUri,
   avatarItemsOf,
+  avatarKeys,
   formatAmount,
   priceOf,
   type AvatarConfig,
@@ -16,6 +16,7 @@ import {
 } from '@musicover/shared';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
+import { AvatarPieceThumb, AvatarView } from '../components/avatar/AvatarView.js';
 import { Amount } from '../components/cosmetics/Currency.js';
 import { SiteHeader } from '../components/SiteHeader.js';
 import { Notice, Screen } from '../components/ui.js';
@@ -38,9 +39,9 @@ const RARITY_RING = {
 } as const;
 
 /**
- * Éditeur d'avatar (demande de Tim, 02/12/2026) : un personnage en couches (peau, visage,
- * coiffure, tenue, bijoux, lunettes, casque). Aperçu immédiat (SVG généré dans la page),
- * enregistré d'un geste. Le joueur choisit aussi ce que les autres voient : sa photo ou son avatar.
+ * Éditeur d'avatar (demande de Tim, 02/12/2026 ; pièces illustrées le 03/12/2026) : un personnage
+ * en couches (peau, coiffure, haut, bas, chaussures, chapeau, oreilles, cou, visage). Aperçu
+ * immédiat (couches empilées dans la page), enregistré d'un geste. Le joueur choisit aussi ce que les autres voient : sa photo ou son avatar.
  */
 export function AvatarEditorPage() {
   const { account, googleEnabled, loading, refresh } = useAccount();
@@ -130,9 +131,9 @@ export function AvatarEditorPage() {
       {state && draft && (
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
           <div className="flex flex-col items-center gap-4 lg:sticky lg:top-4">
-            <div className="flex items-end gap-4 rounded-3xl bg-surface p-4">
-              <img src={avatarDataUri(draft, 'full')} alt="Ton avatar en pied" width={160} height={304} className="h-44 w-auto lg:h-64" />
-              <img src={avatarDataUri(draft, 'head')} alt="Ton avatar en pastille" width={72} height={72} className="size-14 rounded-full lg:size-18" />
+            <div className="relative flex w-full justify-center rounded-3xl bg-surface p-4">
+              <AvatarView config={draft} crop="full" label="Ton avatar en pied" className="h-64 lg:h-96" />
+              <AvatarView config={draft} crop="head" label="Ton avatar en pastille" className="absolute right-3 bottom-3 size-14 rounded-full bg-[#2b2440] lg:size-16" />
             </div>
             <button
               type="button"
@@ -224,7 +225,16 @@ export function AvatarEditorPage() {
                           aria-pressed={selected}
                           aria-label={`${it.label}${mine ? '' : ', essayer'}`}
                         >
-                          <img src={avatarDataUri({ ...draft, [layer]: it.key }, 'head')} alt="" width={72} height={72} loading="lazy" className="size-16 rounded-full" />
+                          {it.layer === 'body' ? (
+                            <span className="size-16 rounded-full border border-line" style={{ background: it.swatch }} />
+                          ) : (
+                            <AvatarPieceThumb
+                              file={it.layer === 'hair' ? `${it.file}-front` : it.file}
+                              bbox={it.bbox}
+                              hairColor={it.layer === 'hair' ? draft.hairColor : undefined}
+                              className="size-16 rounded-lg bg-surface"
+                            />
+                          )}
                           <span className="w-full truncate text-center text-xs font-medium">{it.label}</span>
                           <span className="text-[11px] text-muted">{RARITY_LABEL[it.rarity]}</span>
                         </button>
@@ -247,7 +257,7 @@ export function AvatarEditorPage() {
                   );
                 })}
             </ul>
-            {dirty && [draft.body, draft.face, draft.hair, draft.outfit, draft.jewelry, draft.glasses, draft.headwear].some((k) => k && !owned.has(`avatar:${k}`)) && (
+            {dirty && avatarKeys(draft).some((k) => !owned.has(`avatar:${k}`)) && (
               <Notice>Tu essaies une pièce que tu n’as pas encore : achète-la pour pouvoir enregistrer.</Notice>
             )}
           </div>

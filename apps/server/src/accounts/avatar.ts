@@ -1,14 +1,15 @@
 import {
   DEFAULT_AVATAR,
-  avatarConfigSchema,
+  avatarKeys,
   avatarUpdateSchema,
   avatarUrl,
   decodeAvatar,
+  encodeAvatar,
   findAvatarItem,
   isValidAvatar,
   isVipActive,
   ownedAvatar,
-  renderAvatarSvg,
+  readAvatar,
   type AvatarConfig,
   type AvatarState,
 } from '@musicover/shared';
@@ -19,6 +20,7 @@ import type { Db } from '../db/types.js';
 import { DomainError } from '../errors.js';
 import type { AccountService } from './accountService.js';
 import { SESSION_COOKIE } from './accountRoutes.js';
+import type { AvatarImages } from './avatarImage.js';
 
 type ProfileForPicture = Pick<UserProfileRow, 'avatar' | 'picture' | 'photoData' | 'vipSince' | 'vipUntil'>;
 
@@ -27,8 +29,8 @@ type ProfileForPicture = Pick<UserProfileRow, 'avatar' | 'picture' | 'photoData'
  * statut est actif. Les autres pièces achetées sont acquises pour toujours (vérifiées à l'enregistrement).
  */
 export function profileAvatar(p: Pick<UserProfileRow, 'avatar' | 'vipSince' | 'vipUntil'>, now: Date = new Date()): AvatarConfig {
-  const parsed = p.avatar ? avatarConfigSchema.safeParse(p.avatar) : null;
-  const cfg = parsed?.success && isValidAvatar(parsed.data) ? parsed.data : DEFAULT_AVATAR;
+  // Ancien avatar SVG (avant le 03/12/2026) : converti à la lecture, réenregistré au prochain changement.
+  const cfg = (p.avatar && readAvatar(p.avatar)) || DEFAULT_AVATAR;
   const vip = isVipActive(p, now);
   return ownedAvatar(cfg, (id) => vip || !findAvatarItem(id.slice('avatar:'.length))?.vip);
 }
@@ -47,6 +49,8 @@ export interface AvatarRoutesDeps {
   db: Db;
   accounts: AccountService;
   ownedCosmetics: (userId: string) => Promise<Set<string>>;
+  /** Images composées (couches WebP). */
+  images: AvatarImages;
   now?: () => Date;
   /** Appelé après un changement (ROOM ouvertes à resynchroniser…). */
   onChanged?: (userId: string) => Promise<void>;
@@ -62,15 +66,18 @@ export async function registerAvatarRoutes(app: FastifyInstance, deps: AvatarRou
    */
   app.get('/api/avatar/:file', async (req, reply) => {
     const file = String((req.params as { file?: string }).file ?? '');
-    const cfg = file.endsWith('.svg') && file.length < 220 ? decodeAvatar(file.slice(0, -4)) : null;
+    const m = /^(.{1,220})\.(webp|svg)$/.exec(file);
+    const cfg = m ? decodeAvatar(m[1]!) : null;
     if (!cfg) throw new DomainError('NOT_FOUND', 'Avatar inconnu.');
     const crop = (req.query as { crop?: string }).crop === 'full' ? 'full' : 'head';
+    // Anciennes adresses .svg (avant le 03/12/2026) : renvoyées vers l'image illustrée.
+    if (m![2] === 'svg') return reply.redirect(avatarUrl(cfg, crop), 301);
+    const img = await deps.images.render(cfg, crop, encodeAvatar(cfg));
     return reply
-      .header('content-type', 'image/svg+xml; charset=utf-8')
+      .header('content-type', 'image/webp')
       .header('cache-control', 'public, max-age=31536000, immutable')
       .header('x-content-type-options', 'nosniff')
-      .header('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'")
-      .send(renderAvatarSvg(cfg, crop));
+      .send(img);
   });
 
   async function requireAccount(req: FastifyRequest, mutation: boolean) {
@@ -91,8 +98,8 @@ export async function registerAvatarRoutes(app: FastifyInstance, deps: AvatarRou
     if (body.avatar) {
       if (!isValidAvatar(body.avatar)) throw new DomainError('VALIDATION', 'Pièce d’avatar inconnue.');
       const owned = await deps.ownedCosmetics(row.user.id);
-      for (const key of [body.avatar.body, body.avatar.face, body.avatar.hair, body.avatar.outfit, body.avatar.jewelry, body.avatar.glasses, body.avatar.headwear]) {
-        if (key && !owned.has(`avatar:${key}`)) throw new DomainError('FORBIDDEN', 'Cette pièce ne t’appartient pas encore.');
+      for (const key of avatarKeys(body.avatar)) {
+        if (!owned.has(`avatar:${key}`)) throw new DomainError('FORBIDDEN', 'Cette pièce ne t’appartient pas encore.');
       }
       set.avatar = body.avatar;
     }

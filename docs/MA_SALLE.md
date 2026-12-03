@@ -72,8 +72,9 @@ Données (migration 0016) : `user_lounges` (décor, cartes posées en JSON, son 
 ## 3. Avatar en couches (étape 2, 02/12/2026)
 
 - **Page** `/avatar` (bouton « Mon avatar » dans Mon compte ; toucher l'avatar dans Ma salle).
-- **7 couches** : peau, visage, coiffure (+ 12 couleurs au choix, gratuites), tenue, bijoux,
-  lunettes, casque et chapeau. Les trois dernières peuvent rester vides.
+- **Couches illustrées (refonte du 03/12/2026, voir `docs/AVATAR.md`)** : peau (6 teintes),
+  coiffure (30, + 14 couleurs gratuites), haut (24), bas (16), chaussures (16), chapeau (14),
+  oreilles (8), cou (10), visage (6). Les quatre dernières peuvent rester vides.
 - **Aperçu immédiat** : on peut essayer une pièce qu'on n'a pas ; il faut l'acheter pour
   enregistrer (bouton prix sous la pièce, ou boutique, catégorie « Avatar »).
 - **Photo ou avatar** : le joueur choisit ce que voient les autres (en ligne, amis, salle
@@ -81,10 +82,11 @@ Données (migration 0016) : `user_lounges` (décor, cartes posées en JSON, son 
   photo n'est plus obligatoire pour jouer entre amis. Un invité sans compte et sans photo reçoit
   un avatar tiré au hasard (toujours le même pour lui dans la ROOM).
 - **Dans Ma salle**, l'avatar est debout au premier plan.
-- **Légèreté** : l'avatar est un dessin SVG généré par le code (2 à 4 Ko), sans animation. Son
-  image a une adresse qui décrit les pièces (`/api/avatar/<code>.svg`) : le navigateur la garde
-  en cache un an et ne la retélécharge jamais. Les pièces exclusives VIP (étape 4) disparaissent de
-  l'affichage quand le statut expire.
+- **Légèreté** : les pièces sont des images WebP transparentes servies par nos serveurs,
+  chargées une fois. Ailleurs que dans l'éditeur, l'avatar est **une seule petite image composée
+  par le serveur** (`/api/avatar/<code>.webp`, pastille 256 × 256, en pied 320 × 480), gardée en
+  cache un an. Les pièces exclusives VIP (étape 4) disparaissent de l'affichage quand le statut
+  expire.
 
 Données (migration 0017) : `user_profiles.avatar` (pièces choisies), `user_profiles.picture`
 (`photo` ou `avatar`), `players.avatar_code` (avatar du compte copié à l'entrée dans une ROOM).
@@ -109,8 +111,9 @@ Données (migration 0017) : `user_profiles.avatar` (pièces choisies), `user_pro
   - **25 %** : une carte du mode en ligne en plus (mêmes chances qu'en partie ; doublon = Disques
     dorés comme d'habitude).
   - Un VIP reçoit x2 en or et x1,5 en diamant, comme pour tous ses gains.
-- **Pièces « coffre seulement »** (`chest: true`) : Club coucher de soleil (décor), Sweat néon,
-  Perfecto doré, Casque en or. Dans la boutique, elles affichent « Coffres ».
+- **Pièces « coffre seulement »** (`chest: true`) : Club coucher de soleil (décor) ; pour l'avatar
+  depuis le 03/12/2026 : Sweat néon, Baskets running, Bonnet grenouille, Pendentifs vinyle,
+  Pendentif note. Dans la boutique, elles affichent « Coffres ».
 - **Sûreté** : l'ouverture réserve la ligne d'un seul coup (toucher deux fois n'ouvre qu'une
   fois), le contenu est gardé pour l'historique (10 derniers coffres affichés).
 - **Légèreté** : coffre en SVG (2 Ko), animation CSS (transform et opacity seulement, 13
@@ -132,8 +135,8 @@ Données (migration 0018) : `user_chests` (source, partie, date, ouverture, cont
   Jukebox (Épique), Ampli vintage (coffres seulement). **Enseignes** : Néon cœur (Commun), Néon
   note, Néon éclair (Rare), Néon ON AIR (Épique). Prix au barème habituel ; aussi dans les coffres.
 - **Exclusivités VIP** : décor **Salon VIP** (velours, lustre, scène et cordon doré), **Piano à
-  queue doré**, **Jukebox diamant**, **Néon diamant VIP**, et pour l'avatar **Costume diamant**,
-  **Combinaison glacier**, **Couronne diamant**, **Chaîne diamant**. Plus les **2 cadres de
+  queue doré**, **Jukebox diamant**, **Néon diamant VIP**, et pour l'avatar (depuis le 03/12/2026)
+  **Couronne**, **Chaîne dorée**, **Lunettes futuristes**, **Kimono streetwear**. Plus les **2 cadres de
   cartes VIP** (étape 1). Comme le reste, elles disparaissent de l'affichage quand le statut
   expire et reviennent s'il est renouvelé.
 - **Revérifié à la lecture** : meuble possédé et à la bonne place, sinon la place reste vide. Le
@@ -146,33 +149,8 @@ Données (migration 0019) : `user_lounges.furniture` (`{ left, right, sign }`). 
 
 ## 6. Ajouter un habit (ou toute pièce d'avatar)
 
-### Même dessin, autres couleurs (une ligne, aucun code)
-
-Dans `packages/shared/src/avatar/catalog.ts`, liste `AVATAR_ITEMS` :
-
-```ts
-item('outfit', { key: 'hoodie_pink', label: 'Sweat rose', rarity: 'rare', preset: 'hoodie', colors: ['#ec4899', '#1f2937', '#ffffff'], description: 'Sweat à capuche rose' }),
-```
-
-- 1er argument : la couche (`body`, `face`, `hair`, `outfit`, `jewelry`, `glasses`, `headwear`).
-- `preset` : le dessin, parmi ceux de la couche (`AVATAR_PRESETS`) : par exemple pour les tenues
-  `tee`, `hoodie`, `band_tee`, `jacket`, `tracksuit`, `dress`, `suit`, `sequin`.
-- `colors` : tenues = haut, bas, détail ; lunettes et casques = couleur principale, accent ;
-  bijoux = métal (+ disque pour le médaillon) ; peau = teinte.
-- `starter: true` : offert à tous ; `vip: true` : exclusivité VIP ; `chest: true` : seulement
-  dans les coffres.
-- **Ne jamais changer une clé une fois en ligne.**
-
-### Nouveau dessin
-
-Le dessin est du SVG dans `packages/shared/src/avatar/render.ts` (une fonction par couche, cadre
-de 200 × 300 : tête centrée en 100, 86, épaules vers y = 150, pieds vers y = 285). Si tu dessines
-une pièce toi-même (Figma, Inkscape…), exporte-la **en SVG simple** (formes pleines, sans
-image intégrée, sans texte), dans ce même cadre de 200 × 300, et je l'intègre : elle restera
-aussi légère.
-
-Les tests vérifient chaque pièce : clé unique, dessin connu, couleurs valides, SVG sans script ni
-lien, moins de 6 Ko.
+Depuis le 03/12/2026, les pièces sont des illustrations Higgsfield : voir `docs/AVATAR.md`
+(section 3, « Ajouter une pièce »).
 
 ## 7. Ajouter un décor
 
@@ -245,8 +223,8 @@ une enseigne `text`.
 - 6 emplacements de cartes pour tous, **+2 pour les VIP**.
 - Un j'aime par ami, retirable ; pas de notification quand on reçoit un j'aime.
 - Seuls les amis visitent une salle (pas de visite publique).
-- Avatar : 6 teintes, 3 visages, 4 coiffures, 2 tenues offerts ; le reste au barème habituel
-  (question 42).
+- Avatar (depuis le 03/12/2026) : 6 teintes, 8 coiffures, 14 couleurs, 2 hauts, 2 bas,
+  2 paires de chaussures offerts ; le reste au barème habituel (questions 42 et 45).
 - Coffres : gagnant d'une partie à plusieurs, 2 % en solo, contenu ci-dessus (question 43).
 - Meubles : Plante offerte, le reste au barème habituel ; 3 places (2 au sol, 1 enseigne) ;
   contenu VIP ci-dessus (question 44).

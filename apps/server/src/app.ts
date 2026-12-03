@@ -51,6 +51,7 @@ import { createVipPerks } from './accounts/vipPerks.js';
 import { createLoungeService } from './lounge/loungeService.js';
 import { registerLoungeRoutes } from './lounge/loungeRoutes.js';
 import { registerAvatarRoutes } from './accounts/avatar.js';
+import { avatarAssetsDir, createAvatarImages } from './accounts/avatarImage.js';
 import { createChestService, type ChestService } from './chests/chestService.js';
 import { registerChestRoutes } from './chests/chestRoutes.js';
 import { ownedEmoteKeys } from './realtime/emotes.js';
@@ -266,7 +267,13 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
     now: overrides.now,
   });
   await registerLoungeRoutes(app, { accounts, lounge, requireFriend: (a, b) => friends.requireFriend(a, b) });
-  await registerAvatarRoutes(app, { db, accounts, ownedCosmetics: (userId) => achievements.ownedIds(userId), now: overrides.now });
+  await registerAvatarRoutes(app, {
+    db,
+    accounts,
+    ownedCosmetics: (userId) => achievements.ownedIds(userId),
+    images: createAvatarImages(avatarAssetsDir(config.webDistDir)),
+    now: overrides.now,
+  });
   // ---------- Mode en ligne et collection (demande de Tim, 02/12/2026) ----------
   const onlineStore = createOnlineStore(db, {
     now: overrides.now,

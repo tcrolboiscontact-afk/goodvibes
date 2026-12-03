@@ -1,7 +1,6 @@
 import {
   COSMETIC_KINDS,
   DEFAULT_AVATAR,
-  avatarDataUri,
   CURRENCY_LABEL,
   EQUIPPABLE_KINDS,
   KIND_LABEL,
@@ -24,6 +23,7 @@ import {
   type Rarity,
   type ShopState,
 } from '@musicover/shared';
+import { AvatarPieceThumb, AvatarView } from '../avatar/AvatarView.js';
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { accountApi } from '../../lib/account.js';
 import { errorMessage } from '../../lib/api.js';
@@ -153,9 +153,10 @@ export function Preview({ c, me, big = false }: { c: AnyCosmetic; me: Me; big?: 
     case 'emote':
       return <EmoteArt emoteKey={c.key} size={big ? 72 : 36} loop />;
     case 'avatar': {
-      // La pièce essayée sur l'avatar par défaut (aperçu immédiat, généré dans la page).
-      const cfg = { ...DEFAULT_AVATAR, [c.layer]: c.key };
-      return <img src={avatarDataUri(cfg, big ? 'full' : 'head')} alt="" className={big ? 'h-56 w-auto' : 'size-20 rounded-full'} loading="lazy" />;
+      // En grand : la pièce essayée sur l'avatar par défaut ; en vignette : la pièce seule.
+      if (big) return <AvatarView config={{ ...DEFAULT_AVATAR, [c.layer]: c.key }} crop="full" className="h-56" />;
+      if (c.layer === 'body') return <span className="size-20 rounded-full border border-line" style={{ background: c.swatch }} />;
+      return <AvatarPieceThumb file={c.layer === 'hair' ? `${c.file}-front` : c.file} bbox={c.bbox} hairColor={c.layer === 'hair' ? DEFAULT_AVATAR.hairColor : undefined} className="size-20 rounded-lg" />;
     }
     case 'furniture':
       return (
