@@ -78,3 +78,7 @@ comportement par défaut (PROPOSITION) en attendant ; voir aussi
 
 45. Avatar illustré (124 pièces) : tout est en PROPOSITION. Offerts à tous : 6 teintes, 14 couleurs de cheveux, 8 coiffures, 2 hauts, 2 bas, 2 paires de chaussures. Raretés réparties sur les autres pièces (prix au barème habituel 150 / 400 / 1 000 dorés, 25 / 60 diamants). Coffres seulement : Sweat néon, Baskets running, Bonnet grenouille, Pendentifs vinyle, Pendentif note. Exclusivités VIP : Couronne, Chaîne dorée, Lunettes futuristes, Kimono streetwear. Les anciennes pièces achetées donnent leurs équivalents (par exemple ancien perfecto = nouvelle veste + jean), sans remboursement en Disques. OK, ou d'autres choix (pièces offertes, prix, remboursement) ?
 46. Couleur des vêtements (03/12/2026) : 16 couleurs au choix, gratuites, sur les 70 pièces qui ont une couleur unie (une seule zone par pièce : la couleur dominante). OK gratuit, ou payant / réservé à certaines raretés ?
+
+## Salles illustrées (03/12/2026, docs/SALLES_ILLUSTREES.md)
+
+47. Salles illustrées : déblocage des décors proposé (Chambre d'ado offerte et décor par défaut ; Garage, Disquaire, Karaoké, Studio et Boîte de nuit en boutique ; Backstage en coffres seulement ; Toit-terrasse et Scène de concert par succès ; Salon VIP pour les VIP ; ceux qui ont la Boîte de nuit la gardent), 16 meubles et 4 néons en plus au barème habituel, forme et palier des trophées selon le succès (bronze à diamant selon la rareté de sa récompense). OK ?

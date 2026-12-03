@@ -5,6 +5,9 @@ musical, où il expose ses cartes du mode en ligne. Ses amis la visitent depuis 
 peuvent laisser un « j'aime ». Ordre de réalisation : 1) Ma salle, 2) avatar, 3) coffres,
 4) meubles et contenu VIP.
 
+Refonte en salles illustrées (décors Higgsfield, trophées, 4 à 8 meubles) : plan dans
+`docs/SALLES_ILLUSTREES.md` (03/12/2026, pas encore développé).
+
 Sommaire : 1. Choix techniques · 2. Ma salle · 3. Avatar · 4. Coffres · 5. Meubles et contenu
 VIP · 6. Ajouter un habit · 7. Ajouter un décor · 8. Ajouter un meuble · 9. Valeurs par défaut.
 
