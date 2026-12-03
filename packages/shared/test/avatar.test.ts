@@ -60,7 +60,7 @@ describe('avatar illustré en couches (demande de Tim, 03/12/2026)', () => {
     expect(decodeAvatar('2.skin_1.top_05.1.hair_01.bot_01.shoe_03.-.-.-.-')).toBeNull();
     expect(decodeAvatar('2.skin_1.hair_01.99.top_05.bot_01.shoe_03.-.-.-.-')).toBeNull();
     expect(decodeAvatar('2.skin_1.hair_01.1.top_05.bot_01.shoe_03.-.-.-.<script>')).toBeNull();
-    expect(avatarUrl(DEFAULT_AVATAR)).toBe('/api/avatar/2.skin_2.hair_01.1.top_05.bot_01.shoe_03.-.-.-.-.webp?v=3');
+    expect(avatarUrl(DEFAULT_AVATAR)).toBe('/api/avatar/2.skin_2.hair_01.1.top_05.bot_01.shoe_03.-.-.-.-.webp?v=4');
     expect(avatarUrl(DEFAULT_AVATAR, 'full')).toMatch(/\.webp\?v=\d+&crop=full$/);
   });
 

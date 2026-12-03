@@ -172,8 +172,8 @@ export const AVATAR_ITEMS: readonly AvatarCosmetic[] = [
   item('top', 'TOP-06', { key: 'top_06', label: "T-shirt vinyle", rarity: 'common', bbox: [140, 171, 372, 425], starter: true, zone: '#f7f5f2' }),
   item('top', 'TOP-07', { key: 'top_07', label: "Varsity violet", rarity: 'epic', bbox: [125, 150, 388, 385], zone: '#6b4a7a' }),
   item('top', 'TOP-08', { key: 'top_08', label: "Doudoune lavande", rarity: 'epic', bbox: [136, 142, 377, 340], zone: '#b9a3be' }),
-  item('top', 'TOP-09', { key: 'top_09', label: "Coupe-vent rétro", rarity: 'rare', bbox: [123, 147, 390, 378], zone: '#745c94' }),
-  item('top', 'TOP-10', { key: 'top_10', label: "Chemise hawaïenne", rarity: 'rare', bbox: [144, 155, 367, 372], zone: '#e6a071' }),
+  item('top', 'TOP-09', { key: 'top_09', label: "Coupe-vent rétro", rarity: 'rare', bbox: [123, 147, 390, 378], zone: '#745c95' }),
+  item('top', 'TOP-10', { key: 'top_10', label: "Chemise hawaïenne", rarity: 'rare', bbox: [144, 155, 367, 372], zone: '#e9a36f' }),
   item('top', 'TOP-11', { key: 'top_11', label: "Pull rayé", rarity: 'common', bbox: [112, 168, 401, 397], zone: '#f5e5a9' }),
   item('top', 'TOP-12', { key: 'top_12', label: "Veste en jean", rarity: 'rare', bbox: [112, 144, 401, 409], zone: '#cf4441' }),
   item('top', 'TOP-13', { key: 'top_13', label: "Maillot de basket", rarity: 'rare', bbox: [120, 168, 392, 426], zone: '#f08140' }),
@@ -183,10 +183,10 @@ export const AVATAR_ITEMS: readonly AvatarCosmetic[] = [
   item('top', 'TOP-17', { key: 'top_17', label: "Veste cargo kaki", rarity: 'common', bbox: [126, 149, 391, 410], zone: '#be9f75' }),
   item('top', 'TOP-18', { key: 'top_18', label: "Sweat néon", rarity: 'epic', bbox: [116, 169, 397, 417], chest: true, zone: '#1e2021' }),
   item('top', 'TOP-19', { key: 'top_19', label: "Maillot de foot", rarity: 'common', bbox: [144, 158, 367, 364], zone: '#1b7d50' }),
-  item('top', 'TOP-20', { key: 'top_20', label: "Kimono streetwear", rarity: 'mythic', bbox: [120, 154, 392, 430], vip: true, forSale: false, zone: '#c06639' }),
+  item('top', 'TOP-20', { key: 'top_20', label: "Kimono streetwear", rarity: 'mythic', bbox: [120, 154, 392, 430], vip: true, forSale: false, zone: '#c16436' }),
   item('top', 'TOP-21', { key: 'top_21', label: "Polaire sherpa", rarity: 'rare', bbox: [110, 140, 403, 389], zone: '#b0957b' }),
-  item('top', 'TOP-22', { key: 'top_22', label: "Gilet tactique", rarity: 'rare', bbox: [127, 142, 386, 379], zone: '#c2c0bf' }),
-  item('top', 'TOP-23', { key: 'top_23', label: "Veste de survêt", rarity: 'common', bbox: [129, 137, 381, 379], zone: '#ce4240' }),
+  item('top', 'TOP-22', { key: 'top_22', label: "Gilet tactique", rarity: 'rare', bbox: [127, 142, 386, 378], zone: '#c2c0bf' }),
+  item('top', 'TOP-23', { key: 'top_23', label: "Veste de survêt", rarity: 'common', bbox: [129, 137, 381, 375], zone: '#ce4240' }),
   item('top', 'TOP-24', { key: 'top_24', label: "Pull arc-en-ciel", rarity: 'epic', bbox: [115, 168, 398, 394], zone: '#dad4ce' }),
   item('bottom', 'BOT-01', { key: 'bot_01', label: "Jogging noir menthe", rarity: 'common', bbox: [169, 334, 343, 673], starter: true, zone: '#1f2123' }),
   item('bottom', 'BOT-02', { key: 'bot_02', label: "Cargo beige", rarity: 'common', bbox: [148, 335, 364, 678], zone: '#eee1cd' }),
@@ -203,7 +203,7 @@ export const AVATAR_ITEMS: readonly AvatarCosmetic[] = [
   item('bottom', 'BOT-13', { key: 'bot_13', label: "Pantalon parachute", rarity: 'epic', bbox: [167, 339, 343, 703], zone: '#f8f8f4' }),
   item('bottom', 'BOT-14', { key: 'bot_14', label: "Jupe en jean", rarity: 'rare', bbox: [169, 334, 343, 698] }),
   item('bottom', 'BOT-15', { key: 'bot_15', label: "Survêt rouge", rarity: 'common', bbox: [169, 335, 343, 711], zone: '#c83738' }),
-  item('bottom', 'BOT-16', { key: 'bot_16', label: "Pantalon velours", rarity: 'rare', bbox: [169, 334, 343, 716], zone: '#5b331c' }),
+  item('bottom', 'BOT-16', { key: 'bot_16', label: "Pantalon velours", rarity: 'rare', bbox: [169, 334, 343, 716], zone: '#5b321c' }),
   item('shoes', 'SHOE-01', { key: 'shoe_01', label: "Baskets menthe", rarity: 'rare', bbox: [184, 638, 328, 745], zone: '#3c3d3c' }),
   item('shoes', 'SHOE-02', { key: 'shoe_02', label: "Baskets orange", rarity: 'rare', bbox: [184, 645, 329, 743], zone: '#cc8e63' }),
   item('shoes', 'SHOE-03', { key: 'shoe_03', label: "Baskets blanches", rarity: 'common', bbox: [193, 651, 321, 737], starter: true, zone: '#edeae7' }),
@@ -445,7 +445,7 @@ export function avatarUrl(c: AvatarConfig, crop: 'head' | 'full' = 'head'): stri
  * Version des images composées : l'image est gardée un an par le navigateur, donc on augmente ce
  * nombre à chaque fois que des pièces sont redécoupées (sinon les joueurs verraient l'ancienne).
  */
-export const AVATAR_RENDER_VERSION = 3;
+export const AVATAR_RENDER_VERSION = 4;
 
 /** Image de profil : la photo, ou l'avatar (au choix du joueur, et toujours quand il n'a pas de photo). */
 export const PICTURE_MODES = ['photo', 'avatar'] as const;
