@@ -103,7 +103,7 @@ export async function registerOnlineRoutes(app: FastifyInstance, deps: OnlineRou
     return row;
   }
 
-  async function sendAudio(req: FastifyRequest, reply: FastifyReply, previewUrl: string) {
+  async function sendAudio(req: FastifyRequest, reply: FastifyReply, previewUrl: string, cacheControl = 'private, no-store') {
     let pending = audioCache.get(previewUrl);
     if (!pending) {
       pending = fetchAudio(previewUrl).catch(() => null);
@@ -120,7 +120,7 @@ export async function registerOnlineRoutes(app: FastifyInstance, deps: OnlineRou
     reply
       .header('content-type', file.contentType)
       .header('accept-ranges', 'bytes')
-      .header('cache-control', 'private, no-store')
+      .header('cache-control', cacheControl)
       .header('x-content-type-options', 'nosniff');
     const range = parseRange(req.headers.range, file.body.length);
     if (range) {
@@ -186,7 +186,8 @@ export async function registerOnlineRoutes(app: FastifyInstance, deps: OnlineRou
     const { trackId } = z.object({ trackId: z.string().min(1).max(40) }).parse(req.params);
     const previewUrl = await deps.store.ownedPreview(row.user.id, trackId);
     if (!previewUrl) throw new DomainError('NOT_FOUND', 'Extrait indisponible.');
-    return sendAudio(req, reply, previewUrl);
+    // Réécoute d'une carte : l'extrait (environ 1 Mo) reste une journée sur l'appareil.
+    return sendAudio(req, reply, previewUrl, 'private, max-age=86400');
   });
 
   /**

@@ -1,8 +1,9 @@
-node_modules
 **/node_modules
 **/dist
-.env
-.env.*
+**/.env
+**/.env.*
 !.env.example
 .git
 coverage
+docs
+deploy

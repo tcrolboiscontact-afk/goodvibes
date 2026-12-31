@@ -418,12 +418,17 @@ export async function buildApp(db: Db, config: AppConfig, overrides: BuildOverri
         // Appli installable : le service worker, le manifeste et les pages sont toujours
         // revérifiés, pour qu'une mise à jour du site ne reste jamais bloquée sur un téléphone.
         // Les fichiers de assets/ portent une empreinte dans leur nom (Vite) : cache long sans risque.
+        // Images : sept jours sans rien redemander, puis simple revérification (304, quelques octets).
+        // Versions .br / .gz produites au build (apps/web/vite.config.ts) : servies si le navigateur les accepte.
         cacheControl: false,
+        preCompressed: true,
         setHeaders(res, path) {
-          const p = path.replaceAll('\\', '/');
+          const p = path.replaceAll('\\', '/').replace(/\.(?:br|gz)$/, '');
           if (p.includes('/assets/')) res.setHeader('cache-control', 'public, max-age=31536000, immutable');
           else if (/(?:sw\.js|\.html|\.webmanifest)$/.test(p)) res.setHeader('cache-control', 'no-cache');
-          else res.setHeader('cache-control', 'public, max-age=0');
+          else if (/\.(?:webp|png|jpe?g|svg|ico)$/.test(p)) {
+            res.setHeader('cache-control', 'public, max-age=604800, stale-while-revalidate=2592000');
+          } else res.setHeader('cache-control', 'public, max-age=0');
         },
       });
       app.setNotFoundHandler((req, reply) => {

@@ -1,0 +1,10 @@
+{$DOMAINE} {
+	# Les fichiers du site arrivent déjà compressés ; ceci couvre les réponses de l'API.
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	header -Via
+	# lb_try_duration : pendant un redémarrage de l'appli, la page attend au lieu d'échouer.
+	reverse_proxy app:3000 {
+		lb_try_duration 20s
+	}
+}
