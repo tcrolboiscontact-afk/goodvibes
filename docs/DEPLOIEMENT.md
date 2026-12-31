@@ -1,6 +1,6 @@
 # Mettre Goodvibes en ligne — guide pas à pas
 
-> Solution de réserve sur un serveur loué : [DEPLOIEMENT_VPS.md](DEPLOIEMENT_VPS.md).
+> Depuis le 31/12/2026, Tim passe sur un serveur loué : [DEPLOIEMENT_VPS.md](DEPLOIEMENT_VPS.md).
 >
 > **Le jeu ne démarre plus et les Logs de Render disent « exceeded the quota »** : c'est la base Neon.
 > Passer Neon au plan Launch (à l'usage) ou attendre le mois suivant, puis Manual Deploy dans Render.
