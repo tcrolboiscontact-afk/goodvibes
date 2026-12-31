@@ -1,0 +1,80 @@
+# Goodvibes sur un serveur : voir docs/DEPLOIEMENT_VPS.md.
+# Les réglages et mots de passe sont dans deploy/.env (jamais dans git).
+name: goodvibes
+
+x-logs: &logs
+  driver: json-file
+  options: { max-size: 10m, max-file: '3' }
+
+services:
+  app:
+    build:
+      context: ..
+    image: goodvibes-app
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgres://goodvibes:${POSTGRES_PASSWORD:?manquant dans deploy/.env}@db:5432/goodvibes
+      PUBLIC_BASE_URL: https://${DOMAINE:?manquant dans deploy/.env}
+      CORS_ORIGINS: https://${DOMAINE}
+      MUSIC_SOURCE: ${MUSIC_SOURCE:-itunes}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+    logging: *logs
+
+  # Aucun port ouvert vers l'extérieur : seule l'appli peut parler à la base.
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: goodvibes
+      POSTGRES_DB: goodvibes
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -U, goodvibes, -d, goodvibes, -h, 127.0.0.1]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logs
+
+  # HTTPS automatique (Let's Encrypt) et compression des réponses de l'API.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [app]
+    ports: ['80:80', '443:443', '443:443/udp']
+    environment:
+      DOMAINE: ${DOMAINE}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    logging: *logs
+
+  # Une sauvegarde au démarrage puis une chaque nuit, dans deploy/sauvegardes.
+  sauvegarde:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      PGHOST: db
+      PGUSER: goodvibes
+      PGDATABASE: goodvibes
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./sauvegardes:/sauvegardes
+      - ./sauvegarde.sh:/sauvegarde.sh:ro
+    command: [sh, /sauvegarde.sh, boucle]
+    logging: *logs
+
+volumes:
+  db:
+  caddy:
