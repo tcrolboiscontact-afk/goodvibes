@@ -22,4 +22,6 @@ docker compose build app
 docker compose up -d --wait
 docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile >/dev/null 2>&1 || true
 docker image prune -f >/dev/null
+# Petit disque : les restes de construction de plus d'une semaine sont effacés.
+docker builder prune -f --filter until=168h >/dev/null
 echo "Goodvibes est à jour."

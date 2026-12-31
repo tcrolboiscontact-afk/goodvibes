@@ -11,7 +11,7 @@ import {
 } from '@musicover/shared';
 import { and, eq, gt, inArray, lt, ne, or } from 'drizzle-orm';
 import { profilePicture } from './avatar.js';
-import { friendships, players, roomInvitations, rooms, userProfiles, users, type FriendshipRow } from '../db/schema.js';
+import { friendships, players, roomInvitations, profileColumns, rooms, userProfiles, users, type FriendshipRow } from '../db/schema.js';
 import type { Db } from '../db/types.js';
 import { DomainError } from '../errors.js';
 import type { createAchievementService } from './achievementService.js';
@@ -67,7 +67,7 @@ export function createFriendService(
     const out = new Map<string, FriendSummary>();
     if (!userIds.length) return out;
     const rows = await db
-      .select({ user: users, profile: userProfiles })
+      .select({ user: users, profile: profileColumns })
       .from(users)
       .innerJoin(userProfiles, eq(userProfiles.userId, users.id))
       .where(inArray(users.id, userIds));

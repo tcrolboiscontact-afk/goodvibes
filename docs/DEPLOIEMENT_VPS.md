@@ -1,9 +1,9 @@
 # Héberger Goodvibes sur un VPS (guide pas à pas)
 
-Choix de Tim (31/12/2026) : quitter Render, dont l'offre gratuite s'arrête
-à 5 Go de trafic par mois, pour un **VPS S+ chez IONOS** (1 cœur, 2 Go de
-mémoire, 60 Go, 6 € TTC par mois, 12 € TTC de mise en service). Le guide
-marche avec tout autre VPS sous Ubuntu ou Debian.
+Choix de Tim (31/12/2026) : quitter Render et Neon pour un **VPS KVM chez
+Dyjix**. Le KVM 2 (2 Go de mémoire, 15 Go) suffit mais laisse peu de place sur
+le disque ; le KVM 4 (4 Go, 30 Go) est plus confortable. Le guide marche avec
+tout autre VPS sous Ubuntu ou Debian.
 
 Compte environ une heure. Le serveur fait tourner quatre éléments :
 
@@ -29,13 +29,12 @@ directement sur le serveur.
 
 ## Étape 1 : commander le serveur
 
-1. Sur https://www.ionos.fr/serveurs/vps, prends **VPS S+**, Linux,
-   **Ubuntu 24.04**, sans Plesk ni option payante, centre de données dans l'UE.
-2. Une fois le serveur prêt, ouvre le **Cloud Panel > Infrastructure >
-   Serveurs** et clique sur le serveur. Note l'**adresse IP**,
-   l'**utilisateur** (en général `root`) et le **mot de passe initial**.
-3. Dans **Réseau > Politiques de pare-feu**, vérifie que les ports TCP **22**,
-   **80** et **443** sont autorisés. C'est normalement déjà le cas.
+1. Sur https://dyjix.eu/offres/vps/kvm/, prends le KVM 2 ou le KVM 4, payé au
+   mois, système **Ubuntu 24.04** (à défaut Debian 12), sans option payante.
+   Vérifie au panier le total et l'absence de frais de départ.
+2. Une fois le serveur livré (leurs conditions parlent de 72 h au plus), note
+   l'**adresse IP**, l'**utilisateur** (en général `root`) et le **mot de passe**
+   donnés dans leur e-mail ou leur espace client.
 
 ## Étape 2 : se connecter au serveur
 
@@ -44,6 +43,9 @@ Sur ton PC, ouvre **PowerShell** et tape, avec ta propre adresse IP :
 ```
 ssh root@ADRESSE_IP
 ```
+
+Si l'utilisateur n'est pas `root`, remplace-le dans la commande, puis tape
+`sudo -i` une fois connecté.
 
 Réponds `yes` à la première question, puis colle le mot de passe (clic droit
 pour coller ; rien ne s'affiche, c'est normal). Toutes les commandes suivantes
@@ -73,6 +75,9 @@ enregistre (Ctrl+O, Entrée, Ctrl+X), puis relance `installer.sh`.
 
 ## Étape 4 : récupérer les données de Neon
 
+La base Neon doit être accessible. Si son quota est dépassé, passe-la au plan
+**Launch** (Billing) ou attends la remise à zéro du mois.
+
 1. Dans Render, service **musicover > Settings > Suspend Web Service**, pour
    que rien ne change dans la base pendant la copie. Le site est coupé
    jusqu'à la fin de l'étape 5.
@@ -87,7 +92,16 @@ bash /opt/goodvibes/deploy/migrer-neon.sh
    tout est identique. Neon est seulement lu.
 
 Comptes, cartes, Disques, salles, avatars et connexions en cours sont
-conservés : les joueurs n'ont pas à se reconnecter.
+conservés. Les joueurs restent connectés si l'adresse du site ne change pas ;
+sinon ils se reconnectent une fois.
+
+Tu as déjà un export (`goodvibes-neon.dump`) ? Depuis PowerShell sur ton PC :
+
+```
+scp $HOME\Documents\goodvibes-neon.dump root@ADRESSE_IP:/opt/goodvibes/deploy/sauvegardes/
+```
+
+puis, sur le serveur : `bash /opt/goodvibes/deploy/restaurer.sh goodvibes-neon.dump`
 
 Si le script annonce que Neon est plus récent que PostgreSQL 17, arrête-toi là
 et demande à Claude.
@@ -96,7 +110,7 @@ et demande à Claude.
 
 Dans Hostinger : **Domaines > laclassedecrol.fr > DNS**.
 
-1. **Supprime** l'enregistrement **CNAME** nommé `musicover` (celui de Render).
+1. S'il existe un enregistrement nommé `musicover` (CNAME, A ou AAAA), **supprime-le**.
 2. **Ajoute** un enregistrement : type **A**, nom `musicover`, valeur
    l'**adresse IP du serveur**, TTL 300.
 
@@ -108,7 +122,10 @@ que l'adresse pointe au bon endroit. Pour ne pas attendre le prochain essai :
 cd /opt/goodvibes/deploy && docker compose restart caddy
 ```
 
-Rien à changer chez Google : l'adresse du site reste la même.
+Si le jeu était utilisé à une autre adresse (`....onrender.com`), ajoute la
+nouvelle dans Google Cloud Console, ID client OAuth : origine
+`https://musicover.laclassedecrol.fr` et URI de redirection
+`https://musicover.laclassedecrol.fr/api/auth/google/callback`.
 
 ## Étape 6 : vérifier
 

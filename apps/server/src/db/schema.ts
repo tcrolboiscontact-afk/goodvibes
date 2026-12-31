@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { getTableColumns, sql } from 'drizzle-orm';
 import {
   boolean,
   check,
@@ -312,6 +312,17 @@ export const userProfiles = pgTable('user_profiles', {
   picture: varchar('picture', { length: 10 }).$type<PictureMode>().notNull().default('photo'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Profil sans l'image : à utiliser partout sauf pour envoyer la photo. Lire `photo_data` à chaque
+ * requête (session, présence toutes les 30 s, liste d'amis) a épuisé le quota de la base (31/12/2026).
+ */
+const { photoData, ...profileWithoutPhoto } = getTableColumns(userProfiles);
+export const profileColumns = {
+  ...profileWithoutPhoto,
+  hasPhoto: sql<boolean>`${photoData} is not null`.as('has_photo'),
+};
+export type ProfileRow = Omit<typeof userProfiles.$inferSelect, 'photoData'> & { hasPhoto: boolean };
 
 /** Journal des commandes d'administration (VIP donné ou retiré), jamais purgé automatiquement. */
 export const adminActions = pgTable(

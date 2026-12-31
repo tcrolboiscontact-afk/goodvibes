@@ -24,8 +24,14 @@ import { DomainError } from '../errors.js';
 import type { Db } from '../db/types.js';
 import { buildCollectionsAsync, toCardView, toOwnedCard, type Collection } from './collections.js';
 
-/** Durée de vie du cache du catalogue (tirage, collections). */
-const POOL_CACHE_MS = 10 * 60_000;
+/**
+ * Cache du catalogue (tirage, collections). Le recharger lit des dizaines de milliers de lignes :
+ * au plus toutes les 10 minutes on compte les morceaux, et on ne recharge que si leur nombre a
+ * bougé de plus de 5 % (construction en cours), ou une fois par jour. Les mises à jour du
+ * catalogue par le serveur appellent `invalidate`.
+ */
+const POOL_CHECK_MS = 10 * 60_000;
+const POOL_MAX_AGE_MS = 24 * 3600_000;
 const NO_SOURCES: string[] = [];
 const EPOCH = new Date(0);
 const yieldLoop = () => new Promise<void>((resolve) => setImmediate(resolve));
@@ -39,6 +45,7 @@ export interface OnlineStoreOptions {
 
 interface PoolCache {
   at: number;
+  checkedAt: number;
   tracks: OnlineTrackRow[];
   byRarity: Map<CardRarity, OnlineTrackRow[]>;
   collections: Collection[];
@@ -62,13 +69,20 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
   let loading: Promise<PoolCache> | null = null;
 
   async function pool(): Promise<PoolCache> {
-    if (cache && Date.now() - cache.at < POOL_CACHE_MS) return cache;
-    // Catalogue périmé mais présent : servi tout de suite, rechargé en arrière-plan.
     if (cache) {
-      void load().catch(() => undefined);
+      // Catalogue présent : servi tout de suite, vérifié et rechargé en arrière-plan.
+      if (Date.now() - cache.checkedAt >= POOL_CHECK_MS) {
+        cache.checkedAt = Date.now();
+        void refresh(cache).catch(() => undefined);
+      }
       return cache;
     }
     return load();
+  }
+
+  async function refresh(current: PoolCache): Promise<void> {
+    const drift = Math.abs((await countPlayable()) - current.tracks.length);
+    if (Date.now() - current.at >= POOL_MAX_AGE_MS || drift > current.tracks.length * 0.05) await load();
   }
 
   function load(): Promise<PoolCache> {
@@ -107,7 +121,7 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
       }
     }
     await yieldLoop();
-    cache = { at: Date.now(), tracks, byRarity, collections, byTrack, byKey: new Map(collections.map((c) => [c.key, c])), byId: new Map(tracks.map((t) => [t.id, t])) };
+    cache = { at: Date.now(), checkedAt: Date.now(), tracks, byRarity, collections, byTrack, byKey: new Map(collections.map((c) => [c.key, c])), byId: new Map(tracks.map((t) => [t.id, t])) };
     return cache;
   }
 
@@ -117,7 +131,10 @@ export function createOnlineStore(db: Db, opts: OnlineStoreOptions) {
 
   /** Taille du catalogue jouable : simple comptage tant que le catalogue n'est pas chargé en mémoire. */
   async function poolSize(): Promise<number> {
-    if (cache) return cache.tracks.length;
+    return cache ? cache.tracks.length : countPlayable();
+  }
+
+  async function countPlayable(): Promise<number> {
     const where = opts.requirePreview
       ? and(eq(onlineTracks.enabled, true), isNotNull(onlineTracks.previewUrl))
       : eq(onlineTracks.enabled, true);

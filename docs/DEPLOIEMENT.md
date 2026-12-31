@@ -1,7 +1,9 @@
 # Mettre Goodvibes en ligne — guide pas à pas
 
-> **Depuis le 31/12/2026, Tim passe sur un VPS : suivre [DEPLOIEMENT_VPS.md](DEPLOIEMENT_VPS.md).**
-> Ce guide Render + Neon reste valable tant que le site n'a pas déménagé.
+> Depuis le 31/12/2026, Tim passe sur un serveur loué : [DEPLOIEMENT_VPS.md](DEPLOIEMENT_VPS.md).
+>
+> **Le jeu ne démarre plus et les Logs de Render disent « exceeded the quota »** : c'est la base Neon.
+> Passer Neon au plan Launch (à l'usage) ou attendre le mois suivant, puis Manual Deploy dans Render.
 
 Cible validée par Tim (30/11/2026) : **Render** (offre gratuite) pour le jeu,
 **Neon** (offre gratuite) pour la base PostgreSQL, adresse
