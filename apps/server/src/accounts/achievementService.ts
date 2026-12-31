@@ -21,7 +21,7 @@ import {
   legacyAvatarGrantIds,
 } from '@musicover/shared';
 import { and, eq, gte, ne, sql } from 'drizzle-orm';
-import { players, rooms, userAchievements, userCosmetics, userProfiles, userWallets, walletTransactions, type UserProfileRow } from '../db/schema.js';
+import { players, rooms, userAchievements, userCosmetics, profileColumns, userProfiles, userWallets, walletTransactions, type UserProfileRow } from '../db/schema.js';
 import type { Db } from '../db/types.js';
 import { DomainError } from '../errors.js';
 import type { HistoryService } from './historyService.js';
@@ -94,7 +94,7 @@ export function createAchievementService(db: Db, history: HistoryService, now: (
   }
 
   async function profileOf(userId: string) {
-    const [profile] = await db.select().from(userProfiles).where(eq(userProfiles.userId, userId)).limit(1);
+    const [profile] = await db.select(profileColumns).from(userProfiles).where(eq(userProfiles.userId, userId)).limit(1);
     return profile;
   }
 

@@ -1,7 +1,7 @@
 import { PHOTO_MAX_BYTES, generateFriendCode, nicknameSchema, usernameKey, sniffImageType, type CompositionItem, type EquippedCosmetics } from '@musicover/shared';
 import { randomBytes, randomInt } from 'node:crypto';
 import { and, eq, gt, lt, ne, sql } from 'drizzle-orm';
-import { userProfiles, userSessions, users, type UserProfileRow, type UserRow } from '../db/schema.js';
+import { userProfiles, userSessions, users, profileColumns, type ProfileRow, type UserRow } from '../db/schema.js';
 import type { Db } from '../db/types.js';
 import { DomainError } from '../errors.js';
 import { hashToken } from '../security/tokens.js';
@@ -31,11 +31,11 @@ export interface AccountView {
   picture: PictureMode;
 }
 
-export function toAccountView(user: UserRow, profile: UserProfileRow): AccountView {
+export function toAccountView(user: UserRow, profile: ProfileRow): AccountView {
   return {
     email: user.email,
     nickname: profile.nickname,
-    photoUrl: profile.photoData ? `/api/account/photo?v=${profile.photoVersion}` : null,
+    photoUrl: profile.hasPhoto ? `/api/account/photo?v=${profile.photoVersion}` : null,
     composition: profile.composition,
     equipped: equippedFromProfile(profile),
     friendCode: user.friendCode,
@@ -222,13 +222,23 @@ export function createAccountService(db: Db, now: () => Date = () => new Date())
   async function fromSession(token: string | undefined) {
     if (!token || token.length > 100) return null;
     const [row] = await db
-      .select({ session: userSessions, user: users, profile: userProfiles })
+      .select({ session: userSessions, user: users, profile: profileColumns })
       .from(userSessions)
       .innerJoin(users, eq(users.id, userSessions.userId))
       .innerJoin(userProfiles, eq(userProfiles.userId, users.id))
       .where(and(eq(userSessions.tokenHash, hashToken(token)), gt(userSessions.expiresAt, now())))
       .limit(1);
     return row ?? null;
+  }
+
+  /** Photo par défaut du compte, lue seulement pour être envoyée ou copiée dans une ROOM. */
+  async function photoOf(userId: string): Promise<{ data: Buffer; mime: string } | null> {
+    const [row] = await db
+      .select({ data: userProfiles.photoData, mime: userProfiles.photoMimeType })
+      .from(userProfiles)
+      .where(eq(userProfiles.userId, userId))
+      .limit(1);
+    return row?.data && row.mime ? { data: row.data, mime: row.mime } : null;
   }
 
   async function logout(token: string | undefined): Promise<void> {
@@ -271,7 +281,7 @@ export function createAccountService(db: Db, now: () => Date = () => new Date())
     changePassword,
     linkGoogle,
     unlinkGoogle,
-    createSession, fromSession, logout, updateNickname, setPhoto, setComposition, deleteAccount, purgeExpiredSessions };
+    createSession, fromSession, photoOf, logout, updateNickname, setPhoto, setComposition, deleteAccount, purgeExpiredSessions };
 }
 
 export type AccountService = ReturnType<typeof createAccountService>;

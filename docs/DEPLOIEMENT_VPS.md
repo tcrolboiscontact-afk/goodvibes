@@ -1,9 +1,10 @@
 # Héberger Goodvibes sur un VPS (guide pas à pas)
 
-Choix de Tim (31/12/2026) : quitter Render, dont l'offre gratuite s'arrête
-à 5 Go de trafic par mois, pour un **VPS S+ chez IONOS** (1 cœur, 2 Go de
-mémoire, 60 Go, 6 € TTC par mois, 12 € TTC de mise en service). Le guide
-marche avec tout autre VPS sous Ubuntu ou Debian.
+**Solution de réserve** (31/12/2026) : rien n'oblige à quitter Render, la panne
+venait du quota de la base Neon. Ce guide sert si Render ou Neon ne suffisent
+plus. L'exemple est le **VPS S+ d'IONOS** (1 cœur, 2 Go de mémoire, 60 Go, 6 €
+TTC par mois et 12 € TTC de mise en service), que Tim a trouvé trop cher ; tout
+VPS sous Ubuntu ou Debian convient.
 
 Compte environ une heure. Le serveur fait tourner quatre éléments :
 

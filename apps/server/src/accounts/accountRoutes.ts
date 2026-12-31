@@ -261,14 +261,15 @@ export async function registerAccountRoutes(app: FastifyInstance, deps: AccountR
 
   app.get('/api/account/photo', async (req, reply) => {
     const row = await requireAccount(req, false);
-    if (!row.profile.photoData || !row.profile.photoMimeType) {
+    const photo = await accounts.photoOf(row.user.id);
+    if (!photo) {
       return reply.code(404).send({ error: 'NOT_FOUND', message: 'Pas de photo.' });
     }
     return reply
-      .header('content-type', row.profile.photoMimeType)
+      .header('content-type', photo.mime)
       .header('cache-control', 'private, max-age=3600')
       .header('x-content-type-options', 'nosniff')
-      .send(row.profile.photoData);
+      .send(photo.data);
   });
 
   app.post('/api/auth/logout', async (req, reply) => {
@@ -298,8 +299,9 @@ export async function registerAccountRoutes(app: FastifyInstance, deps: AccountR
     // Avatar du compte : montré à la place de la photo si le joueur l'a choisi ou n'a pas de photo
     // (photo facultative depuis le 02/12/2026) : le profil est donc toujours appliqué.
     await deps.rooms.setAvatar(player.id, encodeAvatar(profileAvatar(row.profile)));
-    if (row.profile.photoData && !showsAvatar(row.profile)) {
-      await deps.photos.uploadPhoto(room.id, player.id, row.profile.photoData);
+    const photo = showsAvatar(row.profile) ? null : await accounts.photoOf(row.user.id);
+    if (photo) {
+      await deps.photos.uploadPhoto(room.id, player.id, photo.data);
       if (row.profile.composition.length) await deps.photos.setComposition(room.id, player.id, row.profile.composition);
     }
     const applied = true;

@@ -15,20 +15,20 @@ import {
 } from '@musicover/shared';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { userProfiles, type UserProfileRow } from '../db/schema.js';
+import { profileColumns, userProfiles, type ProfileRow } from '../db/schema.js';
 import type { Db } from '../db/types.js';
 import { DomainError } from '../errors.js';
 import type { AccountService } from './accountService.js';
 import { SESSION_COOKIE } from './accountRoutes.js';
 import type { AvatarImages } from './avatarImage.js';
 
-type ProfileForPicture = Pick<UserProfileRow, 'avatar' | 'picture' | 'photoData' | 'vipSince' | 'vipUntil'>;
+type ProfileForPicture = Pick<ProfileRow, 'avatar' | 'picture' | 'hasPhoto' | 'vipSince' | 'vipUntil'>;
 
 /**
  * Avatar du compte tel qu'il est montré : pièces valides, et les exclusivités VIP seulement si le
  * statut est actif. Les autres pièces achetées sont acquises pour toujours (vérifiées à l'enregistrement).
  */
-export function profileAvatar(p: Pick<UserProfileRow, 'avatar' | 'vipSince' | 'vipUntil'>, now: Date = new Date()): AvatarConfig {
+export function profileAvatar(p: Pick<ProfileRow, 'avatar' | 'vipSince' | 'vipUntil'>, now: Date = new Date()): AvatarConfig {
   // Ancien avatar SVG (avant le 03/12/2026) : converti à la lecture, réenregistré au prochain changement.
   const cfg = (p.avatar && readAvatar(p.avatar)) || DEFAULT_AVATAR;
   const vip = isVipActive(p, now);
@@ -36,8 +36,8 @@ export function profileAvatar(p: Pick<UserProfileRow, 'avatar' | 'vipSince' | 'v
 }
 
 /** L'avatar est montré si le joueur l'a choisi, ou s'il n'a pas de photo. */
-export function showsAvatar(p: Pick<UserProfileRow, 'picture' | 'photoData'>): boolean {
-  return p.picture === 'avatar' || !p.photoData;
+export function showsAvatar(p: Pick<ProfileRow, 'picture' | 'hasPhoto'>): boolean {
+  return p.picture === 'avatar' || !p.hasPhoto;
 }
 
 /** Image de profil vue par les autres : `photoUrl` (route de la photo selon le contexte) ou l'avatar. */
@@ -87,14 +87,14 @@ export async function registerAvatarRoutes(app: FastifyInstance, deps: AvatarRou
     return row;
   }
 
-  const stateOf = (p: UserProfileRow): AvatarState => ({ avatar: profileAvatar(p, now()), picture: p.picture, hasPhoto: !!p.photoData });
+  const stateOf = (p: ProfileRow): AvatarState => ({ avatar: profileAvatar(p, now()), picture: p.picture, hasPhoto: !!p.hasPhoto });
 
   app.get('/api/account/avatar', async (req) => stateOf((await requireAccount(req, false)).profile));
 
   app.put('/api/account/avatar', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (req) => {
     const row = await requireAccount(req, true);
     const body = avatarUpdateSchema.parse(req.body);
-    const set: Partial<Pick<UserProfileRow, 'avatar' | 'picture' | 'updatedAt'>> = { updatedAt: now() };
+    const set: Partial<Pick<ProfileRow, 'avatar' | 'picture' | 'updatedAt'>> = { updatedAt: now() };
     if (body.avatar) {
       if (!isValidAvatar(body.avatar)) throw new DomainError('VALIDATION', 'Pièce d’avatar inconnue.');
       const owned = await deps.ownedCosmetics(row.user.id);
@@ -104,7 +104,7 @@ export async function registerAvatarRoutes(app: FastifyInstance, deps: AvatarRou
       set.avatar = body.avatar;
     }
     if (body.picture) set.picture = body.picture;
-    const [updated] = await deps.db.update(userProfiles).set(set).where(eq(userProfiles.userId, row.user.id)).returning();
+    const [updated] = await deps.db.update(userProfiles).set(set).where(eq(userProfiles.userId, row.user.id)).returning(profileColumns);
     await deps.onChanged?.(row.user.id);
     return stateOf(updated!);
   });
